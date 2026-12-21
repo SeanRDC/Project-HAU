@@ -1,6 +1,6 @@
 # Lenox: Implementation Plan (Project HAU)
 
-Lenox is a fluffy grey Persian, a male. He's **Sasha's sprite recoloured**: the same 17 poses and pixel grid, with grey fur a shade lighter than Nonox's and light-cyan eyes. He's drawn **a little bigger than Sasha** because he's the bigger cat. He behaves like Sasha, as a **calm adult lounger**. He keeps to one favourite spot, naps, wanders a little, greets the player with a look and a meow, and can be petted with **E** ("Hawakan si Lenox").
+Lenox is a fluffy grey Persian, a male. He's **Sasha's sprite recoloured**: the same 17 poses and pixel grid, with grey fur as dark as Nonox looks in game, light-cyan eyes, and a plain forehead (no tabby stripes). He's drawn **a little bigger than Sasha** because he's the bigger cat. He behaves like Sasha, as a **calm adult lounger**. He keeps to one favourite spot, naps, wanders a little, greets the player with a look and a meow, and can be petted with **E** ("Hawakan si Lenox").
 
 ```
 assets/drafts/characters/critters/lenox/
@@ -37,12 +37,13 @@ assets/drafts/characters/critters/lenox/
 
 | Role | Sasha | Lenox |
 |---|---|---|
-| Fur, highlight → base → shadow | cream → ginger → rust | `#C2C1C3` `#959499` `#818087` `#707077` `#605F67` `#4F4E57` |
-| Outline / darkest | `#5C281E` | `#2B2A34` |
+| Fur, highlight → base → shadow | cream → ginger → rust | `#9B9A9C` `#77767B` `#67666C` `#5A5A5F` `#4D4C52` `#3F3E46` |
+| Outline / darkest | `#5C281E` | `#22222A` |
+| Forehead | two dark stripes with a light streak | cleared to base fur on the three front poses |
 | Eyes (iris, highlight, pupil) | yellow-green | light cyan `#6ECEE0`, `#AAECF4`, pupil `#1C2838` |
 | Blush, nose | pink, red-brown | pink `#F0A0AC`, rose `#C46E80` |
 
-His grey is a shade lighter than Nonox **as he shows in game** (Nonox's sheet is darkened to 0.78 by `NONOX.shade`). Draw Lenox at **shade 1.0**. Don't darken him, or he'll read as a second Nonox.
+His grey already matches Nonox **as he shows in game** (Nonox's sheet is darkened to 0.78 by `NONOX.shade`). The darkness is baked into Lenox's sheet, so draw him at **shade 1.0**. Don't apply 0.78 again, or he'll come out much darker than Nonox. He stays easy to tell apart by his light-cyan eyes, blush, longer coat and bigger size.
 
 **Size:** draw him at **1.05× Sasha's density** (Sasha is planned at 0.95× Mingming, so Lenox ends up about Mingming's height). Do this with the per-cat draw scale, the same way Nonox is drawn at 0.92 of `DENSITY`, not by redrawing. A nearest-neighbour upscale of the PNG doubled rows through his eyes in tests. Note the 1.05 in `docs/godot-art-style.md` next to Nonox's 0.92.
 
@@ -87,7 +88,7 @@ const LENOX := {
 	"name": "Lenox",
 	"home": Vector3.ZERO,            # TBD: not Nonox's patio, not Sasha's spot
 	"draw_scale": 1.05,              # × Sasha's density; ~Mingming's height
-	"shade": 1.0,                    # keep lighter than Nonox (0.78)
+	"shade": 1.0,                    # darkness is baked into the sheet
 	"walk_speed_mult": 0.5,          # × the student's walk speed
 	"wander_interval": [12.0, 25.0],
 	"wander_radius": [2.0, 3.0],
@@ -115,7 +116,7 @@ const LENOX := {
 ## 4. Test checklist
 
 - [ ] Lenox appears at his home spot, about Mingming's height (a touch bigger than Sasha), crisp with no blur.
-- [ ] His grey is clearly lighter than Nonox's beside him, and his eyes read light cyan.
+- [ ] His grey matches Nonox's beside him (not darker), his forehead is plain, and his eyes read light cyan.
 - [ ] His feet stay planted across idle, walk and sleep frames.
 - [ ] He blinks, flicks his tail, looks around, wanders a few metres and comes back.
 - [ ] He yawns, naps with breathing, and stretches on waking. E wakes him.
