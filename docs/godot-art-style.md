@@ -789,9 +789,9 @@ the world's sprites:
   (`assets/drafts/characters/critters/nonox/`, split by its `split.mjs` into `nonox_walk` 4 x
   32x31 and one 32x31 frame each of front, loaf, sit, petted and blep, the empty row under the
   feet dropped; its side, back, three-quarter and sleep poses are not used yet). **He is drawn
-  at 0.92 of the density** (`NONOX.scale`), the one exception to
-  it, so he stands ~0.68 of Mingming's height (the team's choice). He lives on the APS canteen's patio
-  (`NONOX.home`, world), and no other cat's home is within 22 m of it; he loafs (70%) or sits,
+  at 0.92 of the density** (`NONOX.scale`), one of the two exceptions to
+  it (Lenox's 1.05 is the other), so he stands ~0.68 of Mingming's height (the team's choice). He lives on the APS canteen's patio
+  (`NONOX.home`, world), and no other cat's home is within 22 m of it but the patio loungers' (Lenox); he loafs (70%) or sits,
   wanders 1.5-5 m from home on the patio's brick every 6-12 s; every 45-90 s he walks to a
   student within 12 m to stop 1 m off, faces them and says mao (maoo, mao or maoooo), and after
   8 s ignored leaves (30% with the stink-eye for 1.5 s); a student who walks off before he gets
@@ -799,7 +799,22 @@ the world's sprites:
   `trill` (`audio.gd`), each longer for every o or r. He walks at 1.44 m/s (0.6 of the student), 0.18 m a
   frame, and keeps his facing when walking mostly into the screen. Petted: 4 s (5% with the blep
   face), a line (mao, maoo, maooo, prr, prrrr) with its sound and a purr, another 2 s in, then
-  5-8 s loafing with a last purr; E again within the 4 s does nothing. Flocks
+  5-8 s loafing with a last purr; E again within the 4 s does nothing.
+  **Lenox** (2026-12-21), a grey Persian, lives on the patio beside him (`LENOX.home`, ~2 m off):
+  Sasha's 48 px sheet recoloured (`assets/drafts/characters/critters/lenox/`, split by its
+  `split.mjs` into `lenox_poses` 17 x 48x47 and `lenox_walk` 4 x 48x47, the empty row under the
+  feet dropped). **He is drawn at 1.05 of the density** (`LENOX.draw_scale`, Sasha's density x
+  1.05), sitting 30 px, ~1.02 of Mingming's height, at **shade 1.0**: his darkness is in the
+  sheet, so Nonox's 0.78 is not applied. A calm lounger, the loungers' shared state machine
+  (`_update_lounger`, `LOUNGER_ANIMS`) driven by his config dict: idle facing the camera or
+  side-on (5 fps tail flick or blink), a look-around every 8-15 s, a wander 2-3 m from home
+  every 12-25 s and back after 3-6 s, a nap (yawn, sleep breathing 1.00-1.03 in Y with the feet
+  kept down, stretch) after 60-120 s with no one within 3 m (50%), and every 3-5 min (25%) a
+  visit by fixed straight legs (`LENOX.hangouts`) for 20-40 s. Within 3 m he turns, meows
+  (0.8 s, a bubble, `meow`) and watches facing the camera; 20 s cooldown. Petted (E, 3 s
+  cooldown): 2 s happy with a line and a purr, 3 s side-on; asleep, E wakes him with a stretch
+  first; the 5th pet in a row (each within 10 s) yawns "...". He walks at 1.2 m/s (half the
+  student's), 0.15 m a frame, and keeps 1.5 m from Nonox and the other loungers. Flocks
   (`FLOCKS`: eight spots, 5-8 birds; `MORE_FLOCKS` 14 more of 3-6 scattered the same way, 14 m apart) hop (its own frames, with a 0.06 m arc) and peck on open ground from 6:00 to 18:00 when
   it is not raining, and the whole flock flutters up and away when the student comes
   within 2.4 m (4.5 m running): up, across the screen away from the student and towards the
