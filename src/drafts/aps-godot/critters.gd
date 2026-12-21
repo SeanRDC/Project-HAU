@@ -9,7 +9,8 @@ extends Node3D
 ## yawning), stroll, and curl up asleep, breathing (more at noon, at night and in the rain),
 ## and wake with a stretch. Stand still near one and it may come over; press E beside it to
 ## pet it (eyes closed, it leans into the hand and purrs). Run at one and it gallops off.
-## Nonox, a blue-grey Persian kitten, lives on the APS canteen's patio (see "Nonox" below).
+## Nonox, a blue-grey Persian kitten, lives on the APS canteen's patio (see "Nonox" below), and
+## Lenox, a grey Persian, beside him (see "Loungers").
 ## Birds: flocks of maya (tree sparrows) hopping and pecking on the open ground by day.
 ## Come close, or run, and the whole flock flutters up and away; it lands again a while
 ## later. More flocks are scattered over the open ground, and small groups fly over the
@@ -108,6 +109,7 @@ func _ready() -> void:
 			_add_flock(spot, _rng.randi_range(3, 6))
 	# last, so the scattered cats and flocks keep their spots
 	_add_nonox()
+	_add_lounger(LENOX)
 
 ## Open ground on a 4 m grid over the campus: walkable, at ground level, off the roads.
 static func _open_ground() -> Array[Vector2]:
@@ -338,6 +340,9 @@ func pet() -> bool:
 		if cat.pet_cd <= 0.0:
 			_pet_nonox(cat, _rng.randf() < NONOX.blep_chance)
 		return true
+	if cat.has("lounger"):
+		_pet_lounger(cat)
+		return true
 	cat.state = "petted"
 	cat.timer = 2.2
 	pets += 1
@@ -413,7 +418,7 @@ func _add_nonox() -> void:
 	_place(body, home, 0.0)
 
 func _nonox() -> Dictionary:
-	return cats[-1]
+	return cat_named(NONOX.name)
 
 ## Resting: he loafs, or now and then sits up, until he wanders again.
 func _rest(cat: Dictionary) -> void:
@@ -564,6 +569,296 @@ func _update_nonox(cat: Dictionary, delta: float, at: Vector2, right: Vector2) -
 				cat.state = "walk_route"
 			else:
 				_walk_back(cat)
+
+# --- Loungers: Lenox ----------------------------------------------------------------
+
+## Lenox, a fluffy grey Persian, a male (assets/drafts/characters/critters/lenox/, with the plan):
+## Sasha's sheet recoloured, so the loungers share their frames, their animations and this state
+## machine, each with a config dict of its own. He lives on the canteen patio beside Nonox. A calm
+## grown cat: he keeps to his home spot, wanders a few metres and comes back, looks about, naps
+## (yawning first, waking with a stretch), and now and then visits a spot nearby by fixed straight
+## legs (no navmesh). Walk up and he turns, meows and waits to be petted (E); the 5th pet in a row
+## he yawns. He never comes to the student, and keeps clear of the other patio cats.
+## Times are seconds, distances metres; [a, b] is random within.
+const LENOX := {
+	"name": "Lenox",
+	"sheet": "lenox", # sprites/critters/lenox_poses.png and lenox_walk.png (split.mjs)
+	"home": Vector2(27.8, 19.7), # world: the canteen patio's south end, ~2 m from Nonox's home, clear of the street light
+	"draw_scale": 1.05, # of DENSITY (Sasha's): he sits 30 px, ~1.02 of Mingming's height
+	"shade": 1.0, # his darkness is in the sheet; not Nonox's 0.78
+	"walk_speed_mult": 0.5, # of the student's walk (2.4 m/s)
+	"stride": 0.15, # metres a walk frame: 8 frames a second at his speed
+	"front_chance": 0.5, # resting, he faces the camera; else side-on
+	"wander_interval": [12.0, 25.0], # at home, before he wanders
+	"wander_radius": [2.0, 3.0],
+	"away_stay": [3.0, 6.0], # off home, before he walks back
+	"look_around_interval": [8.0, 15.0],
+	"nap_after_idle": [60.0, 120.0], # with no one near
+	"nap_chance": 0.5,
+	"nap_duration": [30.0, 60.0],
+	"yawn_hold": 1.0,
+	"stretch_hold": 1.2,
+	"visit_interval": [180.0, 300.0],
+	"visit_chance": 0.25,
+	"visit_stay": [20.0, 40.0],
+	"hangouts": [ # each the legs from home; the way back is the same legs reversed
+		[Vector2(28.0, 13.5), Vector2(29.0, 7.0)], # by the canteen steps
+		[Vector2(27.0, 13.0), Vector2(27.0, 8.0), Vector2(22.5, 7.0)], # the APS front
+	],
+	"notice_range": 3.0,
+	"greet_cooldown": 20.0,
+	"meow_hold": 0.8,
+	"petted_duration": 2.0,
+	"after_pet": 3.0, # side-on, content, after a pet
+	"pet_cooldown": 3.0,
+	"pet_streak_gap": 10.0, # pets closer than this are "in a row"
+	"enough_pets": 5,
+	"meows": ["Mrrrow.", "Meow!"],
+	"lines": ["Mrrrow.", "Meow!", "Prrr..."],
+	"min_gap_to_other_cats": 1.5, # from Nonox and the other loungers
+}
+
+## Frames of the loungers' sheet (split.mjs keeps the JSON's order): sit_front 0, sit_front_tail 1,
+## sit_tail_flick 2, side_sit 3, side_sit_look 4, side_idle 5, side_blink 6, side_look_up 7,
+## side_happy 8, side_meow 9, walk 10-13, sleep 14, stretch 15, yawn 16. [frames, fps, loops]
+const LOUNGER_ANIMS := {
+	"idle_front": [[1, 1, 1, 1, 1, 2], 5.0, true],
+	"idle_side": [[5, 5, 5, 5, 5, 6], 5.0, true],
+	"look_around": [[3, 4, 7, 4], 3.0, false],
+	"meow": [[9], 1.0, false],
+	"petted": [[8], 1.0, false],
+	"sleep": [[14], 1.0, false],
+	"stretch": [[15], 1.0, false],
+	"yawn": [[16], 1.0, false],
+}
+
+func _r(range: Array) -> float:
+	return _rng.randf_range(range[0], range[1])
+
+func _add_lounger(cfg: Dictionary) -> void:
+	var sheets := {"poses": _load(cfg.sheet + "_poses", 17), "walk": _load(cfg.sheet + "_walk", 4)}
+	var sprite := _sprite(sheets.poses[0], 17)
+	sprite.pixel_size = DENSITY * cfg.draw_scale
+	sprite.modulate = Color(cfg.shade, cfg.shade, cfg.shade)
+	sprite.name = "Cat_" + cfg.name
+	var body := Node3D.new()
+	body.name = "Cat_" + cfg.name
+	body.add_child(sprite)
+	add_child(body)
+	var home: Vector2 = cfg.home
+	var cat := {"name": cfg.name, "lounger": cfg, "node": body, "sprite": sprite, "sheets": sheets, "home": home,
+		"at": home, "target": home, "facing": 1.0, "walked": 0.0, "stride": cfg.stride, "route": [], "visit": [],
+		"state": "idle", "anim": "idle_front", "anim_t": 0.0, "timer": _r(cfg.wander_interval),
+		"look_t": _r(cfg.look_around_interval), "lonely": _r(cfg.nap_after_idle), "visit_t": _r(cfg.visit_interval),
+		"greet_cd": 0.0, "pet_cd": 0.0, "streak": 0, "since_pet": INF, "resume": "", "woken_by_pet": false}
+	_place(body, home, 0.0)
+	cats.append(cat)
+
+func cat_named(cat_name: String) -> Dictionary:
+	for cat in cats:
+		if cat.name == cat_name:
+			return cat
+	return {}
+
+func _play(cat: Dictionary, anim: String) -> void:
+	cat.anim = anim
+	cat.anim_t = 0.0
+
+## Shows the lounger's animation; asleep, he breathes (Y-scale 1.00-1.03, feet kept on the ground).
+func _show_lounger(cat: Dictionary, delta: float) -> void:
+	cat.anim_t += delta
+	var anim: Array = LOUNGER_ANIMS[cat.anim]
+	var frames: Array = anim[0]
+	var i := int(cat.anim_t * anim[1])
+	_show(cat.sprite, cat.sheets.poses, frames[posmod(i, frames.size()) if anim[2] else mini(i, frames.size() - 1)])
+	cat.sprite.scale.y = 1.015 - 0.015 * cos(cat.anim_t * 1.6) if cat.anim == "sleep" else 1.0
+	cat.sprite.position.y *= cat.sprite.scale.y
+
+## Resting where he is, facing the camera or side-on.
+func _lounge(cat: Dictionary) -> void:
+	var cfg: Dictionary = cat.lounger
+	cat.state = "idle"
+	_play(cat, "idle_front" if _rng.randf() < cfg.front_chance else "idle_side")
+	cat.timer = _r(cfg.wander_interval) if _at_home(cat) else _r(cfg.away_stay)
+
+func _at_home(cat: Dictionary) -> bool:
+	return (cat.at as Vector2).distance_to(cat.home) < 0.3
+
+## True when `spot` keeps min_gap from Nonox and every other lounger.
+func _clear_of_cats(cat: Dictionary, spot: Vector2) -> bool:
+	for other in cats:
+		if other != cat and (other.has("nonox") or other.has("lounger")) \
+				and (other.at as Vector2).distance_to(spot) < cat.lounger.min_gap_to_other_cats:
+			return false
+	return true
+
+## A few metres from home in a line, on home's floor, with a line back and clear of the cats.
+func _lounger_wander(cat: Dictionary) -> Vector2:
+	var home: Vector2 = cat.home
+	var spot := _clear_spot(cat.at, home + Vector2.from_angle(_rng.randf() * TAU) * _r(cat.lounger.wander_radius))
+	if absf(World.floor_height(spot.x, spot.y) - World.floor_height(home.x, home.y)) > 0.05 \
+			or not _leg_clear(spot, home) or not _clear_of_cats(cat, spot):
+		return cat.at
+	return spot
+
+## Walks the route's legs; true once at the last one. A step that would bring him within the gap of
+## another cat waits (the cats move on soon); a blocked leg is a bug the check catches, so he hops
+## to its end rather than stand stuck.
+func _walk_legs(cat: Dictionary, delta: float, right: Vector2) -> bool:
+	if cat.route.is_empty():
+		return true
+	cat.target = cat.route[0]
+	var next: Vector2 = (cat.at as Vector2).move_toward(cat.target, 0.3)
+	if not _clear_of_cats(cat, next) and _clear_of_cats(cat, cat.at):
+		_show(cat.sprite, cat.sheets.walk, int(cat.walked / cat.stride))
+		return false
+	if _walk(cat, delta, 2.4 * cat.lounger.walk_speed_mult, right):
+		cat.at = cat.route.pop_front()
+		_place(cat.node, cat.at, 0.0)
+	return cat.route.is_empty()
+
+## A frame of a lounger; `at` is the student's ground position.
+func _update_lounger(cat: Dictionary, delta: float, at: Vector2, right: Vector2) -> void:
+	var cfg: Dictionary = cat.lounger
+	cat.timer -= delta
+	cat.greet_cd -= delta
+	cat.pet_cd -= delta
+	cat.since_pet += delta
+	cat.visit_t -= delta
+	var near: bool = (cat.at as Vector2).distance_to(at) < cfg.notice_range and not _quiet
+	if near:
+		cat.lonely = _r(cfg.nap_after_idle)
+	else:
+		cat.lonely -= delta
+	match cat.state:
+		"idle":
+			cat.look_t -= delta
+			if cat.anim == "look_around" and cat.anim_t * LOUNGER_ANIMS.look_around[1] >= LOUNGER_ANIMS.look_around[0].size():
+				_play(cat, "idle_side")
+			if near and cat.greet_cd <= 0.0:
+				cat.greet_cd = cfg.greet_cooldown
+				cat.state = "meow"
+				cat.timer = cfg.meow_hold
+				_face(cat, at, right)
+				_play(cat, "meow")
+				_say(cat, cfg.meows[_rng.randi_range(0, cfg.meows.size() - 1)])
+				if sound != null:
+					sound.meow()
+			elif near and cat.anim != "idle_front":
+				_play(cat, "idle_front") # watching the student, waiting to be petted
+			elif cat.lonely <= 0.0:
+				cat.lonely = _r(cfg.nap_after_idle)
+				if _rng.randf() < cfg.nap_chance:
+					cat.state = "yawn"
+					cat.timer = cfg.yawn_hold
+					_play(cat, "yawn")
+			elif cat.visit_t <= 0.0 and _at_home(cat) and not near:
+				cat.visit_t = _r(cfg.visit_interval)
+				if _rng.randf() < cfg.visit_chance and not cfg.hangouts.is_empty():
+					cat.visit = cfg.hangouts[_rng.randi_range(0, cfg.hangouts.size() - 1)]
+					cat.route = cat.visit.duplicate()
+					cat.state = "visit"
+			elif cat.timer <= 0.0 and not near:
+				cat.route = [cat.home if not _at_home(cat) else _lounger_wander(cat)]
+				cat.state = "wander"
+			elif cat.look_t <= 0.0 and not near:
+				cat.look_t = _r(cfg.look_around_interval)
+				_play(cat, "look_around")
+		"wander":
+			if _walk_legs(cat, delta, right):
+				_lounge(cat)
+		"visit":
+			if _walk_legs(cat, delta, right):
+				cat.state = "stay"
+				cat.timer = _r(cfg.visit_stay)
+				_play(cat, "idle_side")
+		"stay":
+			if cat.timer <= 0.0 and not near:
+				var back: Array = cat.visit.duplicate()
+				back.reverse()
+				back.pop_front() # he stands at the last leg's end
+				back.append(cat.home)
+				cat.route = back
+				cat.state = "come_home"
+		"come_home":
+			if _walk_legs(cat, delta, right):
+				_lounge(cat)
+		"meow":
+			if cat.timer <= 0.0:
+				cat.state = "idle"
+				cat.timer = _r(cfg.away_stay)
+				_play(cat, "idle_front")
+		"yawn":
+			if cat.timer <= 0.0:
+				cat.state = "sleep"
+				cat.timer = _r(cfg.nap_duration)
+				_play(cat, "sleep")
+		"sleep":
+			if cat.timer <= 0.0:
+				cat.state = "stretch"
+				cat.timer = cfg.stretch_hold
+				_play(cat, "stretch")
+		"stretch":
+			if cat.timer <= 0.0:
+				if cat.woken_by_pet:
+					cat.woken_by_pet = false
+					_lounger_petted(cat)
+				else:
+					_lounge(cat)
+		"petted":
+			_face(cat, at, right)
+			if cat.timer <= 0.0:
+				cat.state = "content"
+				cat.timer = cfg.after_pet
+				_play(cat, "idle_side")
+		"content":
+			if cat.timer <= 0.0:
+				if cat.resume == "":
+					_lounge(cat)
+				else:
+					cat.state = cat.resume # carries on with the trip he was petted on
+					cat.timer = 0.0 # at the hangout, he heads home
+					cat.resume = ""
+		"tired":
+			if cat.timer <= 0.0:
+				_lounge(cat)
+	if cat.state not in ["wander", "visit", "come_home"]:
+		_show_lounger(cat, delta)
+
+## E beside a lounger: asleep, he wakes with a stretch first; the 5th pet in a row he yawns.
+func _pet_lounger(cat: Dictionary) -> void:
+	var cfg: Dictionary = cat.lounger
+	if cat.pet_cd > 0.0 or cat.state in ["stretch", "yawn", "tired"]:
+		return
+	cat.pet_cd = cfg.pet_cooldown
+	cat.streak = cat.streak + 1 if cat.since_pet < cfg.pet_streak_gap else 1
+	cat.since_pet = 0.0
+	pets += 1
+	if cat.state == "sleep":
+		cat.woken_by_pet = true
+		cat.state = "stretch"
+		cat.timer = cfg.stretch_hold
+		_play(cat, "stretch")
+		return
+	cat.resume = cat.state if cat.state in ["wander", "visit", "stay", "come_home"] else ""
+	_lounger_petted(cat)
+
+func _lounger_petted(cat: Dictionary) -> void:
+	var cfg: Dictionary = cat.lounger
+	var right := Vector2(camera.global_transform.basis.x.x, camera.global_transform.basis.x.z).normalized()
+	_face(cat, Vector2(student.position.x, student.position.z), right)
+	if cat.streak > 0 and cat.streak % int(cfg.enough_pets) == 0:
+		cat.state = "tired" # enough for now
+		cat.timer = cfg.yawn_hold
+		_play(cat, "yawn")
+		_say(cat, "...")
+		return
+	cat.state = "petted"
+	cat.timer = cfg.petted_duration
+	_play(cat, "petted")
+	_say(cat, cfg.lines[_rng.randi_range(0, cfg.lines.size() - 1)])
+	if sound != null:
+		sound.purr()
 
 # --- Birds ------------------------------------------------------------------------
 
@@ -791,6 +1086,8 @@ func update(delta: float, still: bool, running: bool, talking: bool, npc_near: b
 			continue
 		elif cat.has("nonox"):
 			_update_nonox(cat, delta, at, right)
+		elif cat.has("lounger"):
+			_update_lounger(cat, delta, at, right)
 		else:
 			_update_cat(cat, delta, at, still, running, right)
 		cat.sprite.flip_h = cat.facing < 0.0
