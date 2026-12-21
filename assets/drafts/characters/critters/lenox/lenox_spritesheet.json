@@ -1,0 +1,207 @@
+{
+ "image": "lenox_spritesheet.png",
+ "cell_px": 48,
+ "columns": 6,
+ "rows": 3,
+ "pivot": "bottom-center; feet rest on y=46 of each 48px cell",
+ "filter": "nearest / point, no mipmaps, no compression",
+ "pixel_scale": "same pixels-per-unit as Mingming (~5.5 screen px per art px at 1600x900)",
+ "animations": {
+  "idle_front": {
+   "frames": [
+    "sit_front_tail",
+    "sit_front_tail",
+    "sit_front_tail",
+    "sit_front_tail",
+    "sit_front_tail",
+    "sit_tail_flick"
+   ],
+   "fps": 5,
+   "loop": true
+  },
+  "idle_side": {
+   "frames": [
+    "side_idle",
+    "side_idle",
+    "side_idle",
+    "side_idle",
+    "side_idle",
+    "side_blink"
+   ],
+   "fps": 5,
+   "loop": true
+  },
+  "look_around": {
+   "frames": [
+    "side_sit",
+    "side_sit_look",
+    "side_look_up",
+    "side_sit_look"
+   ],
+   "fps": 3,
+   "loop": false
+  },
+  "petted": {
+   "frames": [
+    "side_happy"
+   ],
+   "loop": false,
+   "hold_sec": 2
+  },
+  "meow": {
+   "frames": [
+    "side_meow"
+   ],
+   "loop": false,
+   "hold_sec": 0.8
+  },
+  "walk_right": {
+   "frames": [
+    "walk_1",
+    "walk_2",
+    "walk_3",
+    "walk_4"
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "walk_left": {
+   "frames": [
+    "walk_1",
+    "walk_2",
+    "walk_3",
+    "walk_4"
+   ],
+   "fps": 8,
+   "loop": true,
+   "flip_h": true
+  },
+  "sleep": {
+   "frames": [
+    "sleep"
+   ],
+   "loop": true,
+   "note": "Y-scale 1.00->1.03 slowly for breathing"
+  },
+  "stretch": {
+   "frames": [
+    "stretch"
+   ],
+   "loop": false,
+   "hold_sec": 1.2,
+   "note": "play after waking"
+  },
+  "yawn": {
+   "frames": [
+    "yawn"
+   ],
+   "loop": false,
+   "hold_sec": 1.0
+  }
+ },
+ "frames": {
+  "sit_front": {
+   "x": 0,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  "sit_front_tail": {
+   "x": 48,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  "sit_tail_flick": {
+   "x": 96,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  "side_sit": {
+   "x": 144,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  "side_sit_look": {
+   "x": 192,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  "side_idle": {
+   "x": 240,
+   "y": 0,
+   "w": 48,
+   "h": 48
+  },
+  "side_blink": {
+   "x": 0,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  "side_look_up": {
+   "x": 48,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  "side_happy": {
+   "x": 96,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  "side_meow": {
+   "x": 144,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  "walk_1": {
+   "x": 192,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  "walk_2": {
+   "x": 240,
+   "y": 48,
+   "w": 48,
+   "h": 48
+  },
+  "walk_3": {
+   "x": 0,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  "walk_4": {
+   "x": 48,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  "sleep": {
+   "x": 96,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  "stretch": {
+   "x": 144,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  },
+  "yawn": {
+   "x": 192,
+   "y": 96,
+   "w": 48,
+   "h": 48
+  }
+ },
+ "density": "1.05x Sasha (draw scale in engine; the art is Sasha's pixel grid recoloured)"
+}
