@@ -602,11 +602,13 @@ anything is wet or has specular other than glass.
 ## Shadows
 
 - One `DirectionalLight3D` "Sun", **orthogonal** shadow mode, **8192**
-  directional shadow size, soft shadow filter quality 4 (project setting).
+  directional shadow size, soft shadow filter quality 4 (project setting). A view that ends in the
+  haze (`camera.far` under about 120 m) uses **4096** (`_shadow_map`): Godot spreads an orthographic
+  view's shadows from its near plane to its far one, whatever the light's own distance says, so a
+  short view's texels are still finer (1.5 cm against 2.5) and it costs 5 ms less.
 - `shadow_bias 0.03`, `shadow_normal_bias 0.6`, **`shadow_blur 0.55`** (tight,
   crisp edges that do not grain or crawl while panning), `fade_start 1.0`.
-- `directional_shadow_max_distance = camera distance + 45`, so wide shots keep
-  shadow resolution.
+- `directional_shadow_max_distance = camera distance + 45` counts only in the free cam (perspective).
 - Positional shadow atlas 4096 (lantern spotlights).
 - The student sprite and the foliage cast **double-sided** shadows of their real
   alpha-cut silhouette. A soft **decal** under the feet gives contact on steps.

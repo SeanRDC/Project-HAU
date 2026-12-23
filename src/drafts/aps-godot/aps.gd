@@ -996,11 +996,22 @@ func _update_camera(delta: float) -> void:
 		var last := (far - under * forward.y) / ahead_of.dot(forward)
 		horizon_at = lerpf(horizon_at, clampf(0.5 + (last * ahead_of.dot(up) + under * up.y) / view_metres.y, 0.0, 1.0), haze)
 	camera.far = far
+	_shadow_map(far)
 	edges.set_shader_parameter("haze", Vector2(environment.fog_depth_begin, environment.fog_depth_end) if haze > 0.5 else Vector2(1e5, 2e5))
 	sky_material.set_shader_parameter("horizon_at", horizon_at)
 	_haze_here(snappedf(haze, 0.01))
 	student.face(camera)
 	_aim_sun()
+
+## The sun's shadow map: 8192 over a view that reaches 240 m (about 2.5 cm a texel), 4096 over one that
+## ends in the haze (about 1.5 cm). An orthographic view's shadows are spread from its near plane to its
+## far one, whatever the light's own distance says; at 8192 a short view pays 5 ms for texels far finer
+## than its pixels.
+func _shadow_map(far: float) -> void:
+	var short := far < (130.0 if _short_shadows else 110.0)
+	if short != _short_shadows:
+		_short_shadows = short
+		RenderingServer.directional_shadow_atlas_set_size(4096 if short else 8192, true)
 
 ## The views that look past the last thing built: [how far each applies (0..1), the point on the ground
 ## where the haze starts, the one where it is full and the ground stops]. An area gives its own two lines
@@ -1097,6 +1108,7 @@ const PRESETS := {
 }
 
 var _haze_weight := -1.0
+var _short_shadows := false
 
 ## The clouds' shapes for sky.gdshader, made once: smooth heaps, or folded lumps.
 func _cloud_noise(lumps: bool) -> NoiseTexture2D:
@@ -1592,6 +1604,7 @@ func _fly(delta: float) -> void:
 	free_cam.fly(delta)
 	var ahead := camera.position - camera.global_basis.z * 30.0
 	sun.directional_shadow_max_distance = 160.0
+	_shadow_map(INF)
 	environment.fog_depth_begin = 80.0
 	environment.fog_depth_end = 520.0
 	(display.material as ShaderMaterial).set_shader_parameter("cut", 0.0)
