@@ -1,0 +1,813 @@
+extends RefCounted
+## The campus kit: the parts the polished campus is built from, so every area looks like one place.
+## They were worked out from the photos at the Epiphany of Angels and are the standard for all further
+## work (docs/godot-art-style.md, "The campus standard"): use them instead of making another pillar,
+## fence, lamp, hedge, palm or fountain, and put a new part here when a second area could use it.
+## Materials, ground wear and the trees are in world.gd (material, worn, _spreading_tree, _bush,
+## _strap_bed, _litter).
+##
+## A kit can stand in a turned frame: Kit.new(w) works in world metres; Kit.new(w, turn, origin) takes
+## everything in a frame turned by `turn` round the vertical at `origin` (the side gate's, square to the
+## avenue's fence).
+
+## Clipped hedges and small trees, darkest first: green, red at the tips, yellow-green, white on top.
+const RED_TIPS: Array[Color] = [Color("2b4220"), Color("47622c"), Color("6f8038"), Color("b0623a"), Color("d88a5c")]
+const LIME: Array[Color] = [Color("55651f"), Color("7f8d26"), Color("a9b02e"), Color("cbca3e"), Color("e6e468")]
+const WHITE_TOPS: Array[Color] = [Color("3f5a30"), Color("6b8550"), Color("a3b486"), Color("dbe0cb"), Color("f6f5ec")]
+const HEDGE_GREENS: Array[Color] = [Color("1f3a1f"), Color("2f542a"), Color("457536"), Color("629444"), Color("88b558")]
+const PALM_GREENS: Array[Color] = [Color("1d3420"), Color("2b4d2a"), Color("40693a"), Color("5f8a48"), Color("8fae5e")]
+## Laid cobbles: mostly pale, a few greyer ones.
+const COBBLES: Array[Color] = [Color("efeae0"), Color("e5dfd3"), Color("dad3c6"), Color("ece2d2"), Color("cfc8bb"), Color("b9b4ab")]
+const IRON := Color("1f2022")
+
+const WATER_SHADER := preload("res://shaders/water.gdshader")
+const SPRAY_SHADER := preload("res://shaders/spray.gdshader")
+const FLAG_SHADER := preload("res://shaders/flag.gdshader")
+
+var w: RefCounted
+var frame: Transform3D
+var turn: float
+
+func _init(world_builder: RefCounted, turned_by := 0.0, origin := Vector3.ZERO) -> void:
+	w = world_builder
+	turn = turned_by
+	frame = Transform3D(Basis(Vector3.UP, turned_by), origin)
+
+## Builds with everything `make` adds under one named node: a fade group, or a part the checks look for.
+func grouped(node_name: String, make: Callable) -> Node3D:
+	w._flush()
+	var saved: Node3D = w.root
+	var group := Node3D.new()
+	group.name = node_name
+	saved.add_child(group)
+	w.root = group
+	make.call()
+	w._flush()
+	w.root = saved
+	return group
+
+# --- Plain shapes in the frame ----------------------------------------------------------------
+
+## A box of `size` round `at`, turned about the vertical and tilted.
+func piece(size: Vector3, at: Vector3, made: Material, spin := 0.0, tilt := 0.0) -> void:
+	w.box(size, frame * at, made, turn + spin, tilt)
+
+## A box from x0..x1, y0..y1, z0..z1.
+func block(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, made: Material) -> void:
+	piece(Vector3(absf(x1 - x0), absf(y1 - y0), absf(z1 - z0)), Vector3((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0), made)
+
+func mesh(shape: Mesh, at: Vector3, made: Material, basis := Basis.IDENTITY) -> MeshInstance3D:
+	var instance: MeshInstance3D = w._mesh(shape, Vector3.ZERO, made)
+	instance.transform = frame * Transform3D(basis, at)
+	return instance
+
+func cylinder(radius: float, height: float, at: Vector3, made: Material, segments := 16, top := -1.0, basis := Basis.IDENTITY) -> MeshInstance3D:
+	var shape := CylinderMesh.new()
+	shape.top_radius = radius if top < 0.0 else top
+	shape.bottom_radius = radius
+	shape.height = height
+	shape.radial_segments = segments
+	shape.rings = 1
+	return mesh(shape, at, made, basis)
+
+func rod(from: Vector3, to: Vector3, radius: float, color: Color) -> void:
+	w.rod(frame * from, frame * to, radius, color)
+
+## A square block tapering from half width `low` to `high`: a moulding's slope, a post's weight.
+func taper(at: Vector2, y0: float, y1: float, low: float, high: float, made: Material) -> void:
+	cylinder(low * sqrt(2.0), y1 - y0, Vector3(at.x, (y0 + y1) / 2.0, at.y), made, 4, high * sqrt(2.0), Basis(Vector3.UP, PI / 4.0))
+
+## A turned shape: rings of (height, radius) from the foot up, `flutes` shallow grooves round it where
+## the ring says so (its third value, 0..1).
+func turned(at: Vector3, rings: Array[Vector3], made: Material, flutes := 0, sides := 24) -> MeshInstance3D:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var point := func(ring: Vector3, k: int) -> Vector3:
+		var a := TAU * k / sides
+		var r := ring.y * (1.0 - 0.09 * ring.z * (0.5 + 0.5 * cos(a * flutes)))
+		return Vector3(cos(a) * r, ring.x, sin(a) * r)
+	for i in rings.size() - 1:
+		for k in sides:
+			var a: Vector3 = point.call(rings[i], k)
+			var b: Vector3 = point.call(rings[i], k + 1)
+			var c: Vector3 = point.call(rings[i + 1], k + 1)
+			var d: Vector3 = point.call(rings[i + 1], k)
+			var normal := (d - a).cross(b - a)
+			if normal.length_squared() < 1e-12:
+				normal = (c - a).cross(b - a)
+			tool.set_normal(normal.normalized())
+			for p in [a, b, c, a, c, d]:
+				tool.add_vertex(p)
+	return mesh(w.commit(tool), at, made)
+
+# --- Ground -----------------------------------------------------------------------------------
+
+## A flat strip along a line on the ground (x, z), `width` wide, at y.
+func strip(line: PackedVector2Array, width: float, y: float, made: Material) -> void:
+	var triangles := PackedVector2Array()
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for i in line.size():
+		var way := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+		if i > 0 and i < line.size() - 1 or line[0].distance_to(line[line.size() - 1]) > 0.01:
+			pass
+		else: # a closed line meets itself
+			way = (line[1] - line[line.size() - 2]).normalized()
+		var across := Vector2(-way.y, way.x) * width / 2.0
+		left.append(line[i] - across)
+		right.append(line[i] + across)
+	for i in line.size() - 1:
+		triangles.append_array([left[i], right[i], right[i + 1], left[i], right[i + 1], left[i + 1]])
+	ground(triangles, y, made)
+
+## A flat ground surface from triangles in the frame (x, z).
+func ground(triangles: PackedVector2Array, y: float, made: Material) -> void:
+	var placed := PackedVector2Array()
+	for p in triangles:
+		var at := frame * Vector3(p.x, 0.0, p.y)
+		placed.append(Vector2(at.x, at.z))
+	w._ground(placed, y, made)
+
+## An arc's points round `middle`, angles as atan2(z, x).
+static func arc(middle: Vector2, radius: float, from := 0.0, to := TAU) -> PackedVector2Array:
+	var steps := maxi(8, ceili(absf(to - from) * maxf(radius, 1.0) * 2.2))
+	var line := PackedVector2Array()
+	for i in steps + 1:
+		var a := lerpf(from, to, float(i) / steps)
+		line.append(middle + Vector2(cos(a), sin(a)) * radius)
+	return line
+
+## Rows of laid cobbles following lines on the ground, each [line, rows]: rough pale setts about 18 cm
+## across, every one its own size, turn and tone, on a bed of pale mortar. One draw for all of them.
+func cobbles(lines: Array, y: float, seed_value: int, size := 0.18) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var placed: Array[Transform3D] = []
+	var bed: Material = w.worn("washed", Color("e9e2d6"))
+	var level := y
+	for entry in lines:
+		var line: PackedVector2Array = entry[0]
+		var rows: int = entry[1]
+		strip(line, rows * size + 0.03, level + 0.004, bed)
+		for row in rows:
+			var off := (row - (rows - 1) / 2.0) * size
+			var next := size * (0.5 if row % 2 == 0 else 0.95)
+			var gone := 0.0
+			for i in line.size() - 1:
+				var length := line[i].distance_to(line[i + 1])
+				var way := (line[i + 1] - line[i]) / maxf(length, 0.0001)
+				while next < gone + length:
+					var at := line[i] + way * (next - gone) + Vector2(-way.y, way.x) * (off + random.randf_range(-0.008, 0.008))
+					var long := size * random.randf_range(0.82, 1.06)
+					var basis := Basis(Vector3.UP, atan2(-way.y, way.x) + random.randf_range(-0.07, 0.07)).scaled_local(Vector3(long - 0.022, random.randf_range(0.022, 0.034), size - 0.022))
+					placed.append(frame * Transform3D(basis, Vector3(at.x, level, at.y)))
+					next += long
+				gone += length
+		level += 0.0012 # (where two lines cross, the later one lies on top)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# A sett: its top a little smaller than its foot, no underside.
+	var top := [Vector3(-0.42, 1, -0.42), Vector3(0.42, 1, -0.42), Vector3(0.42, 1, 0.42), Vector3(-0.42, 1, 0.42)]
+	var foot := [Vector3(-0.5, 0, -0.5), Vector3(0.5, 0, -0.5), Vector3(0.5, 0, 0.5), Vector3(-0.5, 0, 0.5)]
+	tool.set_normal(Vector3.UP)
+	for k in [0, 1, 2, 0, 2, 3]:
+		tool.add_vertex(top[k])
+	for i in 4:
+		var j := (i + 1) % 4
+		var out: Vector3 = (foot[i] + foot[j]) * Vector3(1, 0, 1)
+		tool.set_normal((out.normalized() + Vector3.UP * 0.4).normalized())
+		for p in [foot[i], foot[j], top[j], foot[i], top[j], top[i]]:
+			tool.add_vertex(p)
+	var made: StandardMaterial3D = w.worn("plain", Color("fffdf8")).duplicate()
+	made.vertex_color_use_as_albedo = true
+	made.vertex_color_is_srgb = true
+	made.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = w.commit(tool)
+	multi.instance_count = placed.size()
+	for i in placed.size():
+		multi.set_instance_transform(i, placed[i])
+		var tone: Color = COBBLES[mini(random.randi_range(0, 6), 4)] if random.randf() > 0.06 else COBBLES[5]
+		multi.set_instance_color(i, tone.darkened(random.randf_range(0.0, 0.07)))
+	var laid := MultiMeshInstance3D.new()
+	laid.multimesh = multi
+	laid.material_override = made
+	laid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.root.add_child(laid)
+
+## A hairline crack over paving at y from `at` heading `way` (radians from x towards z), turning a little
+## at each of its steps, kept inside `bounds`.
+func crack(at: Vector2, way: float, steps: int, seed_value: int, y: float, bounds: Rect2) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var dark: Material = w.material("plain", Color("5a564f"))
+	for k in steps:
+		way += random.randf_range(-0.7, 0.7)
+		var length := random.randf_range(0.22, 0.5)
+		var to := at + Vector2(cos(way), sin(way)) * length
+		if to.x < bounds.position.x or to.x > bounds.end.x or to.y < bounds.position.y or to.y > bounds.end.y:
+			return
+		piece(Vector3(length + 0.02, 0.004, 0.022 if k % 3 else 0.034), Vector3((at.x + to.x) / 2.0, y + 0.003, (at.y + to.y) / 2.0), dark, -way)
+		at = to
+
+## A painted arrow lying on the ground, 0.8 m long, pointing along `way` (radians from north to west).
+func arrow(at: Vector3, way: float, paint: Material) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.UP)
+	for p in [Vector3(-0.07, 0, 0.4), Vector3(-0.07, 0, -0.05), Vector3(0.07, 0, -0.05), Vector3(-0.07, 0, 0.4), Vector3(0.07, 0, -0.05), Vector3(0.07, 0, 0.4),
+			Vector3(-0.2, 0, -0.05), Vector3(0, 0, -0.4), Vector3(0.2, 0, -0.05)]:
+		tool.add_vertex(p)
+	mesh(w.commit(tool), at, paint, Basis(Vector3.UP, way))
+
+## Short grass (or low clover) standing out of a lawn at `spots`, one draw.
+func tufts(spots: Array[Vector3], seed_value: int, kind := 0, size := Vector2(0.35, 0.62)) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	var card: Vector2 = w.TUFT_CARDS[kind]
+	multi.mesh = w._cards(card.x, card.y, 0.0, 2)
+	multi.instance_count = spots.size()
+	for i in spots.size():
+		var grown := random.randf_range(size.x, size.y)
+		multi.set_instance_transform(i, frame * Transform3D(Basis(Vector3.UP, random.randf() * PI).scaled(Vector3(grown, grown * random.randf_range(0.7, 1.1), grown)), spots[i]))
+	var grass := MultiMeshInstance3D.new()
+	grass.multimesh = multi
+	grass.material_override = w._grass_material(kind)
+	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.root.add_child(grass)
+
+# --- Iron -------------------------------------------------------------------------------------
+
+## A square bar of iron from a to b: at a pixel or two wide it looks like a round one, for a tenth of its
+## triangles (a gate and its fences have about two thousand).
+func bar(a: Vector3, b: Vector3, half: float) -> void:
+	var way := b - a
+	var made: Material = w.material("plain", IRON)
+	if Vector2(way.x, way.z).length() < 0.001:
+		piece(Vector3(half * 1.8, snappedf(way.length(), 0.02), half * 1.8), (a + b) / 2.0, made)
+	else:
+		piece(Vector3(half * 1.8, half * 1.8, snappedf(way.length() + half, 0.01)), (a + b) / 2.0, made, atan2(way.x, way.z), -asin(way.normalized().y))
+
+## A fence's iron along a line on the ground from a to b (x, z), from y0 up: rails, bars with spear tips
+## and a band of rings under the top, `top` high.
+func iron_line(a: Vector2, b: Vector2, y0: float, top: float, step := 0.13) -> void:
+	var length := a.distance_to(b)
+	var way := atan2(b.x - a.x, b.y - a.y)
+	var bars := maxi(2, roundi(length / step))
+	for k in bars + 1:
+		var at := a.lerp(b, float(k) / bars)
+		bar(Vector3(at.x, y0, at.y), Vector3(at.x, top, at.y), 0.012)
+		piece(Vector3(0.03, 0.09, 0.05), Vector3(at.x, top + 0.03, at.y), w.material("plain", IRON), way)
+	for y in [y0 + 0.15, y0 + 0.9, top - 0.35, top - 0.05]:
+		bar(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), 0.02)
+	var normal := Vector3(b.y - a.y, 0, a.x - b.x).normalized()
+	var d := 0.15
+	while d < length - 0.1:
+		var at := a.lerp(b, d / length)
+		ring(Vector3(at.x, top - 0.6, at.y), normal, 0.07, 0.09, 8)
+		d += 0.26
+
+## An iron ring facing along `normal`.
+func ring(at: Vector3, normal: Vector3, inner: float, outer: float, rings := 8) -> void:
+	var shape := TorusMesh.new()
+	shape.inner_radius = inner
+	shape.outer_radius = outer
+	shape.rings = rings
+	shape.ring_segments = 3
+	mesh(shape, at, w.material("plain", IRON), Basis(Quaternion(Vector3.UP, normal)))
+
+## Iron whose top follows a curve, along the ground from a to b (x, z): `top` gives the height at 0..1
+## along it. Two curved rails with rings between them, spear tips over the upper one, straight rails
+## across the bars, closer bars at the foot, a strong frame round it. `band` puts a second row of
+## rings between two rails at that height.
+func curved_iron(a: Vector2, b: Vector2, y0: float, top: Callable, step := 0.13, band := 0.0) -> void:
+	var black: Material = w.material("plain", IRON)
+	var length := a.distance_to(b)
+	var way := atan2(b.x - a.x, b.y - a.y)
+	var normal := Vector3(b.y - a.y, 0, a.x - b.x).normalized()
+	var on := func(t: float, y: float) -> Vector3:
+		var p := a.lerp(b, t)
+		return Vector3(p.x, y, p.y)
+	var bars := maxi(2, roundi(length / step))
+	for k in bars + 1:
+		var t := float(k) / bars
+		var high: float = top.call(t)
+		bar(on.call(t, y0), on.call(t, high + 0.1), 0.012)
+		# The spear: a leaf-shaped point over a collar.
+		piece(Vector3(0.03, 0.03, 0.045), on.call(t, high + 0.1), black, way)
+		bar(on.call(t, high + 0.12), on.call(t, high + 0.24), 0.014)
+		if k < bars:
+			bar(on.call(t + 0.5 / bars, y0), on.call(t + 0.5 / bars, y0 + 0.62), 0.01)
+	var pieces := maxi(6, roundi(length / 0.16))
+	for k in pieces:
+		var t0 := float(k) / pieces
+		var t1 := float(k + 1) / pieces
+		for drop in [0.0, 0.26]:
+			bar(on.call(t0, float(top.call(t0)) - drop), on.call(t1, float(top.call(t1)) - drop), 0.026)
+	var rings := maxi(2, roundi(length / 0.24))
+	for k in rings:
+		var t := (k + 0.5) / rings
+		for y in ([float(top.call(t)) - 0.13, band] if band > 0.0 else [float(top.call(t)) - 0.13]):
+			ring(on.call(t, y), normal, 0.075, 0.1, 10)
+	var rails := [Vector2(y0 + 0.05, 0.05), Vector2(y0 + 0.62, 0.03), Vector2(y0 + 1.12, 0.045), Vector2(minf(top.call(0.0), top.call(1.0)) - 0.5, 0.028)]
+	if band > 0.0:
+		rails = [Vector2(y0 + 0.05, 0.05), Vector2(y0 + 0.62, 0.03), Vector2(band - 0.13, 0.025), Vector2(band + 0.13, 0.025)]
+	for rail: Vector2 in rails:
+		piece(Vector3(0.044, rail.y * 2.0, length), on.call(0.5, rail.x), black, way)
+	for t in [0.0, 1.0]:
+		var high: float = float(top.call(t)) + 0.08 - y0
+		piece(Vector3(0.08, high, 0.08), on.call(t, y0 - 0.04 + high / 2.0), black, way)
+
+## A plain cream pier of a fence standing on y `foot`: a plinth, the shaft, a capital and a cap.
+func pier(at: Vector2, half: float, foot: float, height: float, plinth := 0.37) -> void:
+	var stone: Material = w.material("stucco", Color("ece0bf"))
+	var trim: Material = w.material("plain", Color("f1e9d2"))
+	block(at.x - half - 0.08, at.x + half + 0.08, foot - 0.1, plinth, at.y - half - 0.08, at.y + half + 0.08, trim)
+	block(at.x - half, at.x + half, plinth, height - 0.35, at.y - half, at.y + half, stone)
+	block(at.x - half - 0.07, at.x + half + 0.07, height - 0.35, height - 0.2, at.y - half - 0.07, at.y + half + 0.07, trim)
+	block(at.x - half - 0.12, at.x + half + 0.12, height - 0.2, height, at.y - half - 0.12, at.y + half + 0.12, stone)
+
+# --- Covered walks ----------------------------------------------------------------------------
+
+## A covered walk's cream pillar standing at `foot`: thick to waist height under a moulding, slimmer
+## above it, in each of its `faces` a tall sunk panel with a carved plaque (`carved` and `ground` its
+## tones).
+func walk_pillar(foot: Vector3, ceiling: float, faces: Array, size := 0.25, carved := Color("94705c"), sunk := Color("664a3d")) -> void:
+	var cream: Material = w.material("stucco", Color("f3ead2"))
+	var trim: Material = w.material("plain", Color("f1e9d2"))
+	var shade: Material = w.material("plain", Color("cdbf9f"))
+	var brown: Material = w.material("plain", carved)
+	var dark: Material = w.material("plain", sunk)
+	var x := foot.x
+	var z := foot.z
+	var waist := foot.y + 1.02
+	block(x - size - 0.05, x + size + 0.05, foot.y, waist, z - size - 0.05, z + size + 0.05, cream)
+	block(x - size - 0.09, x + size + 0.09, foot.y, foot.y + 0.14, z - size - 0.09, z + size + 0.09, trim)
+	block(x - size - 0.09, x + size + 0.09, waist, waist + 0.07, z - size - 0.09, z + size + 0.09, trim)
+	block(x - size, x + size, waist + 0.07, ceiling, z - size, z + size, cream)
+	block(x - size - 0.05, x + size + 0.05, ceiling - 0.12, ceiling, z - size - 0.05, z + size + 0.05, trim)
+	var y0 := waist + 0.28
+	var y1 := ceiling - 0.32
+	for way: Vector2 in faces:
+		# The panel's frame, the plaque in it, and on the plaque three carved lozenges.
+		var out := Vector3(way.x, 0, way.y)
+		var side := PI / 2.0 if absf(way.x) > 0.5 else 0.0
+		var face := Vector3(x, (y0 + y1) / 2.0, z) + out * size
+		piece(Vector3(0.3, y1 - y0, 0.014), face, shade, side)
+		piece(Vector3(0.235, y1 - y0 - 0.07, 0.03), face, dark, side)
+		for k in 3:
+			var y := lerpf(y0, y1, (k + 0.5) / 3.0)
+			piece(Vector3(0.19, (y1 - y0) / 3.0 - 0.09, 0.044), Vector3(face.x, y, face.z), brown, side)
+			piece(Vector3(0.08, (y1 - y0) / 3.0 - 0.2, 0.056), Vector3(face.x, y, face.z), dark, side)
+			piece(Vector3(0.13, 0.05, 0.062), Vector3(face.x, y, face.z), brown, side)
+
+## A roof slope of old sheets from its low edge (z `low`, y `eave`) to its high one (z `high`, y `ridge`),
+## x0 to x1; a dark board along its eave with the rafters' ends under it, boards up both ends.
+func slope(x0: float, x1: float, low: float, eave: float, high: float, ridge: float, sheet: Material, board: Material) -> void:
+	var run := high - low
+	var length := Vector2(run, ridge - eave).length()
+	var tilt := -atan2(ridge - eave, run) if run > 0.0 else atan2(ridge - eave, -run)
+	var mid := Vector3((x0 + x1) / 2.0, (eave + ridge) / 2.0, (low + high) / 2.0)
+	if is_zero_approx(turn):
+		piece(Vector3(x1 - x0, 0.045, length), mid + Vector3(0, 0.16, 0), sheet, 0.0, tilt)
+	else: # (world-mapped, the sheets' ribs would not run down a turned slope)
+		roof_face([Vector3(x0, eave + 0.183, low), Vector3(x1, eave + 0.183, low), Vector3(x1, ridge + 0.183, high), Vector3(x0, ridge + 0.183, high)], sheet)
+	piece(Vector3(x1 - x0 - 0.1, 0.05, length - 0.06), mid + Vector3(0, 0.11, 0), board, 0.0, tilt)
+	for x in [x0 + 0.03, x1 - 0.03]:
+		piece(Vector3(0.06, 0.2, length), Vector3(x, mid.y + 0.08, mid.z), board, 0.0, tilt)
+	block(x0, x1, eave - 0.03, eave + 0.16, minf(low, low + signf(run) * 0.05), maxf(low, low + signf(run) * 0.05), board)
+	var x := x0 + 0.3
+	while x < x1:
+		piece(Vector3(0.07, 0.11, 0.5), Vector3(x, eave + 0.02 + 0.25 * absf((ridge - eave) / run), low + signf(run) * 0.3), board, 0.0, tilt)
+		x += 0.6
+
+## One flat face of a roof, its corners from the eave's two ends up (three or four), its covering laid
+## in courses along the eave (mapped to the face, not to the world, so it follows a slope or a turned
+## frame).
+func roof_face(corners: Array, covering: Material) -> void:
+	var a: Vector3 = corners[0]
+	var along := ((corners[1] as Vector3) - a).normalized()
+	var normal := along.cross((corners[2] as Vector3) - a).normalized()
+	if normal.y < 0.0:
+		normal = -normal
+	var up := normal.cross(along).normalized()
+	if up.y < 0.0:
+		up = -up
+	var kind: String = covering.resource_name
+	var metres: float = w.TILE_METRES.get(kind, 2.4)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(normal)
+	for i in range(1, corners.size() - 1):
+		var tri := [corners[0], corners[i], corners[i + 1]]
+		if ((tri[1] as Vector3) - tri[0]).cross((tri[2] as Vector3) - tri[0]).dot(normal) > 0.0:
+			tri = [corners[0], corners[i + 1], corners[i]] # (Godot's front faces run clockwise)
+		for p: Vector3 in tri:
+			tool.set_uv(Vector2((p - a).dot(along), -(p - a).dot(up)) / metres)
+			tool.add_vertex(p)
+	mesh(w.commit(tool), Vector3.ZERO, _laid(covering, kind)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+
+## A roof covering's material mapped by the mesh's own UVs.
+func _laid(covering: Material, kind: String) -> Material:
+	var key := "laid:%s" % covering.get_instance_id()
+	if not w._materials.has(key):
+		var made := covering.duplicate() as StandardMaterial3D
+		made.uv1_triplanar = false
+		made.uv1_world_triplanar = false
+		made.uv1_scale = Vector3.ONE
+		w._materials[key] = made
+	return w._materials[key]
+
+## A material for a roof's faces: `kind` "sheet" (old painted sheets) or "clay" (clay tiles).
+func covering(kind: String, tint: Color) -> Material:
+	var key := "roof:%s:%s" % [kind, tint.to_html()]
+	if not w._materials.has(key):
+		var made := (w.material(kind, tint) as StandardMaterial3D).duplicate() as StandardMaterial3D
+		made.resource_name = kind
+		w._materials[key] = made
+	return w._materials[key]
+
+## A hipped roof over a rectangle (x, z), its eaves at `eave`, `rise` high; a tile cap along its ridge
+## and hips where `caps` gives a material, its soffit under it.
+func hip_roof(area: Rect2, eave: float, rise: float, made: Material, caps: Material = null) -> void:
+	var lo := area.position
+	var hi := area.end
+	var half := minf(area.size.x, area.size.y) / 2.0
+	var along_x := area.size.x >= area.size.y
+	var ra := Vector3(lo.x + half, eave + rise, (lo.y + hi.y) / 2.0) if along_x else Vector3((lo.x + hi.x) / 2.0, eave + rise, lo.y + half)
+	var rb := Vector3(hi.x - half, eave + rise, (lo.y + hi.y) / 2.0) if along_x else Vector3((lo.x + hi.x) / 2.0, eave + rise, hi.y - half)
+	var c0 := Vector3(lo.x, eave, lo.y)
+	var c1 := Vector3(hi.x, eave, lo.y)
+	var c2 := Vector3(hi.x, eave, hi.y)
+	var c3 := Vector3(lo.x, eave, hi.y)
+	var faces := [[c0, c1, rb, ra], [c1, c2, rb], [c2, c3, ra, rb], [c3, c0, ra]] if along_x else [[c0, c1, ra], [c1, c2, rb, ra], [c2, c3, rb], [c3, c0, ra, rb]]
+	for face in faces:
+		roof_face(face, made)
+	if caps:
+		for hip in ([[c0, ra], [c3, ra], [c1, rb], [c2, rb], [ra, rb]] if along_x else [[c0, ra], [c1, ra], [c2, rb], [c3, rb], [ra, rb]]):
+			var a: Vector3 = hip[0]
+			var way: Vector3 = hip[1] - a
+			var count := ceili(way.length() / 0.34)
+			for k in count:
+				piece(Vector3(0.2, 0.09, way.length() / count - 0.02), a + way * (k + 0.5) / count + Vector3(0, 0.03, 0), caps, atan2(way.x, way.z), -asin(way.normalized().y))
+	block(lo.x + 0.35, hi.x - 0.35, eave - 0.06, eave, lo.y + 0.35, hi.y - 0.35, w.material("stucco", Color("efe7d2")))
+
+# --- Street furniture -------------------------------------------------------------------------
+
+## A plain bench of washed stone at `at` (its floor), its length along x or z: a thick slab on two blocks.
+func slab_bench(at: Vector3, along_x := false, length := 1.9) -> void:
+	var slab: Material = w.worn("washed", Color("d9d3c8"))
+	var under: Material = w.material("concrete", Color("b3aea3"))
+	var put := func(l0: float, l1: float, y0: float, y1: float, half: float, made: Material) -> void:
+		if along_x:
+			block(at.x + l0, at.x + l1, at.y + y0, at.y + y1, at.z - half, at.z + half, made)
+		else:
+			block(at.x - half, at.x + half, at.y + y0, at.y + y1, at.z + l0, at.z + l1, made)
+	put.call(-length / 2.0, length / 2.0, 0.37, 0.5, 0.25, slab)
+	put.call(-length / 2.0 + 0.03, length / 2.0 - 0.03, 0.34, 0.37, 0.21, under)
+	for end in [-1.0, 1.0]:
+		var middle: float = end * (length / 2.0 - 0.27)
+		put.call(middle - 0.13, middle + 0.13, -0.03, 0.34, 0.18, under)
+
+## A low black bollard light: a tapering post, the amber lens under its cap, lit at night (it glows; no
+## light of its own, so a row of them costs nothing).
+func bollard(at: Vector3, height := 0.72) -> void:
+	var black: Material = w.material("plain", Color("26282a"))
+	cylinder(0.12, 0.05, at + Vector3(0, 0.025, 0), black, 10)
+	cylinder(0.1, height - 0.18, at + Vector3(0, (height - 0.18) / 2.0, 0), black, 10, 0.09)
+	cylinder(0.078, 0.1, at + Vector3(0, height - 0.13, 0), w.glow(Color("f0cf86"), 0.12, 2.2), 10)
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.4
+		piece(Vector3(0.02, 0.1, 0.02), at + Vector3(cos(a) * 0.085, height - 0.13, sin(a) * 0.085), black)
+	cylinder(0.105, 0.05, at + Vector3(0, height - 0.055, 0), black, 10, 0.085)
+	cylinder(0.085, 0.03, at + Vector3(0, height - 0.015, 0), black, 10, 0.03)
+
+## A swan-neck lamp at `foot`, its bell hanging out along `out`: a black post on a stout foot with
+## collars, the neck curling over, a bell-shaped shade with the lamp's pale dish under it, lit at night.
+func swan_lamp(foot: Vector3, out: Vector3, height := 4.2, energy := 3.5, reach := 8.0) -> void:
+	var tone := Color("2a2d30")
+	var black: Material = w.material("plain", tone)
+	block(foot.x - 0.17, foot.x + 0.17, foot.y - 0.03, foot.y + 0.06, foot.z - 0.17, foot.z + 0.17, w.material("concrete", Color("a9a59b")))
+	cylinder(0.11, 0.3, foot + Vector3(0, 0.2, 0), black, 10, 0.075)
+	cylinder(0.062, height * 0.5, foot + Vector3(0, 0.3 + height * 0.25, 0), black, 10)
+	for collar in [0.36, 0.3 + height * 0.5]:
+		cylinder(0.085, 0.07, foot + Vector3(0, collar, 0), black, 10)
+	cylinder(0.046, height * 0.5 - 0.3, foot + Vector3(0, 0.3 + height * 0.75 - 0.15, 0), black, 10)
+	var before := foot + Vector3(0, height, 0)
+	for k in range(1, 10):
+		var a := PI * 1.08 * k / 9.0
+		var next := foot + Vector3(0, height, 0) + out * (0.36 - 0.36 * cos(a)) + Vector3(0, 0.36 * sin(a), 0)
+		rod(before, next, 0.042, tone)
+		before = next
+	var bell: Array[Vector3] = [Vector3(0.0, 0.26, 0), Vector3(0.035, 0.265, 0), Vector3(0.09, 0.19, 0), Vector3(0.17, 0.135, 0), Vector3(0.25, 0.1, 0), Vector3(0.3, 0.06, 0), Vector3(0.36, 0.045, 0), Vector3(0.38, 0.0, 0)]
+	turned(before + Vector3(0, -0.36, 0), bell, black, 0, 14)
+	cylinder(0.215, 0.03, before + Vector3(0, -0.355, 0), w.glow(Color("fff0d2"), 0.1, 3.0), 14, 0.235)
+	var light := SpotLight3D.new()
+	light.light_color = Color("ffd194")
+	light.light_energy = energy
+	light.spot_range = reach
+	light.spot_angle = 62.0
+	light.spot_attenuation = 0.8
+	light.rotation = Vector3(-PI / 2.0, 0, 0)
+	w._lamp(light, frame * (before + Vector3(0, -0.42, 0)))
+
+## A warm light at night.
+func omni(at: Vector3, energy: float, reach: float, color := Color("ffd194")) -> void:
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = energy
+	light.omni_range = reach
+	light.omni_attenuation = 1.4
+	w._lamp(light, frame * at)
+
+## A flag on its pole, flying from `hoist` (its upper corner at the pole) along `way`, `picture` its
+## face at the sprites' density: it waves with the wind (shaders/flag.gdshader).
+func flag(hoist: Vector3, way: Vector3, length: float, height: float, picture: Image) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.BACK)
+	for i in 20:
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]:
+			var uv := Vector2((i + corner.x) / 20.0, corner.y)
+			tool.set_uv(uv)
+			tool.add_vertex(Vector3(uv.x * length, -uv.y * height, 0))
+	var made := ShaderMaterial.new()
+	made.shader = FLAG_SHADER
+	made.set_shader_parameter("picture", ImageTexture.create_from_image(picture))
+	made.set_shader_parameter("length_m", length)
+	var flown := mesh(w.commit(tool), hoist, made, Basis(way, Vector3.UP, way.cross(Vector3.UP)))
+	flown.name = "Flag"
+	flown.extra_cull_margin = 0.5
+	flown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+
+# --- Plants -----------------------------------------------------------------------------------
+
+## Clipped hedges, each [from, to (x, z), width, height, y of its foot]: small leaves close over a square
+## body with rounded edges. One draw for a call's hedges of one colour.
+func hedges(rows: Array, seed_value: int, colors: Array[Color] = HEDGE_GREENS) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var spots := []
+	var body: Material = w.material("plain", colors[0].lerp(colors[1], 0.5))
+	for row in rows:
+		var a: Vector2 = row[0]
+		var b: Vector2 = row[1]
+		var wide: float = row[2]
+		var high: float = row[3]
+		var foot: float = row[4]
+		var length := a.distance_to(b)
+		var way := (b - a) / maxf(length, 0.001)
+		var across := Vector2(-way.y, way.x)
+		var mid := (a + b) / 2.0
+		piece(Vector3(wide - 0.3, high - 0.14, length + wide - 0.3), Vector3(mid.x, foot + (high - 0.14) / 2.0, mid.y), body, atan2(way.x, way.y))
+		var half := Vector2(wide / 2.0, (length + wide) / 2.0) # across, along
+		var put := func(u: float, v: float, y: float, out: Vector3) -> void:
+			var at := mid + across * u + way * v
+			var normal := Vector3(across.x * out.x + way.x * out.z, out.y, across.y * out.x + way.y * out.z).normalized()
+			var spot := Vector3(at.x, foot + y, at.y) - normal * (0.16 + random.randf_range(-0.03, 0.05))
+			spots.append([frame * spot, random.randf_range(0.72, 0.95), frame * (spot - normal * 0.9)])
+		# Over the top, and round the four sides, on a jittered grid.
+		var step := 0.29
+		for i in maxi(1, roundi(wide / step)):
+			for j in maxi(1, roundi(half.y * 2.0 / step)):
+				var u := lerpf(-half.x, half.x, (i + random.randf_range(0.25, 0.75)) / maxi(1, roundi(wide / step)))
+				var v := lerpf(-half.y, half.y, (j + random.randf_range(0.25, 0.75)) / maxi(1, roundi(half.y * 2.0 / step)))
+				var rim := Vector2(maxf(0.0, absf(u) - half.x + 0.2) * signf(u), maxf(0.0, absf(v) - half.y + 0.2) * signf(v)) * 3.0
+				put.call(u, v, high, Vector3(rim.x, 1.0, rim.y))
+		var layers := maxi(1, roundi(high / step))
+		for k in layers:
+			var y := (k + random.randf_range(0.3, 0.7)) * high / layers
+			var bent := maxf(0.0, y - high + 0.2) * 2.0
+			for j in maxi(1, roundi(half.y * 2.0 / step)):
+				var v := lerpf(-half.y, half.y, (j + random.randf_range(0.25, 0.75)) / maxi(1, roundi(half.y * 2.0 / step)))
+				put.call(-half.x, v, y, Vector3(-1.0, bent, 0.0))
+				put.call(half.x, v, y, Vector3(1.0, bent, 0.0))
+			for i in maxi(1, roundi(wide / step)):
+				var u := lerpf(-half.x, half.x, (i + random.randf_range(0.25, 0.75)) / maxi(1, roundi(wide / step)))
+				put.call(u, -half.y, y, Vector3(0.0, bent, -1.0))
+				put.call(u, half.y, y, Vector3(0.0, bent, 1.0))
+	w._clusters(spots, 0.5, w._sprig_material(colors, 0.5, 4, 3, 46, seed_value % 2), random)
+
+## A small tree clipped to a cushion on thin stems, `size` its head (width, height), its foot at `at`.
+func clipped_tree(at: Vector3, stem: float, size: Vector2, seed_value: int, colors: Array[Color] = WHITE_TOPS) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	for k in 4:
+		var a := TAU * k / 4.0 + random.randf()
+		var knee := at + Vector3(cos(a) * 0.07, stem * 0.45, sin(a) * 0.07)
+		rod(at + Vector3(cos(a) * 0.03, -0.05, sin(a) * 0.03), knee, 0.03, Color("6b5a49"))
+		rod(knee, at + Vector3(cos(a) * size.x * 0.3, stem + size.y * 0.25, sin(a) * size.x * 0.3), 0.022, Color("6b5a49"))
+	w._bush(frame * (at + Vector3(0, stem, 0)), Vector3(size.x, size.y, size.x), seed_value, colors)
+
+const FROND := Vector2(1.3, 3.7) ## a frond's drawn width and length
+
+## Royal palms, each [foot, height]: a straight ringed trunk, dark with moss below and pale above, wound
+## round with white rope from knee height up (`rope`), the smooth green shaft of the crown, and long
+## fronds that arch out and hang, their leaflets drawn one by one. All their crowns are one draw.
+func royal_palms(places: Array, seed_value: int, rope := true) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fronds: Array = [] # [transform, to the crown's middle]
+	for i in places.size():
+		var at: Vector3 = places[i][0]
+		var height: float = places[i][1]
+		var lean := Vector3(random.randf_range(-0.16, 0.16), 0, random.randf_range(-0.16, 0.16))
+		var axis := func(y: float) -> Vector3: return at + lean * pow(y / height, 2.0) + Vector3(0, y, 0)
+		var thick := func(y: float) -> float:
+			return 0.2 + 0.13 * exp(-y * 2.2) + 0.025 * sin(PI * clampf(y / height, 0.0, 1.0)) - 0.05 * smoothstep(0.75, 1.0, y / height)
+		var y := -0.1
+		var shade := 0.0
+		while y < height:
+			var next := minf(y + random.randf_range(0.2, 0.36), height)
+			shade = random.randf_range(-0.05, 0.05)
+			var tone := Color("5b5146").lerp(Color("aaa295"), smoothstep(1.0, height * 0.62, y))
+			_tube(tool, axis.call(y), axis.call(next), float(thick.call(y)) + 0.012, thick.call(next), tone.lightened(shade) if shade > 0.0 else tone.darkened(-shade), tone)
+			y = next
+		if rope:
+			_rope(tool, axis, thick, 0.9, minf(4.6, height * 0.5), random.randf_range(0.25, 0.33))
+		# The crown's shaft: smooth green, a little swollen at its foot.
+		var shaft := 1.35
+		var rings := [[0.0, 0.17, "7d8a55"], [0.22, 0.2, "6f8f4c"], [0.7, 0.175, "5f8742"], [shaft, 0.11, "4d7236"]]
+		for k in rings.size() - 1:
+			_tube(tool, axis.call(height + float(rings[k][0])), axis.call(height + float(rings[k + 1][0])), rings[k][1], rings[k + 1][1], Color(rings[k][2]), Color(rings[k + 1][2]))
+		var crown: Vector3 = axis.call(height + shaft - 0.12)
+		var count := 17
+		for k in count:
+			# From the upright spear in the middle out to the old fronds hanging by the shaft.
+			var t := float(k) / (count - 1)
+			var tilt := lerpf(0.72, -0.95, pow(t, 0.8)) + random.randf_range(-0.1, 0.1)
+			var basis := Basis(Vector3.UP, k * 2.39996 + random.randf_range(-0.2, 0.2)) * Basis(Vector3.RIGHT, -tilt)
+			basis = basis * Basis(Vector3.BACK, random.randf_range(-0.35, 0.35))
+			fronds.append([frame * Transform3D(basis.scaled(Vector3.ONE * random.randf_range(0.86, 1.08) * clampf(height / 10.0, 0.7, 1.1)), crown), Vector3(0, -0.9, 0)])
+	var made: StandardMaterial3D = w.material("plain", Color.WHITE).duplicate()
+	made.vertex_color_use_as_albedo = true
+	made.vertex_color_is_srgb = true
+	mesh(w.commit(tool), Vector3.ZERO, made).name = "PalmTrunks"
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_custom_data = true
+	multi.mesh = _frond_mesh()
+	multi.instance_count = fronds.size()
+	for i in fronds.size():
+		multi.set_instance_transform(i, fronds[i][0])
+		var to: Vector3 = fronds[i][1]
+		multi.set_instance_custom_data(i, Color(to.x, to.y, to.z, 1.0))
+	var crowns := MultiMeshInstance3D.new()
+	crowns.multimesh = multi
+	crowns.material_override = _frond_material()
+	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	w.root.add_child(crowns)
+
+## A tapering ring of eight faces between two points, coloured from foot to top.
+static func _tube(tool: SurfaceTool, a: Vector3, b: Vector3, low: float, high: float, foot: Color, top: Color) -> void:
+	for k in 10:
+		var p := Vector3(cos(TAU * k / 10.0), 0, sin(TAU * k / 10.0))
+		var q := Vector3(cos(TAU * (k + 1) / 10.0), 0, sin(TAU * (k + 1) / 10.0))
+		for corner in [[a + p * low, p, foot], [b + q * high, q, top], [a + q * low, q, foot], [a + p * low, p, foot], [b + p * high, p, top], [b + q * high, q, top]]:
+			tool.set_normal(corner[1])
+			tool.set_color(corner[2])
+			tool.add_vertex(corner[0])
+
+## The white rope (its little lights) wound up a trunk from y0 to y1, `pitch` apart.
+static func _rope(tool: SurfaceTool, axis: Callable, thick: Callable, y0: float, y1: float, pitch: float) -> void:
+	var steps := ceili((y1 - y0) / pitch * 10.0)
+	tool.set_color(Color("f1eee6"))
+	for k in steps:
+		var corners := []
+		for end in 2:
+			var y := y0 + (k + end) * pitch / 10.0
+			var out := Vector3(cos(TAU * (k + end) / 10.0), 0, sin(TAU * (k + end) / 10.0))
+			for lift in [0.0, 0.038]:
+				corners.append([axis.call(y + lift) + out * (float(thick.call(y)) + 0.022), out])
+		for i in [0, 3, 2, 0, 1, 3]:
+			tool.set_normal(corners[i][1])
+			tool.add_vertex(corners[i][0])
+
+## A frond reaching out along z from its foot: it arches up, over and down, its two halves folded a
+## little down from the midrib.
+func _frond_mesh() -> ArrayMesh:
+	if not w._cluster_meshes.has("frond"):
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var line: Array = [] # [point, up]
+		var at := Vector3.ZERO
+		var pieces := 8
+		for i in pieces + 1:
+			var t := float(i) / pieces
+			var angle := lerpf(0.42, -1.35, t * t * 0.55 + t * 0.45)
+			line.append([at, Vector3(0, cos(angle), -sin(angle))])
+			at += Vector3(0, sin(angle), cos(angle)) * FROND.y / pieces
+		for i in pieces:
+			for side in [-1.0, 1.0]:
+				var corner := func(j: int, outer: bool) -> Array:
+					var up: Vector3 = line[j][1]
+					var out: Vector3 = (Vector3(side, 0, 0) - up * 0.55).normalized() * FROND.x / 2.0
+					return [line[j][0] + (out if outer else Vector3.ZERO), Vector2(0.5 + side * (0.5 if outer else 0.0), 1.0 - float(j) / pieces), (up + Vector3(side * 0.5, 0, 0)).normalized()]
+				var quad := [corner.call(i, false), corner.call(i, true), corner.call(i + 1, true), corner.call(i + 1, false)]
+				for k in [0, 1, 2, 0, 2, 3]:
+					tool.set_normal(quad[k][2])
+					tool.set_uv(quad[k][1])
+					tool.add_vertex(quad[k][0])
+		w._cluster_meshes["frond"] = w.commit(tool)
+	return w._cluster_meshes["frond"]
+
+func _frond_material() -> ShaderMaterial:
+	if w._sprigs.has("frond"):
+		return w._sprigs["frond"]
+	var wide := roundi(FROND.x * w.SPRITE_TEXELS)
+	var tall := roundi(FROND.y * w.SPRITE_TEXELS)
+	var image := Image.create(wide, tall, false, Image.FORMAT_RGBA8)
+	var random := RandomNumberGenerator.new()
+	random.seed = 9071
+	# Leaflets in pairs from the foot (the image's bottom) up, two pixels thick with gaps between them,
+	# longest a third of the way out, all swept towards the tip.
+	var y := 10
+	while y < tall - 3:
+		var t := float(y) / tall
+		var long := wide * 0.5 * clampf(sin(PI * pow(t, 0.62) * 0.94 + 0.06) * 1.18, 0.12, 1.0)
+		for side in [-1, 1]:
+			var reach := long * random.randf_range(0.82, 1.0)
+			var tone := random.randi_range(1, 3)
+			for step in roundi(reach):
+				var s := step / reach
+				var x: int = wide / 2 + side * step
+				var up := y + roundi(step * 0.62 - s * s * reach * 0.12)
+				var shade: Color = PALM_GREENS[clampi(tone + (1 if s > 0.6 else 0) - (1 if s < 0.2 else 0), 0, 4)]
+				for thick in (2 if s < 0.8 else 1):
+					var row := tall - 1 - up - thick
+					if x >= 0 and x < wide and row >= 0:
+						image.set_pixel(x, row, shade if thick == 0 else shade.darkened(0.18))
+		y += random.randi_range(3, 4)
+	for row in tall - 4:
+		for dx in (2 if row < tall * 0.6 else 1):
+			image.set_pixel(wide / 2 - dx, tall - 1 - row, Color("a8b56a") if row > 6 else Color("7f9a52"))
+	image.generate_mipmaps()
+	var made: ShaderMaterial = w._foliage(image, 3, Vector3.ZERO)
+	made.set_shader_parameter("roundness", 0.6)
+	made.set_shader_parameter("edge_fade", Vector2(-1.0, -2.0)) # (a frond is a shape of its own: never faded)
+	made.set_shader_parameter("sway", 0.07)
+	w._sprigs["frond"] = made
+	return made
+
+# --- Water ------------------------------------------------------------------------------------
+
+## A pool's water, `shape` its flat mesh at y: moving ripples in a few flat tones, churned white round
+## each of its `jets` ((x, z) and radius) (shaders/water.gdshader).
+func water(shape: Mesh, at: Vector3, jets: Array[Vector3] = [], deep := Color("1d4a4c"), light := Color("5fa39c")) -> void:
+	var made := ShaderMaterial.new()
+	made.shader = WATER_SHADER
+	made.set_shader_parameter("deep", deep)
+	made.set_shader_parameter("light", light)
+	var churn := PackedVector3Array()
+	for jet in jets:
+		var placed := frame * Vector3(jet.x, 0, jet.y)
+		churn.append(Vector3(placed.x, placed.z, jet.z))
+	churn.resize(12)
+	made.set_shader_parameter("churn", churn)
+	made.set_shader_parameter("churns", jets.size())
+	var pool := mesh(shape, at, made)
+	pool.name = "Water"
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Foaming jets of water, each [foot, height]: a ragged white column, wide at its foot, that keeps
+## rising and falling, and the drops thrown off round it (shaders/spray.gdshader).
+func jets(places: Array) -> void:
+	for layer in 2:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var sides := 12
+		# (height, radius) of a jet one metre high; the drops' layer stands off from the column.
+		var rings := [Vector2(0.0, 0.2), Vector2(0.1, 0.15), Vector2(0.3, 0.115), Vector2(0.6, 0.1), Vector2(0.85, 0.075), Vector2(1.0, 0.03)]
+		for i in rings.size() - 1:
+			for k in sides:
+				for corner in [[i, k], [i + 1, k + 1], [i, k + 1], [i, k], [i + 1, k], [i + 1, k + 1]]:
+					var ring_at: Vector2 = rings[corner[0]]
+					var a: float = TAU * float(corner[1]) / sides
+					var out := Vector3(cos(a), 0, sin(a))
+					tool.set_normal(out)
+					tool.set_uv(Vector2(float(corner[1]) / sides, ring_at.x))
+					tool.add_vertex(out * (ring_at.y * (1.0 if layer == 0 else 1.75) + (0.0 if layer == 0 else 0.03)) + Vector3(0, ring_at.x * (1.0 if layer == 0 else 0.9), 0))
+		var made := ShaderMaterial.new()
+		made.shader = SPRAY_SHADER
+		made.set_shader_parameter("drops", float(layer))
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_custom_data = true
+		multi.mesh = w.commit(tool)
+		multi.instance_count = places.size()
+		for i in places.size():
+			var high: float = places[i][1]
+			multi.set_instance_transform(i, frame * Transform3D(Basis.from_scale(Vector3(sqrt(high), high, sqrt(high))), places[i][0]))
+			multi.set_instance_custom_data(i, Color(i * 0.37, high, 0, 1))
+		var spray := MultiMeshInstance3D.new()
+		spray.name = "Jets%d" % layer
+		spray.multimesh = multi
+		spray.material_override = made
+		spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w.root.add_child(spray)

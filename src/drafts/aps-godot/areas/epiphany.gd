@@ -18,6 +18,7 @@ extends RefCounted
 ## Square to the grid like SFJ's surveyed outline; the road's axis is z AXIS.
 
 const SideGate := preload("res://areas/side_gate.gd")
+const Kit := preload("res://campus_kit.gd")
 
 ## The road's axis, its ends (the Sto. Rosario fence, the road by Rotonda 2) and half width (the
 ## pavers and the diamond bands), the curb walks' and the lawns' outer edges (from the axis).
@@ -282,9 +283,11 @@ static func roof_hidden(group: String, x: float, z: float) -> bool:
 # --- Building ---------------------------------------------------------------------------------
 
 var w: RefCounted
+var kit: Kit
 
 func build(world_builder: RefCounted) -> void:
 	w = world_builder
+	kit = Kit.new(w)
 	w._flush()
 	var saved: Node3D = w.root
 	var grounds := Node3D.new()
@@ -316,45 +319,20 @@ func build(world_builder: RefCounted) -> void:
 	w.root = grounds
 	_path()
 	_south_walk()
-	_grouped(SOUTH_FENCE, _avenue_fence)
+	kit.grouped(SOUTH_FENCE, _avenue_fence)
 	_car_gate()
 	_swing_gate()
 	_crossing()
 	_steps()
 	_north_walk()
 	_north_garden()
-	_grouped(NORTH_GREEN, _north_green)
+	kit.grouped(NORTH_GREEN, _north_green)
 	_trees()
 	_fallen_trunk()
 	_memorare()
 	_lawn_things()
 	w._flush()
 	w.root = saved
-
-## Builds with everything under one named node (a fade group).
-func _grouped(name: String, make: Callable) -> void:
-	w._flush()
-	var saved: Node3D = w.root
-	var group := Node3D.new()
-	group.name = name
-	saved.add_child(group)
-	w.root = group
-	make.call()
-	w._flush()
-	w.root = saved
-
-## An axis-aligned box from x0..x1, y0..y1, z0..z1.
-func _block(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, made: Material) -> void:
-	w.box(Vector3(absf(x1 - x0), absf(y1 - y0), absf(z1 - z0)), Vector3((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0), made)
-
-func _cylinder(radius: float, height: float, at: Vector3, made: Material, segments := 16, top := -1.0) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius if top < 0.0 else top
-	mesh.bottom_radius = radius
-	mesh.height = height
-	mesh.radial_segments = segments
-	mesh.rings = 1
-	return w._mesh(mesh, at, made)
 
 ## A flat rectangle of ground from x0..x1, z0..z1 at y.
 func _rect(x0: float, x1: float, z0: float, z1: float, y: float, made: Material) -> void:
@@ -369,46 +347,31 @@ func _ground() -> void:
 ## strips, a smooth dark band each side out to the kerb; and the road by Rotonda 2, worn brushed
 ## concrete with its joints, cracks and patches (153054, 153055, 153057), out to the fence.
 func _road() -> void:
-	_block(WEST, EAST, ROAD_Y - 0.3, ROAD_Y, AXIS - PAVERS_HALF, AXIS + PAVERS_HALF, w.worn("octagon_grey"))
+	kit.block(WEST, EAST, ROAD_Y - 0.3, ROAD_Y, AXIS - PAVERS_HALF, AXIS + PAVERS_HALF, w.worn("octagon_grey"))
 	var band: Material = w.worn("road", Color("7b7a78"))
 	var strip: Material = w.worn("broomed", Color("b9b5ac"))
 	for side in [-1.0, 1.0]:
 		var z0: float = AXIS + side * PAVERS_HALF
 		var z1: float = AXIS + side * ROAD_HALF
-		_block(WEST, EAST, ROAD_Y - 0.3, ROAD_Y + 0.002, minf(z0, z1), maxf(z0, z1), band)
-		_block(WEST, EAST, ROAD_Y, ROAD_Y + 0.006, z0 - 0.07, z0 + 0.07, strip)
+		kit.block(WEST, EAST, ROAD_Y - 0.3, ROAD_Y + 0.002, minf(z0, z1), maxf(z0, z1), band)
+		kit.block(WEST, EAST, ROAD_Y, ROAD_Y + 0.006, z0 - 0.07, z0 + 0.07, strip)
 	var concrete: Material = w.worn("broomed")
 	var joint: Material = w.material("plain", Color("5f5b54"))
-	_block(EAST, NS_EAST, ROAD_Y - 0.3, ROAD_Y, NS_NORTH, FENCE_Z, concrete)
+	kit.block(EAST, NS_EAST, ROAD_Y - 0.3, ROAD_Y, NS_NORTH, FENCE_Z, concrete)
 	var z := NS_NORTH + 3.4
 	while z < FENCE_Z - 1.0:
-		_block(EAST, NS_EAST, ROAD_Y, ROAD_Y + 0.004, z - 0.015, z + 0.015, joint)
+		kit.block(EAST, NS_EAST, ROAD_Y, ROAD_Y + 0.004, z - 0.015, z + 0.015, joint)
 		z += 4.6
-	_block((EAST + NS_EAST) / 2.0 - 0.025, (EAST + NS_EAST) / 2.0 + 0.025, ROAD_Y, ROAD_Y + 0.004, NS_NORTH, FENCE_Z - 0.6, joint)
+	kit.block((EAST + NS_EAST) / 2.0 - 0.025, (EAST + NS_EAST) / 2.0 + 0.025, ROAD_Y, ROAD_Y + 0.004, NS_NORTH, FENCE_Z - 0.6, joint)
 	# The east kerb, open where Rotonda 2's apron joins the road.
-	_block(NS_EAST, NS_EAST + 0.2, ROAD_Y - 0.2, 0.0, NS_NORTH, 76.0, w.material("concrete", Color("e6dfd0")))
-	_block(NS_EAST, NS_EAST + 0.2, ROAD_Y - 0.2, 0.0, 92.6, 98.6, w.material("concrete", Color("e6dfd0")))
+	kit.block(NS_EAST, NS_EAST + 0.2, ROAD_Y - 0.2, 0.0, NS_NORTH, 76.0, w.material("concrete", Color("e6dfd0")))
+	kit.block(NS_EAST, NS_EAST + 0.2, ROAD_Y - 0.2, 0.0, 92.6, 98.6, w.material("concrete", Color("e6dfd0")))
 	# Cracks wandering across the slabs, and two square patches of newer concrete.
 	for crack in [[Vector2(-213.1, 90.6), 0.6, 9, 7601], [Vector2(-209.6, 95.4), 2.3, 8, 7602], [Vector2(-212.4, 83.0), -0.5, 7, 7603],
 			[Vector2(-208.2, 80.2), 2.0, 8, 7604], [Vector2(-212.8, 97.2), 0.2, 6, 7605]]:
-		_crack(crack[0], crack[1], crack[2], crack[3])
+		kit.crack(crack[0], crack[1], crack[2], crack[3], ROAD_Y, Rect2(EAST + 0.05, NS_NORTH - 40.0, NS_EAST - EAST - 0.1, 90.0))
 	for patch in [Rect2(-210.1, 87.9, 0.5, 0.42), Rect2(-211.9, 93.1, 0.36, 0.36)]:
-		_block(patch.position.x, patch.end.x, ROAD_Y, ROAD_Y + 0.005, patch.position.y, patch.end.y, w.material("broomed", Color("d8d4ca")))
-
-## A hairline crack over the road from `at` heading `way` (radians from east towards south), turning
-## a little at each of its steps.
-func _crack(at: Vector2, way: float, steps: int, seed_value: int) -> void:
-	var random := RandomNumberGenerator.new()
-	random.seed = seed_value
-	var dark: Material = w.material("plain", Color("5a564f"))
-	for k in steps:
-		way += random.randf_range(-0.7, 0.7)
-		var length := random.randf_range(0.22, 0.5)
-		var to := at + Vector2(cos(way), sin(way)) * length
-		if to.x < EAST + 0.05 or to.x > NS_EAST - 0.05:
-			return
-		w.box(Vector3(length + 0.02, 0.004, 0.022 if k % 3 else 0.034), Vector3((at.x + to.x) / 2.0, ROAD_Y + 0.003, (at.y + to.y) / 2.0), dark, -way)
-		at = to
+		kit.block(patch.position.x, patch.end.x, ROAD_Y, ROAD_Y + 0.005, patch.position.y, patch.end.y, w.material("broomed", Color("d8d4ca")))
 
 ## The white diamonds: along both side bands in pairs ("epiphany begin, facing the campus"), and tip to
 ## tip on a pale strip across each end of the road (153055, 153057, and the strip inside the gate).
@@ -423,7 +386,7 @@ func _diamonds() -> void:
 				w.box(Vector3(0.52, 0.01, 0.52), Vector3(x + dx, ROAD_Y + 0.006, z), white, PI / 4.0)
 			x += 4.0
 	for end in [[WEST + 0.15, WEST + 2.15, 2], [EAST - 1.3, EAST - 0.05, 1]]:
-		_block(end[0], end[1], ROAD_Y, ROAD_Y + 0.008, AXIS - ROAD_HALF, AXIS + ROAD_HALF, pale)
+		kit.block(end[0], end[1], ROAD_Y, ROAD_Y + 0.008, AXIS - ROAD_HALF, AXIS + ROAD_HALF, pale)
 		var count := 7
 		for row in int(end[2]):
 			for i in count + row:
@@ -604,29 +567,29 @@ func _curb_walks() -> void:
 	for side in [-1.0, 1.0]:
 		var inner: float = AXIS + side * ROAD_HALF
 		var outer: float = AXIS + side * CURB_OUT
-		_block(WEST, CURB_EAST, ROAD_Y - 0.2, CURB_Y, minf(inner, outer), maxf(inner, outer), slab)
-		_block(WEST, CURB_EAST, ROAD_Y - 0.1, CURB_Y - 0.03, inner - side * 0.02, inner + side * 0.05, kerb)
-		_block(WEST, CURB_EAST + 0.03, CURB_Y - 0.05, CURB_Y + 0.006, inner - side * 0.05, inner + side * 0.24, lip)
-		_block(WEST, CURB_EAST, ROAD_Y, ROAD_Y + 0.012, inner - side * 0.2, inner, lip)
-		_block(WEST, CURB_EAST, ROAD_Y, ROAD_Y + 0.014, inner - side * 0.045, inner - side * 0.015, dirt)
+		kit.block(WEST, CURB_EAST, ROAD_Y - 0.2, CURB_Y, minf(inner, outer), maxf(inner, outer), slab)
+		kit.block(WEST, CURB_EAST, ROAD_Y - 0.1, CURB_Y - 0.03, inner - side * 0.02, inner + side * 0.05, kerb)
+		kit.block(WEST, CURB_EAST + 0.03, CURB_Y - 0.05, CURB_Y + 0.006, inner - side * 0.05, inner + side * 0.24, lip)
+		kit.block(WEST, CURB_EAST, ROAD_Y, ROAD_Y + 0.012, inner - side * 0.2, inner, lip)
+		kit.block(WEST, CURB_EAST, ROAD_Y, ROAD_Y + 0.014, inner - side * 0.045, inner - side * 0.015, dirt)
 		var x := WEST + 1.3
 		var k := 0
 		while x < CURB_EAST - 0.3:
-			_block(x - 0.022, x + 0.022, CURB_Y, CURB_Y + 0.004, inner + side * 0.24, outer - side * 0.12, joint)
+			kit.block(x - 0.022, x + 0.022, CURB_Y, CURB_Y + 0.004, inner + side * 0.24, outer - side * 0.12, joint)
 			if k % 3 == 1 and x < CURB_EAST - 1.6:
 				var mid: float = (inner + outer) / 2.0 + side * 0.06
-				_block(x + 0.2, x + 1.1, CURB_Y, CURB_Y + 0.004, mid - 0.55, mid + 0.55, ochre)
+				kit.block(x + 0.2, x + 1.1, CURB_Y, CURB_Y + 0.004, mid - 0.55, mid + 0.55, ochre)
 			x += 1.3
 			k += 1
-		_block(WEST, CURB_EAST, CURB_Y, CURB_Y + 0.004, inner + side * 0.24, inner + side * 0.27, joint)
+		kit.block(WEST, CURB_EAST, CURB_Y, CURB_Y + 0.004, inner + side * 0.24, inner + side * 0.27, joint)
 		# The outer edge, a pale strip a little higher (the lawn's kerb).
-		_block(WEST, CURB_EAST, ROAD_Y - 0.2, CURB_Y + 0.07, outer - 0.12, outer + 0.12, kerb)
-		_block(WEST, CURB_EAST, CURB_Y + 0.05, CURB_Y + 0.075, outer - 0.13, outer + 0.13, lip)
+		kit.block(WEST, CURB_EAST, ROAD_Y - 0.2, CURB_Y + 0.07, outer - 0.12, outer + 0.12, kerb)
+		kit.block(WEST, CURB_EAST, CURB_Y + 0.05, CURB_Y + 0.075, outer - 0.13, outer + 0.13, lip)
 		# The two steps down to the road by Rotonda 2 at the east end.
 		var mid_y := (CURB_Y + ROAD_Y) / 2.0
-		_block(CURB_EAST, EAST, ROAD_Y - 0.2, mid_y, minf(inner, outer), maxf(inner, outer), slab)
-		_block(EAST - 0.1, EAST + 0.02, ROAD_Y - 0.1, mid_y + 0.005, minf(inner, outer), maxf(inner, outer), lip)
-		_block(CURB_EAST - 0.1, CURB_EAST + 0.02, mid_y, CURB_Y + 0.007, minf(inner, outer), maxf(inner, outer), lip)
+		kit.block(CURB_EAST, EAST, ROAD_Y - 0.2, mid_y, minf(inner, outer), maxf(inner, outer), slab)
+		kit.block(EAST - 0.1, EAST + 0.02, ROAD_Y - 0.1, mid_y + 0.005, minf(inner, outer), maxf(inner, outer), lip)
+		kit.block(CURB_EAST - 0.1, CURB_EAST + 0.02, mid_y, CURB_Y + 0.007, minf(inner, outer), maxf(inner, outer), lip)
 
 ## The lawns either side, a low kerb round their outer and east edges, rounded at the corner by
 ## the road by Rotonda 2 (as in 153055).
@@ -637,9 +600,9 @@ func _lawns() -> void:
 		var inner: float = AXIS + side * CURB_OUT
 		var outer: float = AXIS + side * LAWN_OUT
 		_rect(WEST, CURB_EAST - 1.6, minf(inner, outer), maxf(inner, outer), LAWN_Y + 0.02, lawn)
-		_block(WEST, CURB_EAST - 1.6, LAWN_Y - 0.1, LAWN_Y + 0.12, outer - side * 0.1 - 0.06, outer - side * 0.1 + 0.06, kerb)
+		kit.block(WEST, CURB_EAST - 1.6, LAWN_Y - 0.1, LAWN_Y + 0.12, outer - side * 0.1 - 0.06, outer - side * 0.1 + 0.06, kerb)
 		# The east end: the kerb turns in to the walk's end.
-		_block(CURB_EAST - 1.66, CURB_EAST - 1.54, LAWN_Y - 0.1, LAWN_Y + 0.12, minf(inner, outer), maxf(inner, outer), kerb)
+		kit.block(CURB_EAST - 1.66, CURB_EAST - 1.54, LAWN_Y - 0.1, LAWN_Y + 0.12, minf(inner, outer), maxf(inner, outer), kerb)
 
 # --- The angels -------------------------------------------------------------------------------
 
@@ -665,11 +628,6 @@ func _angels() -> void:
 		w.root.add_child(statue)
 	model.free()
 
-## A square block tapering from half width `low` to `high`: a moulding's slope.
-func _taper(at: Vector2, y0: float, y1: float, low: float, high: float, made: Material) -> void:
-	var slope := _cylinder(low * sqrt(2.0), y1 - y0, Vector3(at.x, (y0 + y1) / 2.0, at.y), made, 4, high * sqrt(2.0))
-	slope.rotation.y = PI / 4.0
-
 ## A pedestal of pale stone (the close view in "epiphany begin, facing the campus" and 153055): a
 ## plinth and its sloped base moulding, a die with a sunk panel on every face, the dark plaque and the
 ## dark band over it in the one to the road, a cornice stepping out to a thick slab, a low block on
@@ -681,29 +639,29 @@ func _pedestal(at: Vector2, north: bool) -> void:
 	var bronze: Material = w.material("plain", Color("3a3d40"))
 	var letters: Material = w.material("plain", Color("5b5f62"))
 	var y := LAWN_Y
-	_block(at.x - 0.86, at.x + 0.86, y - 0.1, y + 0.2, at.y - 0.86, at.y + 0.86, stone)
-	_block(at.x - 0.79, at.x + 0.79, y + 0.2, y + 0.3, at.y - 0.79, at.y + 0.79, trim)
-	_taper(at, y + 0.3, y + 0.4, 0.76, 0.66, stone)
+	kit.block(at.x - 0.86, at.x + 0.86, y - 0.1, y + 0.2, at.y - 0.86, at.y + 0.86, stone)
+	kit.block(at.x - 0.79, at.x + 0.79, y + 0.2, y + 0.3, at.y - 0.79, at.y + 0.79, trim)
+	kit.taper(at, y + 0.3, y + 0.4, 0.76, 0.66, stone)
 	# The die: its core is the panels' sunk ground, the corners and rails stand proud of it.
-	_block(at.x - 0.6, at.x + 0.6, y + 0.4, y + 1.6, at.y - 0.6, at.y + 0.6, sunk)
+	kit.block(at.x - 0.6, at.x + 0.6, y + 0.4, y + 1.6, at.y - 0.6, at.y + 0.6, sunk)
 	for cx in [-1.0, 1.0]:
 		for cz in [-1.0, 1.0]:
-			_block(at.x + cx * 0.46, at.x + cx * 0.645, y + 0.4, y + 1.6, at.y + cz * 0.46, at.y + cz * 0.645, stone)
+			kit.block(at.x + cx * 0.46, at.x + cx * 0.645, y + 0.4, y + 1.6, at.y + cz * 0.46, at.y + cz * 0.645, stone)
 	for rail in [Vector2(0.4, 0.55), Vector2(1.45, 1.6)]:
-		_block(at.x - 0.645, at.x + 0.645, y + rail.x, y + rail.y, at.y - 0.645, at.y + 0.645, stone)
+		kit.block(at.x - 0.645, at.x + 0.645, y + rail.x, y + rail.y, at.y - 0.645, at.y + 0.645, stone)
 	# The cornice.
-	_taper(at, y + 1.6, y + 1.67, 0.65, 0.73, trim)
-	_block(at.x - 0.75, at.x + 0.75, y + 1.67, y + 1.71, at.y - 0.75, at.y + 0.75, sunk)
-	_block(at.x - 0.83, at.x + 0.83, y + 1.71, y + 1.82, at.y - 0.83, at.y + 0.83, trim)
-	_block(at.x - 0.7, at.x + 0.7, y + 1.82, y + PEDESTAL_TOP, at.y - 0.7, at.y + 0.7, stone)
+	kit.taper(at, y + 1.6, y + 1.67, 0.65, 0.73, trim)
+	kit.block(at.x - 0.75, at.x + 0.75, y + 1.67, y + 1.71, at.y - 0.75, at.y + 0.75, sunk)
+	kit.block(at.x - 0.83, at.x + 0.83, y + 1.71, y + 1.82, at.y - 0.83, at.y + 0.83, trim)
+	kit.block(at.x - 0.7, at.x + 0.7, y + 1.82, y + PEDESTAL_TOP, at.y - 0.7, at.y + 0.7, stone)
 	# The plaque in the panel to the road, its lines of letters, the dark band over it.
 	var side := 1.0 if north else -1.0
 	var face: float = at.y + side * 0.6
-	_block(at.x - 0.36, at.x + 0.36, y + 0.62, y + 1.24, face - 0.02, face + 0.02, bronze)
-	_block(at.x - 0.44, at.x + 0.44, y + 1.31, y + 1.42, face - 0.02, face + 0.02, w.material("plain", Color("6a675f")))
+	kit.block(at.x - 0.36, at.x + 0.36, y + 0.62, y + 1.24, face - 0.02, face + 0.02, bronze)
+	kit.block(at.x - 0.44, at.x + 0.44, y + 1.31, y + 1.42, face - 0.02, face + 0.02, w.material("plain", Color("6a675f")))
 	for k in 6:
 		var half := 0.28 if k % 3 != 2 else 0.17
-		_block(at.x - half, at.x + half, y + 1.13 - k * 0.08, y + 1.155 - k * 0.08, face - 0.024, face + 0.024, letters)
+		kit.block(at.x - half, at.x + half, y + 1.13 - k * 0.08, y + 1.155 - k * 0.08, face - 0.024, face + 0.024, letters)
 	var random := RandomNumberGenerator.new()
 	random.seed = 7300 + roundi(at.x * 7.0 + at.y)
 	for normal: Vector3 in [Vector3(0, 0, side), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
@@ -726,20 +684,20 @@ func _benches() -> void:
 	for side in [-1.0, 1.0]:
 		for x in BENCHES_X:
 			var z: float = AXIS + side * BENCH_OUT
-			_block(x - 1.3, x + 1.3, LAWN_Y - 0.05, LAWN_Y + 0.045, z - 0.5, z + 0.62, edge)
-			_block(x - 1.2, x + 1.2, LAWN_Y, LAWN_Y + 0.05, z - 0.42, z + 0.54, bed)
+			kit.block(x - 1.3, x + 1.3, LAWN_Y - 0.05, LAWN_Y + 0.045, z - 0.5, z + 0.62, edge)
+			kit.block(x - 1.2, x + 1.2, LAWN_Y, LAWN_Y + 0.05, z - 0.42, z + 0.54, bed)
 			for end in [-0.62, 0.62]:
 				var y := LAWN_Y + 0.05
 				for part in leg:
-					_block(x + end - part.y, x + end + part.y, y, y + part.x, z - part.z, z + part.z, stone if part.y > 0.125 else worn)
+					kit.block(x + end - part.y, x + end + part.y, y, y + part.x, z - part.z, z + part.z, stone if part.y > 0.125 else worn)
 					y += part.x
 				# The scrolls at its foot and under the slab, a roll across each face.
 				for scroll in [Vector3(0.14, 0.17, 0.045), Vector3(0.36, 0.185, 0.05)]:
 					for face in [-1.0, 1.0]:
-						_cylinder(scroll.z, 0.26 if scroll.x < 0.2 else 0.3, Vector3(x + end, LAWN_Y + scroll.x, z + face * scroll.y), stone, 8).rotation = Vector3(0, 0, PI / 2.0)
-			_block(x - 0.98, x + 0.98, LAWN_Y + 0.45, LAWN_Y + 0.49, z - 0.25, z + 0.25, worn)
-			_block(x - 1.04, x + 1.04, LAWN_Y + 0.49, LAWN_Y + 0.565, z - 0.3, z + 0.3, stone)
-			_block(x - 1.02, x + 1.02, LAWN_Y + 0.56, LAWN_Y + 0.572, z - 0.28, z + 0.28, top)
+						kit.cylinder(scroll.z, 0.26 if scroll.x < 0.2 else 0.3, Vector3(x + end, LAWN_Y + scroll.x, z + face * scroll.y), stone, 8).rotation = Vector3(0, 0, PI / 2.0)
+			kit.block(x - 0.98, x + 0.98, LAWN_Y + 0.45, LAWN_Y + 0.49, z - 0.25, z + 0.25, worn)
+			kit.block(x - 1.04, x + 1.04, LAWN_Y + 0.49, LAWN_Y + 0.565, z - 0.3, z + 0.3, stone)
+			kit.block(x - 1.02, x + 1.02, LAWN_Y + 0.56, LAWN_Y + 0.572, z - 0.28, z + 0.28, top)
 
 ## Crook lamps on the lawns behind the benches (153055, 153057): a tall rust-brown post on a fluted
 ## foot with collars, a crook curling over at the top with a scroll in it, and a pointed lantern hung
@@ -751,12 +709,12 @@ func _lamps() -> void:
 	for side in [-1.0, 1.0]:
 		for x in LAMPS_X:
 			var foot := Vector3(x, LAWN_Y, AXIS + side * LAMP_OUT)
-			_cylinder(0.2, 0.12, foot + Vector3(0, 0.06, 0), dark, 10)
-			_cylinder(0.15, 0.75, foot + Vector3(0, 0.48, 0), metal, 10, 0.1)
+			kit.cylinder(0.2, 0.12, foot + Vector3(0, 0.06, 0), dark, 10)
+			kit.cylinder(0.15, 0.75, foot + Vector3(0, 0.48, 0), metal, 10, 0.1)
 			for collar in [Vector2(0.14, 0.17), Vector2(0.86, 0.125), Vector2(2.2, 0.075), Vector2(3.9, 0.075)]:
-				_cylinder(collar.y, 0.06, foot + Vector3(0, collar.x, 0), dark, 10)
+				kit.cylinder(collar.y, 0.06, foot + Vector3(0, collar.x, 0), dark, 10)
 			w.rod(foot + Vector3(0, 0.8, 0), foot + Vector3(0, 4.25, 0), 0.062, rust)
-			_cylinder(0.03, 0.2, foot + Vector3(0, 4.35, 0), dark, 8, 0.0)
+			kit.cylinder(0.03, 0.2, foot + Vector3(0, 4.35, 0), dark, 8, 0.0)
 			# The crook: a half circle from the post out towards the road, its scroll inside it.
 			var out := Vector3(0, 0, -side)
 			var before := foot + Vector3(0, 4.05, 0)
@@ -774,10 +732,10 @@ func _lamps() -> void:
 				before = next
 			var head := tip + Vector3(0, -0.36, 0)
 			w.rod(tip, head + Vector3(0, 0.22, 0), 0.016, rust)
-			_cylinder(0.13, 0.13, head + Vector3(0, 0.17, 0), metal, 6, 0.02)
-			_cylinder(0.145, 0.03, head + Vector3(0, 0.1, 0), dark, 6)
-			_cylinder(0.075, 0.24, head + Vector3(0, -0.03, 0), w.glow(Color("fff0d2"), 0.08, 3.0), 6, 0.12)
-			_cylinder(0.03, 0.08, head + Vector3(0, -0.19, 0), dark, 6, 0.075)
+			kit.cylinder(0.13, 0.13, head + Vector3(0, 0.17, 0), metal, 6, 0.02)
+			kit.cylinder(0.145, 0.03, head + Vector3(0, 0.1, 0), dark, 6)
+			kit.cylinder(0.075, 0.24, head + Vector3(0, -0.03, 0), w.glow(Color("fff0d2"), 0.08, 3.0), 6, 0.12)
+			kit.cylinder(0.03, 0.08, head + Vector3(0, -0.19, 0), dark, 6, 0.075)
 			var light := SpotLight3D.new()
 			light.light_color = Color("ffd194")
 			light.light_energy = 3.0
@@ -787,29 +745,6 @@ func _lamps() -> void:
 			light.rotation = Vector3(-PI / 2.0, 0, 0)
 			w._lamp(light, head + Vector3(0, -0.26, 0))
 
-## A turned shape: rings of (height, radius) from the foot up, `flutes` shallow grooves round it where
-## the ring says so (its third value, 0..1).
-func _turned(at: Vector3, rings: Array[Vector3], made: Material, flutes := 0, sides := 24) -> void:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var point := func(ring: Vector3, k: int) -> Vector3:
-		var a := TAU * k / sides
-		var r := ring.y * (1.0 - 0.09 * ring.z * (0.5 + 0.5 * cos(a * flutes)))
-		return at + Vector3(cos(a) * r, ring.x, sin(a) * r)
-	for i in rings.size() - 1:
-		for k in sides:
-			var a: Vector3 = point.call(rings[i], k)
-			var b: Vector3 = point.call(rings[i], k + 1)
-			var c: Vector3 = point.call(rings[i + 1], k + 1)
-			var d: Vector3 = point.call(rings[i + 1], k)
-			var normal := (d - a).cross(b - a)
-			if normal.length_squared() < 1e-12:
-				normal = (c - a).cross(b - a)
-			tool.set_normal(normal.normalized())
-			for p in [a, b, c, a, c, d]:
-				tool.add_vertex(p)
-	w._mesh(w.commit(tool), Vector3.ZERO, made)
-
 ## Fluted stone urns on square feet at the walks' east ends, spiky yellow plants in them (153057).
 func _urns() -> void:
 	var stone: Material = w.material("stucco", Color("d3cbbb"))
@@ -817,31 +752,22 @@ func _urns() -> void:
 	var spikes: Array[Color] = [Color("5f7030"), Color("7f8c34"), Color("a7a23a"), Color("c9b845"), Color("ddd070")]
 	for side in [-1.0, 1.0]:
 		var at := Vector3(CURB_EAST - 0.1, ROAD_Y, AXIS + side * (CURB_OUT + 0.62))
-		_block(at.x - 0.32, at.x + 0.32, at.y, at.y + 0.1, at.z - 0.32, at.z + 0.32, shade)
-		_turned(at, [Vector3(0.1, 0.27, 0), Vector3(0.16, 0.25, 0.4), Vector3(0.24, 0.15, 1), Vector3(0.36, 0.105, 1), Vector3(0.44, 0.12, 0.3), Vector3(0.48, 0.17, 0),
+		kit.block(at.x - 0.32, at.x + 0.32, at.y, at.y + 0.1, at.z - 0.32, at.z + 0.32, shade)
+		kit.turned(at, [Vector3(0.1, 0.27, 0), Vector3(0.16, 0.25, 0.4), Vector3(0.24, 0.15, 1), Vector3(0.36, 0.105, 1), Vector3(0.44, 0.12, 0.3), Vector3(0.48, 0.17, 0),
 			Vector3(0.52, 0.15, 0), Vector3(0.56, 0.2, 0.6), Vector3(0.66, 0.29, 1), Vector3(0.76, 0.3, 1), Vector3(0.84, 0.25, 0.6), Vector3(0.87, 0.26, 0),
 			Vector3(0.9, 0.24, 0.8), Vector3(1.06, 0.27, 1), Vector3(1.18, 0.34, 0.8), Vector3(1.22, 0.39, 0), Vector3(1.27, 0.4, 0), Vector3(1.28, 0.34, 0), Vector3(1.2, 0.3, 0)], stone, 12, 36)
-		_cylinder(0.32, 0.02, at + Vector3(0, 1.22, 0), w.material("dirt", Color("7a674e")), 16)
+		kit.cylinder(0.32, 0.02, at + Vector3(0, 1.22, 0), w.material("dirt", Color("7a674e")), 16)
 		w._blades(at + Vector3(0, 1.2, 0), 1.15, 0.8, 7400 + int(side), spikes, 17, 2, 0.8)
 
 ## The yellow and black striped post on the north walk by the gate.
 func _post() -> void:
 	var at := Vector3(POST.x, CURB_Y, POST.y)
-	_block(at.x - 0.2, at.x + 0.2, at.y, at.y + 0.08, at.z - 0.2, at.z + 0.2, w.material("plain", Color("e3b733")))
+	kit.block(at.x - 0.2, at.x + 0.2, at.y, at.y + 0.08, at.z - 0.2, at.z + 0.2, w.material("plain", Color("e3b733")))
 	for k in 7:
-		_block(at.x - 0.06, at.x + 0.06, at.y + 0.08 + k * 0.2, at.y + 0.28 + k * 0.2, at.z - 0.06, at.z + 0.06,
+		kit.block(at.x - 0.06, at.x + 0.06, at.y + 0.08 + k * 0.2, at.y + 0.28 + k * 0.2, at.z - 0.06, at.z + 0.06,
 			w.material("plain", Color("e8b923") if k % 2 == 0 else Color("1e1f20")))
 
 # --- The Sto. Rosario Gate --------------------------------------------------------------------
-
-## A plain cream pier of the street fence: a plinth, the shaft, a capital and a cap.
-func _pier(at: Vector2, half: float, height: float) -> void:
-	var stone: Material = w.material("stucco", Color("ece0bf"))
-	var trim: Material = w.material("plain", Color("f1e9d2"))
-	_block(at.x - half - 0.08, at.x + half + 0.08, ROAD_Y - 0.1, CURB_Y + 0.3, at.y - half - 0.08, at.y + half + 0.08, trim)
-	_block(at.x - half, at.x + half, CURB_Y + 0.3, height - 0.35, at.y - half, at.y + half, stone)
-	_block(at.x - half - 0.07, at.x + half + 0.07, height - 0.35, height - 0.2, at.y - half - 0.07, at.y + half + 0.07, trim)
-	_block(at.x - half - 0.12, at.x + half + 0.12, height - 0.2, height, at.y - half - 0.12, at.y + half + 0.12, stone)
 
 ## The gate piers' own size, which their carving is drawn at: half width, height over the ground, and
 ## the heights of the plinth's top and of the cornice's foot.
@@ -861,24 +787,24 @@ func _carved_pier(at: Vector2, half: float, height: float, lamps: int, carving: 
 	var up := height / CARVED_TOP
 	var foot := CARVED_FOOT * up
 	var brow := CARVED_CORNICE * up
-	_block(at.x - half - 0.07 * across, at.x + half + 0.07 * across, ROAD_Y - 0.1, foot - 0.07 * across, at.y - half - 0.07 * across, at.y + half + 0.07 * across, stone)
-	_taper(at, foot - 0.07 * across, foot, half + 0.07 * across, half, trim)
+	kit.block(at.x - half - 0.07 * across, at.x + half + 0.07 * across, ROAD_Y - 0.1, foot - 0.07 * across, at.y - half - 0.07 * across, at.y + half + 0.07 * across, stone)
+	kit.taper(at, foot - 0.07 * across, foot, half + 0.07 * across, half, trim)
 	# The shaft stands a little behind its carved faces.
-	_block(at.x - half + 0.045, at.x + half - 0.045, foot, height - 0.05, at.y - half, at.y + half, stone)
-	_block(at.x - half - 0.015, at.x + half + 0.015, height - 0.06 * up, height, at.y - half - 0.015, at.y + half + 0.015, trim)
+	kit.block(at.x - half + 0.045, at.x + half - 0.045, foot, height - 0.05, at.y - half, at.y + half, stone)
+	kit.block(at.x - half - 0.015, at.x + half + 0.015, height - 0.06 * up, height, at.y - half - 0.015, at.y + half + 0.015, trim)
 	# The cornice: whole along the sides, broken in front and behind for the arch.
 	for step in [Vector3(0.0, 0.07, 0.05), Vector3(0.07, 0.17, 0.12), Vector3(0.17, 0.21, 0.09)]:
 		var y0: float = brow + step.x * up
 		var y1: float = brow + step.y * up
 		var out: float = step.z * across
 		for side in [-1.0, 1.0]:
-			_block(at.x - half - out, at.x + half + out, y0, y1, minf(at.y + side * half, at.y + side * (half + out)), maxf(at.y + side * half, at.y + side * (half + out)), trim)
+			kit.block(at.x - half - out, at.x + half + out, y0, y1, minf(at.y + side * half, at.y + side * (half + out)), maxf(at.y + side * half, at.y + side * (half + out)), trim)
 			for face in [-1.0, 1.0]:
 				var za: float = at.y + side * 0.33 * across
 				var zb: float = at.y + side * half
 				var xa: float = at.x + face * (half - 0.05)
 				var xb: float = at.x + face * (half + out)
-				_block(minf(xa, xb), maxf(xa, xb), y0, y1, minf(za, zb), maxf(za, zb), trim)
+				kit.block(minf(xa, xb), maxf(xa, xb), y0, y1, minf(za, zb), maxf(za, zb), trim)
 	var made := w.material("stucco", Color("e9dfc9")).duplicate() as StandardMaterial3D
 	made.vertex_color_use_as_albedo = true
 	for face in ([1.0, -1.0] if behind else [1.0]):
@@ -888,7 +814,7 @@ func _carved_pier(at: Vector2, half: float, height: float, lamps: int, carving: 
 		# (the shaft behind it casts the shadow)
 		carved.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not behind:
-		_block(at.x - half, at.x - half + 0.05, foot, height - 0.05, at.y - half, at.y + half, stone)
+		kit.block(at.x - half, at.x - half + 0.05, foot, height - 0.05, at.y - half, at.y + half, stone)
 	_lantern_cluster(Vector3(at.x, height, at.y), lamps)
 
 ## The carving on a gate pier's face as a surface of little hills, `step` metres between its points,
@@ -1010,7 +936,7 @@ func _lantern_cluster(top: Vector3, count: int) -> void:
 	var iron := Color("1f2022")
 	var black: Material = w.material("plain", iron)
 	var rise := 0.95 if count > 1 else 0.62
-	_cylinder(0.09, 0.1, top + Vector3(0, 0.05, 0), black, 8, 0.06)
+	kit.cylinder(0.09, 0.1, top + Vector3(0, 0.05, 0), black, 8, 0.06)
 	w.rod(top, top + Vector3(0, rise, 0), 0.042, iron)
 	var heads: Array[Vector3] = [top + Vector3(0, rise + 0.2, 0)]
 	for i in count - 1:
@@ -1021,110 +947,19 @@ func _lantern_cluster(top: Vector3, count: int) -> void:
 		heads.append(top + Vector3(0, 0.68, 0) + out)
 	var glass: Material = w.glow(Color("fff0d2"), 0.06, 3.0)
 	for head in heads:
-		_cylinder(0.035, 0.06, head - Vector3(0, 0.165, 0), black, 6, 0.08)
-		_cylinder(0.075, 0.26, head, glass, 6, 0.12)
+		kit.cylinder(0.035, 0.06, head - Vector3(0, 0.165, 0), black, 6, 0.08)
+		kit.cylinder(0.075, 0.26, head, glass, 6, 0.12)
 		for k in 6:
 			var way := Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0))
-			_bar(head - Vector3(0, 0.14, 0) + way * 0.08, head + Vector3(0, 0.14, 0) + way * 0.126, 0.009)
-		_cylinder(0.175, 0.13, head + Vector3(0, 0.2, 0), black, 6, 0.05)
-		_cylinder(0.05, 0.05, head + Vector3(0, 0.285, 0), black, 6, 0.0)
-	_omni(top + Vector3(0, 0.9, 0), 4.0 if count > 1 else 2.0, 10.0 if count > 1 else 6.0)
-
-func _omni(at: Vector3, energy: float, reach: float) -> void:
-	var light := OmniLight3D.new()
-	light.light_color = Color("ffd194")
-	light.light_energy = energy
-	light.omni_range = reach
-	light.omni_attenuation = 1.4
-	w._lamp(light, at)
-
-## A square bar of iron from a to b: at a pixel or two wide it looks like a round one, for a tenth of its
-## triangles (the gate and the fences have about two thousand).
-func _bar(a: Vector3, b: Vector3, half: float) -> void:
-	var way := b - a
-	var turn := atan2(way.x, way.z)
-	var made: Material = w.material("plain", Color("1f2022"))
-	if Vector2(way.x, way.z).length() < 0.001:
-		w.box(Vector3(half * 1.8, snappedf(way.length(), 0.02), half * 1.8), (a + b) / 2.0, made)
-	else:
-		w.box(Vector3(half * 1.8, half * 1.8, snappedf(way.length() + half, 0.01)), (a + b) / 2.0, made, turn, -asin(way.normalized().y))
+			kit.bar(head - Vector3(0, 0.14, 0) + way * 0.08, head + Vector3(0, 0.14, 0) + way * 0.126, 0.009)
+		kit.cylinder(0.175, 0.13, head + Vector3(0, 0.2, 0), black, 6, 0.05)
+		kit.cylinder(0.05, 0.05, head + Vector3(0, 0.285, 0), black, 6, 0.0)
+	kit.omni(top + Vector3(0, 0.9, 0), 4.0 if count > 1 else 2.0, 10.0 if count > 1 else 6.0)
 
 ## Iron bars across the street line (x WEST) from z0 to z1 standing on y0: rails, bars with spear
 ## tips and a band of rings under the top, `top` high.
 func _iron(z0: float, z1: float, y0: float, top: float, step := 0.13) -> void:
-	_iron_line(Vector2(WEST + 0.12, z0), Vector2(WEST + 0.12, z1), y0, top, step)
-
-## The same iron along any line on the ground from a to b (x, z).
-func _iron_line(a: Vector2, b: Vector2, y0: float, top: float, step := 0.13) -> void:
-	var iron := Color("1f2022")
-	var length := a.distance_to(b)
-	var turn := atan2(b.x - a.x, b.y - a.y)
-	var bars := maxi(2, roundi(length / step))
-	for k in bars + 1:
-		var at := a.lerp(b, float(k) / bars)
-		_bar(Vector3(at.x, y0, at.y), Vector3(at.x, top, at.y), 0.012)
-		w.box(Vector3(0.03, 0.09, 0.05), Vector3(at.x, top + 0.03, at.y), w.material("plain", iron), turn)
-	for y in [y0 + 0.15, y0 + 0.9, top - 0.35, top - 0.05]:
-		_bar(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), 0.02)
-	var normal := Vector3(b.y - a.y, 0, a.x - b.x).normalized()
-	var d := 0.15
-	while d < length - 0.1:
-		var at := a.lerp(b, d / length)
-		var ring := TorusMesh.new()
-		ring.inner_radius = 0.07
-		ring.outer_radius = 0.09
-		ring.rings = 8
-		ring.ring_segments = 3
-		var made: MeshInstance3D = w._mesh(ring, Vector3(at.x, top - 0.6, at.y), w.material("plain", iron))
-		made.quaternion = Quaternion(Vector3.UP, normal)
-		d += 0.26
-
-## Iron whose top follows a curve, along the ground from a to b (x, z): `top` gives the height at 0..1
-## along it. Two curved rails with rings between them, spear tips over the upper one, straight rails
-## across the bars, closer bars at the foot, a strong frame round it. `band` puts a second row of
-## rings between two rails at that height.
-func _curved_iron(a: Vector2, b: Vector2, y0: float, top: Callable, step := 0.13, band := 0.0) -> void:
-	var black: Material = w.material("plain", Color("1f2022"))
-	var length := a.distance_to(b)
-	var turn := atan2(b.x - a.x, b.y - a.y)
-	var normal := Vector3(b.y - a.y, 0, a.x - b.x).normalized()
-	var on := func(t: float, y: float) -> Vector3:
-		var p := a.lerp(b, t)
-		return Vector3(p.x, y, p.y)
-	var bars := maxi(2, roundi(length / step))
-	for k in bars + 1:
-		var t := float(k) / bars
-		var high: float = top.call(t)
-		_bar(on.call(t, y0), on.call(t, high + 0.1), 0.012)
-		# The spear: a leaf-shaped point over a collar.
-		w.box(Vector3(0.03, 0.03, 0.045), on.call(t, high + 0.1), black, turn)
-		_bar(on.call(t, high + 0.12), on.call(t, high + 0.24), 0.014)
-		if k < bars:
-			_bar(on.call(t + 0.5 / bars, y0), on.call(t + 0.5 / bars, y0 + 0.62), 0.01)
-	var pieces := maxi(6, roundi(length / 0.16))
-	for k in pieces:
-		var t0 := float(k) / pieces
-		var t1 := float(k + 1) / pieces
-		for drop in [0.0, 0.26]:
-			_bar(on.call(t0, float(top.call(t0)) - drop), on.call(t1, float(top.call(t1)) - drop), 0.026)
-	var rings := maxi(2, roundi(length / 0.24))
-	for k in rings:
-		var t := (k + 0.5) / rings
-		for y in ([float(top.call(t)) - 0.13, band] if band > 0.0 else [float(top.call(t)) - 0.13]):
-			var ring := TorusMesh.new()
-			ring.inner_radius = 0.075
-			ring.outer_radius = 0.1
-			ring.rings = 10
-			ring.ring_segments = 3
-			w._mesh(ring, on.call(t, y), black).quaternion = Quaternion(Vector3.UP, normal)
-	var rails := [Vector2(y0 + 0.05, 0.05), Vector2(y0 + 0.62, 0.03), Vector2(y0 + 1.12, 0.045), Vector2(minf(top.call(0.0), top.call(1.0)) - 0.5, 0.028)]
-	if band > 0.0:
-		rails = [Vector2(y0 + 0.05, 0.05), Vector2(y0 + 0.62, 0.03), Vector2(band - 0.13, 0.025), Vector2(band + 0.13, 0.025)]
-	for rail: Vector2 in rails:
-		w.box(Vector3(0.044, rail.y * 2.0, length), on.call(0.5, rail.x), black, turn)
-	for t in [0.0, 1.0]:
-		var high: float = float(top.call(t)) + 0.08 - y0
-		w.box(Vector3(0.08, high, 0.08), on.call(t, y0 - 0.04 + high / 2.0), black, turn)
+	kit.iron_line(Vector2(WEST + 0.12, z0), Vector2(WEST + 0.12, z1), y0, top, step)
 
 ## The gate ("epiphany end going to gate"): the two tall carved piers with their lantern clusters
 ## either side of the road; the iron double gate between them, closed, each leaf's top sweeping up in
@@ -1141,19 +976,19 @@ func _sto_rosario() -> void:
 		var wing := Vector2(AXIS + side * (MAIN_PIER + 0.55), AXIS + side * (SIDE_PIER - 0.29))
 		var falling: Callable = func(t: float) -> float: return lerpf(3.05, 2.2, smoothstep(0.0, 1.0, t))
 		var rising: Callable = func(t: float) -> float: return lerpf(2.2, 3.05, smoothstep(0.0, 1.0, t))
-		_curved_iron(Vector2(line, minf(wing.x, wing.y)), Vector2(line, maxf(wing.x, wing.y)), CURB_Y, rising if side < 0.0 else falling, 0.12)
+		kit.curved_iron(Vector2(line, minf(wing.x, wing.y)), Vector2(line, maxf(wing.x, wing.y)), CURB_Y, rising if side < 0.0 else falling, 0.12)
 		var door := Vector2(AXIS + side * (SIDE_PIER + 0.29), AXIS + side * (OUTER_PIER - 0.29))
-		_curved_iron(Vector2(line, minf(door.x, door.y)), Vector2(line, maxf(door.x, door.y)), CURB_Y, func(t: float) -> float: return 2.02 + 0.2 * sin(t * PI), 0.12)
+		kit.curved_iron(Vector2(line, minf(door.x, door.y)), Vector2(line, maxf(door.x, door.y)), CURB_Y, func(t: float) -> float: return 2.02 + 0.2 * sin(t * PI), 0.12)
 		# The curb walk bends out to the pedestrian gate over the end of the lawn.
 		var z := [AXIS + side * (CURB_OUT - 0.02), AXIS + side * (OUTER_PIER - 0.1)]
-		_block(WEST, WEST + 1.05, ROAD_Y - 0.1, CURB_Y - 0.008, minf(z[0], z[1]), maxf(z[0], z[1]), w.worn("washed", Color("ffffff")))
-		_block(WEST + 1.05, WEST + 1.2, ROAD_Y - 0.1, CURB_Y + 0.03, minf(z[0], z[1]), maxf(z[0], z[1]), w.worn("washed", Color("efe9dd")))
+		kit.block(WEST, WEST + 1.05, ROAD_Y - 0.1, CURB_Y - 0.008, minf(z[0], z[1]), maxf(z[0], z[1]), w.worn("washed", Color("ffffff")))
+		kit.block(WEST + 1.05, WEST + 1.2, ROAD_Y - 0.1, CURB_Y + 0.03, minf(z[0], z[1]), maxf(z[0], z[1]), w.worn("washed", Color("efe9dd")))
 		var leaf := Vector2(AXIS + side * (MAIN_PIER - 0.6), AXIS + side * 0.07)
 		var to_middle: Callable = func(t: float) -> float: return lerpf(3.05, 3.85, smoothstep(0.08, 0.95, t))
 		var from_middle: Callable = func(t: float) -> float: return lerpf(3.85, 3.05, smoothstep(0.05, 0.92, t))
-		_curved_iron(Vector2(line, minf(leaf.x, leaf.y)), Vector2(line, maxf(leaf.x, leaf.y)), ROAD_Y + 0.08, to_middle if side < 0.0 else from_middle, 0.125)
+		kit.curved_iron(Vector2(line, minf(leaf.x, leaf.y)), Vector2(line, maxf(leaf.x, leaf.y)), ROAD_Y + 0.08, to_middle if side < 0.0 else from_middle, 0.125)
 	# The lock and its plate on the meeting posts.
-	_block(WEST + 0.05, WEST + 0.2, 0.92, 1.16, AXIS - 0.12, AXIS + 0.12, w.material("plain", Color("1f2022")))
+	kit.block(WEST + 0.05, WEST + 0.2, 0.92, 1.16, AXIS - 0.12, AXIS + 0.12, w.material("plain", Color("1f2022")))
 
 ## The fence along the street (x WEST) from the north covered walk's end to the corner on Holy
 ## Angel Avenue: a low cream wall, cream piers every three metres, iron bars with rings between,
@@ -1165,12 +1000,12 @@ func _street_fence() -> void:
 		for k in count:
 			var z0: float = lerpf(run.x, run.y, float(k) / count)
 			var z1: float = lerpf(run.x, run.y, float(k + 1) / count)
-			_block(WEST - 0.05, WEST + 0.3, ROAD_Y - 0.1, 0.55, z0, z1, w.material("stucco", Color("ece0bf")))
-			_block(WEST - 0.08, WEST + 0.33, 0.55, 0.62, z0, z1, w.material("plain", Color("f1e9d2")))
+			kit.block(WEST - 0.05, WEST + 0.3, ROAD_Y - 0.1, 0.55, z0, z1, w.material("stucco", Color("ece0bf")))
+			kit.block(WEST - 0.08, WEST + 0.33, 0.55, 0.62, z0, z1, w.material("plain", Color("f1e9d2")))
 			_iron(z0 + 0.25, z1 - 0.25, 0.62, 2.35, 0.16)
 			if k > 0:
-				_pier(Vector2(WEST + 0.12, z0), 0.26, 2.75)
-		_pier(Vector2(WEST + 0.12, run.x if run.x < AXIS else run.y), 0.3, 2.9)
+				kit.pier(Vector2(WEST + 0.12, z0), 0.26, ROAD_Y, 2.75)
+		kit.pier(Vector2(WEST + 0.12, run.x if run.x < AXIS else run.y), 0.3, ROAD_Y, 2.9)
 
 ## The yellow and white flags on poles at the fence either side of the gate.
 func _flags() -> void:
@@ -1208,8 +1043,8 @@ func _board() -> void:
 	var at := BOARD
 	for dz in [-1.1, 1.1]:
 		w.rod(Vector3(at.x, LAWN_Y, at.y + dz), Vector3(at.x, 5.2, at.y + dz), 0.09, steel)
-	_block(at.x - 0.25, at.x + 0.05, 2.3, 5.4, at.y - 1.6, at.y + 1.6, w.material("plain", Color("1a1b1d")))
-	_block(at.x + 0.05, at.x + 0.08, 2.4, 5.3, at.y - 1.5, at.y + 1.5, w.material("plain", Color("121314")))
+	kit.block(at.x - 0.25, at.x + 0.05, 2.3, 5.4, at.y - 1.6, at.y + 1.6, w.material("plain", Color("1a1b1d")))
+	kit.block(at.x + 0.05, at.x + 0.08, 2.4, 5.3, at.y - 1.5, at.y + 1.5, w.material("plain", Color("121314")))
 	for y in [2.6, 3.5, 4.4, 5.1]:
 		w.rod(Vector3(at.x - 0.3, y, at.y - 1.55), Vector3(at.x - 0.3, y, at.y + 1.55), 0.03, steel)
 
@@ -1221,94 +1056,36 @@ func _board() -> void:
 ## square lid of a manhole and a yellow arrow (153045, 153052).
 func _path() -> void:
 	var concrete: Material = w.worn("broomed", Color("d8d4ca"))
-	_block(WEST, EAST, ROAD_Y - 0.2, PATH_Y, PATH_N, SOUTH_WALK.x, concrete)
+	kit.block(WEST, EAST, ROAD_Y - 0.2, PATH_Y, PATH_N, SOUTH_WALK.x, concrete)
 	var joint: Material = w.material("plain", Color("6d6a63"))
 	var x := WEST + 2.5
 	while x < EAST:
-		_block(x - 0.02, x + 0.02, PATH_Y, PATH_Y + 0.004, PATH_N, SOUTH_WALK.x, joint)
+		kit.block(x - 0.02, x + 0.02, PATH_Y, PATH_Y + 0.004, PATH_N, SOUTH_WALK.x, joint)
 		x += 2.5
 	var kerb: Material = w.worn("concrete", Color("dbd5c8"))
 	var yellow: Material = w.worn("plain", Color("dfb136"))
 	var inner := AXIS + CURB_OUT + 0.02
 	var outer := PATH_N - 0.45
-	_block(EAST - 0.98, EAST - 0.76, ROAD_Y - 0.1, LAWN_Y + 0.2, inner, PATH_N, kerb)
-	_block(EAST - 0.76, EAST - 0.24, ROAD_Y - 0.1, ROAD_Y + 0.07, inner, outer, w.worn("dirt", Color("7f8a5c")))
-	_block(EAST - 0.24, EAST - 0.02, ROAD_Y - 0.1, LAWN_Y - 0.02, inner, outer, kerb)
-	_cylinder(0.37, LAWN_Y - 0.02 - ROAD_Y + 0.1, Vector3(EAST - 0.39, (LAWN_Y - 0.02 + ROAD_Y - 0.1) / 2.0, outer), kerb, 20)
-	_cylinder(0.17, 0.02, Vector3(EAST - 0.41, LAWN_Y - 0.015, outer - 0.06), w.worn("dirt", Color("7f8a5c")), 14)
+	kit.block(EAST - 0.98, EAST - 0.76, ROAD_Y - 0.1, LAWN_Y + 0.2, inner, PATH_N, kerb)
+	kit.block(EAST - 0.76, EAST - 0.24, ROAD_Y - 0.1, ROAD_Y + 0.07, inner, outer, w.worn("dirt", Color("7f8a5c")))
+	kit.block(EAST - 0.24, EAST - 0.02, ROAD_Y - 0.1, LAWN_Y - 0.02, inner, outer, kerb)
+	kit.cylinder(0.37, LAWN_Y - 0.02 - ROAD_Y + 0.1, Vector3(EAST - 0.39, (LAWN_Y - 0.02 + ROAD_Y - 0.1) / 2.0, outer), kerb, 20)
+	kit.cylinder(0.17, 0.02, Vector3(EAST - 0.41, LAWN_Y - 0.015, outer - 0.06), w.worn("dirt", Color("7f8a5c")), 14)
 	var random := RandomNumberGenerator.new()
 	random.seed = 7630
 	for i in 9:
 		w._bush(Vector3(EAST - 0.5, ROAD_Y + 0.05, lerpf(inner + 0.5, outer - 0.5, i / 8.0) + random.randf_range(-0.2, 0.2)), Vector3(0.42, 0.2, 0.55), 7631 + i, w.STRAP_GREENS)
-	_block(EAST - 0.2, EAST, ROAD_Y - 0.1, LAWN_Y + 0.12, NS_NORTH, AXIS - CURB_OUT, kerb)
+	kit.block(EAST - 0.2, EAST, ROAD_Y - 0.1, LAWN_Y + 0.12, NS_NORTH, AXIS - CURB_OUT, kerb)
 	# The painted edge of the path's mouth, from the swing gate's pier to the gutter's end.
-	_block(EAST - 0.14, EAST + 0.02, ROAD_Y - 0.1, PATH_Y + 0.012, PATH_N, SOUTH_WALK.x, yellow)
+	kit.block(EAST - 0.14, EAST + 0.02, ROAD_Y - 0.1, PATH_Y + 0.012, PATH_N, SOUTH_WALK.x, yellow)
 	var lid := Vector2(EAST - 3.0, PATH_N + 1.35)
-	_block(lid.x - 0.62, lid.x + 0.62, PATH_Y - 0.05, PATH_Y + 0.006, lid.y - 0.62, lid.y + 0.62, joint)
-	_block(lid.x - 0.57, lid.x + 0.57, PATH_Y - 0.05, PATH_Y + 0.012, lid.y - 0.57, lid.y + 0.57, w.worn("broomed", Color("fffaf0")))
+	kit.block(lid.x - 0.62, lid.x + 0.62, PATH_Y - 0.05, PATH_Y + 0.006, lid.y - 0.62, lid.y + 0.62, joint)
+	kit.block(lid.x - 0.57, lid.x + 0.57, PATH_Y - 0.05, PATH_Y + 0.012, lid.y - 0.57, lid.y + 0.57, w.worn("broomed", Color("fffaf0")))
 	for dx in [-0.35, 0.35]:
-		_block(lid.x + dx - 0.05, lid.x + dx + 0.05, PATH_Y, PATH_Y + 0.016, lid.y - 0.015, lid.y + 0.015, joint)
-	_arrow(Vector3(EAST - 1.45, PATH_Y + 0.008, PATH_N + 0.75), -PI / 2.0, yellow)
-
-## A painted arrow lying on the ground, 0.8 m long, pointing along `way` (radians from north to west).
-func _arrow(at: Vector3, way: float, paint: Material) -> void:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_normal(Vector3.UP)
-	var turn := Basis(Vector3.UP, way)
-	for p in [Vector3(-0.07, 0, 0.4), Vector3(-0.07, 0, -0.05), Vector3(0.07, 0, -0.05), Vector3(-0.07, 0, 0.4), Vector3(0.07, 0, -0.05), Vector3(0.07, 0, 0.4),
-			Vector3(-0.2, 0, -0.05), Vector3(0, 0, -0.4), Vector3(0.2, 0, -0.05)]:
-		tool.add_vertex(turn * p)
-	w._mesh(w.commit(tool), at, paint)
+		kit.block(lid.x + dx - 0.05, lid.x + dx + 0.05, PATH_Y, PATH_Y + 0.016, lid.y - 0.015, lid.y + 0.015, joint)
+	kit.arrow(Vector3(EAST - 1.45, PATH_Y + 0.008, PATH_N + 0.75), -PI / 2.0, yellow)
 
 # --- The covered walks ------------------------------------------------------------------------
-
-## A covered walk's cream pillar (153052, 153055): thick to waist height under a moulding, slimmer above
-## it, in each of its `faces` a tall sunk panel with a brown carved plaque.
-func _walk_pillar(x: float, z: float, ceiling: float, faces: Array, size := 0.25) -> void:
-	var cream: Material = w.material("stucco", Color("f3ead2"))
-	var trim: Material = w.material("plain", Color("f1e9d2"))
-	var shade: Material = w.material("plain", Color("cdbf9f"))
-	var brown: Material = w.material("plain", Color("94705c"))
-	var dark: Material = w.material("plain", Color("664a3d"))
-	var waist := COVER_Y + 1.02
-	_block(x - size - 0.05, x + size + 0.05, COVER_Y, waist, z - size - 0.05, z + size + 0.05, cream)
-	_block(x - size - 0.09, x + size + 0.09, COVER_Y, COVER_Y + 0.14, z - size - 0.09, z + size + 0.09, trim)
-	_block(x - size - 0.09, x + size + 0.09, waist, waist + 0.07, z - size - 0.09, z + size + 0.09, trim)
-	_block(x - size, x + size, waist + 0.07, ceiling, z - size, z + size, cream)
-	_block(x - size - 0.05, x + size + 0.05, ceiling - 0.12, ceiling, z - size - 0.05, z + size + 0.05, trim)
-	var y0 := waist + 0.28
-	var y1 := ceiling - 0.32
-	for way: Vector2 in faces:
-		# The panel's frame, the plaque in it, and on the plaque three carved lozenges.
-		var out := Vector3(way.x, 0, way.y)
-		var across := absf(way.x) > 0.5
-		var turn := PI / 2.0 if across else 0.0
-		var face := Vector3(x, (y0 + y1) / 2.0, z) + out * size
-		w.box(Vector3(0.3, y1 - y0, 0.014), face, shade, turn)
-		w.box(Vector3(0.235, y1 - y0 - 0.07, 0.03), face, dark, turn)
-		for k in 3:
-			var y := lerpf(y0, y1, (k + 0.5) / 3.0)
-			w.box(Vector3(0.19, (y1 - y0) / 3.0 - 0.09, 0.044), Vector3(face.x, y, face.z), brown, turn)
-			w.box(Vector3(0.08, (y1 - y0) / 3.0 - 0.2, 0.056), Vector3(face.x, y, face.z), dark, turn)
-			w.box(Vector3(0.13, 0.05, 0.062), Vector3(face.x, y, face.z), brown, turn)
-
-## A roof slope of old sheets from its low edge (z `low`, y `eave`) to its high one (z `high`, y `ridge`),
-## x0 to x1; a dark board along its eave with the rafters' ends under it, boards up both ends.
-func _slope(x0: float, x1: float, low: float, eave: float, high: float, ridge: float, sheet: Material, board: Material) -> void:
-	var run := high - low
-	var length := Vector2(run, ridge - eave).length()
-	var tilt := -atan2(ridge - eave, run) if run > 0.0 else atan2(ridge - eave, -run)
-	var mid := Vector3((x0 + x1) / 2.0, (eave + ridge) / 2.0, (low + high) / 2.0)
-	w.box(Vector3(x1 - x0, 0.045, length), mid + Vector3(0, 0.16, 0), sheet, 0.0, tilt)
-	w.box(Vector3(x1 - x0 - 0.1, 0.05, length - 0.06), mid + Vector3(0, 0.11, 0), board, 0.0, tilt)
-	for x in [x0 + 0.03, x1 - 0.03]:
-		w.box(Vector3(0.06, 0.2, length), Vector3(x, mid.y + 0.08, mid.z), board, 0.0, tilt)
-	_block(x0, x1, eave - 0.03, eave + 0.16, minf(low, low + signf(run) * 0.05), maxf(low, low + signf(run) * 0.05), board)
-	var x := x0 + 0.3
-	while x < x1:
-		w.box(Vector3(0.07, 0.11, 0.5), Vector3(x, eave + 0.02 + 0.25 * absf((ridge - eave) / run), low + signf(run) * 0.3), board, 0.0, tilt)
-		x += 0.6
 
 ## The Main Gate covered walk along the fence (153052): its floor of pale concrete with a white X in
 ## every bay, a step up from the road at its east end; cream pillars with brown carved plaques along the
@@ -1321,8 +1098,7 @@ func _south_walk() -> void:
 	var floor: Material = w.worn("broomed", Color("f2e6d6"))
 	var line: Material = w.worn("washed", Color("fffaf0"))
 	var trim: Material = w.material("stucco", Color("f3ead2"))
-	var stone: Material = w.worn("washed", Color("d9d3c8"))
-	_block(WEST, EAST, ROAD_Y - 0.2, COVER_Y, SOUTH_WALK.x, FENCE_Z - 0.3, floor)
+	kit.block(WEST, EAST, ROAD_Y - 0.2, COVER_Y, SOUTH_WALK.x, FENCE_Z - 0.3, floor)
 	var bays := _south_pillars()
 	for i in bays.size() - 1:
 		var a: float = bays[i]
@@ -1333,17 +1109,15 @@ func _south_walk() -> void:
 			var mid := (p + q) / 2.0
 			w.box(Vector3(0.3, 0.006, p.distance_to(q)), Vector3(mid.x, COVER_Y + 0.003, mid.y), line, atan2(q.x - p.x, q.y - p.y))
 	for x in bays:
-		_walk_pillar(x, SOUTH_ROW, SOUTH_CEILING, [Vector2(0, -1), Vector2(0, 1), Vector2(1, 0)])
-		_block(x - 0.16, x + 0.16, SOUTH_CEILING + 0.02, SOUTH_CEILING + 0.3, SOUTH_ROW, FENCE_CUT - 0.05, trim)
-	_block(WEST + 0.1, EAST - 0.05, SOUTH_CEILING, SOUTH_CEILING + 0.33, SOUTH_ROW - 0.2, SOUTH_ROW + 0.2, trim)
+		kit.walk_pillar(Vector3(x, COVER_Y, SOUTH_ROW), SOUTH_CEILING, [Vector2(0, -1), Vector2(0, 1), Vector2(1, 0)])
+		kit.block(x - 0.16, x + 0.16, SOUTH_CEILING + 0.02, SOUTH_CEILING + 0.3, SOUTH_ROW, FENCE_CUT - 0.05, trim)
+	kit.block(WEST + 0.1, EAST - 0.05, SOUTH_CEILING, SOUTH_CEILING + 0.33, SOUTH_ROW - 0.2, SOUTH_ROW + 0.2, trim)
 	for x0 in range(bays.size() - 1):
 		var mid: float = (bays[x0] + bays[x0 + 1]) / 2.0
 		if x0 % 2 == 0 and mid < EAST - 2.0:
-			_block(mid - 0.9, mid + 0.9, COVER_Y + 0.38, COVER_Y + 0.48, SOUTH_OUTER - 0.62, SOUTH_OUTER - 0.18, stone)
-			for end in [-0.65, 0.65]:
-				_block(mid + end - 0.12, mid + end + 0.12, COVER_Y, COVER_Y + 0.38, SOUTH_OUTER - 0.55, SOUTH_OUTER - 0.25, stone)
+			kit.slab_bench(Vector3(mid, COVER_Y, SOUTH_OUTER - 0.4), true, 1.8)
 	# The step up from the road at the east end, its edge yellow.
-	_block(EAST - 0.03, EAST + 0.02, ROAD_Y, COVER_Y + 0.003, SOUTH_WALK.x, FENCE_Z - 0.3, w.material("plain", Color("e3b733")))
+	kit.block(EAST - 0.03, EAST + 0.02, ROAD_Y, COVER_Y + 0.003, SOUTH_WALK.x, FENCE_Z - 0.3, w.material("plain", Color("e3b733")))
 	# The ceiling, the roofs and the fence's row of pillars with its beam: the fade group.
 	var roof := Node3D.new()
 	roof.name = SOUTH_ROOF
@@ -1355,29 +1129,29 @@ func _south_walk() -> void:
 	var x_start := WEST + PAVILION_W
 	var x := x_start + 0.15
 	while x < EAST:
-		_block(x - 0.05, x + 0.05, SOUTH_CEILING + 0.34, SOUTH_CEILING + 0.42, SOUTH_ROW - 0.2, SOUTH_OUTER + 0.2, slat)
+		kit.block(x - 0.05, x + 0.05, SOUTH_CEILING + 0.34, SOUTH_CEILING + 0.42, SOUTH_ROW - 0.2, SOUTH_OUTER + 0.2, slat)
 		x += 0.3
 	for bx in bays:
-		_walk_pillar(bx, SOUTH_OUTER, SOUTH_CEILING, [Vector2(0, -1), Vector2(1, 0)])
-		_block(bx - 0.16, bx + 0.16, SOUTH_CEILING + 0.02, SOUTH_CEILING + 0.3, FENCE_CUT - 0.05, SOUTH_OUTER, trim)
-	_block(WEST + 0.1, EAST - 0.05, SOUTH_CEILING, SOUTH_CEILING + 0.33, SOUTH_OUTER - 0.2, SOUTH_OUTER + 0.2, trim)
+		kit.walk_pillar(Vector3(bx, COVER_Y, SOUTH_OUTER), SOUTH_CEILING, [Vector2(0, -1), Vector2(1, 0)])
+		kit.block(bx - 0.16, bx + 0.16, SOUTH_CEILING + 0.02, SOUTH_CEILING + 0.3, FENCE_CUT - 0.05, SOUTH_OUTER, trim)
+	kit.block(WEST + 0.1, EAST - 0.05, SOUTH_CEILING, SOUTH_CEILING + 0.33, SOUTH_OUTER - 0.2, SOUTH_OUTER + 0.2, trim)
 	var board: Material = w.material("wood", Color("6b5046"))
-	_slope(x_start, EAST + 0.5, SOUTH_OUTER + 0.55, SOUTH_CEILING + 0.4, SOUTH_ROW - 0.75, SOUTH_CEILING + 1.0, w.material("sheet", Color("d8c4bb")), board)
+	kit.slope(x_start, EAST + 0.5, SOUTH_OUTER + 0.55, SOUTH_CEILING + 0.4, SOUTH_ROW - 0.75, SOUTH_CEILING + 1.0, kit.covering("sheet", Color("d8c4bb")), board)
 	# Its high side over the garden: the board, the rafters' ends, and the trellis hung under them.
-	_block(x_start, EAST + 0.5, SOUTH_CEILING + 0.93, SOUTH_CEILING + 1.13, SOUTH_ROW - 0.8, SOUTH_ROW - 0.74, board)
-	_block(x_start, EAST - 0.05, SOUTH_CEILING + 0.33, SOUTH_CEILING + 0.95, SOUTH_ROW - 0.03, SOUTH_ROW + 0.03, board)
+	kit.block(x_start, EAST + 0.5, SOUTH_CEILING + 0.93, SOUTH_CEILING + 1.13, SOUTH_ROW - 0.8, SOUTH_ROW - 0.74, board)
+	kit.block(x_start, EAST - 0.05, SOUTH_CEILING + 0.33, SOUTH_CEILING + 0.95, SOUTH_ROW - 0.03, SOUTH_ROW + 0.03, board)
 	x = x_start + 0.3
 	while x < EAST + 0.4:
-		_block(x - 0.04, x + 0.04, SOUTH_CEILING + 0.82, SOUTH_CEILING + 0.95, SOUTH_ROW - 0.72, SOUTH_ROW - 0.03, board)
+		kit.block(x - 0.04, x + 0.04, SOUTH_CEILING + 0.82, SOUTH_CEILING + 0.95, SOUTH_ROW - 0.72, SOUTH_ROW - 0.03, board)
 		x += 0.6
 	for k in 4:
 		var y := SOUTH_CEILING + 0.4 + k * 0.13
-		_block(x_start, EAST - 0.05, y - 0.012, y + 0.012, SOUTH_ROW - 0.24, SOUTH_ROW - 0.215, board)
+		kit.block(x_start, EAST - 0.05, y - 0.012, y + 0.012, SOUTH_ROW - 0.24, SOUTH_ROW - 0.215, board)
 	for bx in bays:
 		if bx > x_start:
-			_block(bx - 0.15, bx + 0.15, SOUTH_CEILING + 0.27, SOUTH_CEILING + 0.33, (SOUTH_ROW + SOUTH_OUTER) / 2.0 - 0.15, (SOUTH_ROW + SOUTH_OUTER) / 2.0 + 0.15, w.glow(Color("fff1d6"), 0.15, 2.0))
-	_hip_roof(Rect2(WEST - 0.3, SOUTH_ROW - 0.8, PAVILION_W + 0.6, SOUTH_OUTER - SOUTH_ROW + 1.4), SOUTH_CEILING + 0.4, 1.6)
-	_block(WEST, WEST + PAVILION_W, SOUTH_CEILING + 0.3, SOUTH_CEILING + 0.4, SOUTH_ROW - 0.25, SOUTH_OUTER + 0.25, trim)
+			kit.block(bx - 0.15, bx + 0.15, SOUTH_CEILING + 0.27, SOUTH_CEILING + 0.33, (SOUTH_ROW + SOUTH_OUTER) / 2.0 - 0.15, (SOUTH_ROW + SOUTH_OUTER) / 2.0 + 0.15, w.glow(Color("fff1d6"), 0.15, 2.0))
+	kit.hip_roof(Rect2(WEST - 0.3, SOUTH_ROW - 0.8, PAVILION_W + 0.6, SOUTH_OUTER - SOUTH_ROW + 1.4), SOUTH_CEILING + 0.4, 1.6, kit.covering("clay", Color("ffffff")), w.material("plain", Color("8f4a33")))
+	kit.block(WEST, WEST + PAVILION_W, SOUTH_CEILING + 0.3, SOUTH_CEILING + 0.4, SOUTH_ROW - 0.25, SOUTH_OUTER + 0.25, trim)
 	w._flush()
 	w.root = saved
 
@@ -1391,53 +1165,6 @@ static func _south_pillars() -> Array[float]:
 	xs.push_front(WEST + 0.35)
 	return xs
 
-## A hipped roof over a rectangle (x, z), its eaves at `eave`, `rise` high, terracotta tiles unless
-## given another material.
-func _hip_roof(area: Rect2, eave: float, rise: float, covering: Material = null) -> void:
-	var tile: Material = covering if covering else w.material("tile", Color("b45b3b"))
-	var lo := area.position
-	var hi := area.end
-	var half := minf(area.size.x, area.size.y) / 2.0
-	var along_x := area.size.x >= area.size.y
-	var ra: Vector3
-	var rb: Vector3
-	if along_x:
-		ra = Vector3(lo.x + half, eave + rise, (lo.y + hi.y) / 2.0)
-		rb = Vector3(hi.x - half, eave + rise, (lo.y + hi.y) / 2.0)
-	else:
-		ra = Vector3((lo.x + hi.x) / 2.0, eave + rise, lo.y + half)
-		rb = Vector3((lo.x + hi.x) / 2.0, eave + rise, hi.y - half)
-	var c0 := Vector3(lo.x, eave, lo.y)
-	var c1 := Vector3(hi.x, eave, lo.y)
-	var c2 := Vector3(hi.x, eave, hi.y)
-	var c3 := Vector3(lo.x, eave, hi.y)
-	var faces: Array
-	if along_x:
-		faces = [[c0, c1, rb, ra], [c1, c2, rb], [c2, c3, ra, rb], [c3, c0, ra]]
-	else:
-		faces = [[c0, c1, ra], [c1, c2, rb, ra], [c2, c3, rb], [c3, c0, ra, rb]]
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for face in faces:
-		var points: Array = face
-		var p0: Vector3 = points[0]
-		var p1: Vector3 = points[1]
-		var p2: Vector3 = points[2]
-		var normal: Vector3 = (p1 - p0).cross(p2 - p0).normalized()
-		# (Godot's front faces run clockwise: against the normal's own turn)
-		var flip := normal.y > 0.0
-		if not flip:
-			normal = -normal
-		for i in range(1, points.size() - 1):
-			var tri := [points[0], points[i], points[i + 1]]
-			if flip:
-				tri = [points[0], points[i + 1], points[i]]
-			for v in tri:
-				tool.set_normal(normal)
-				tool.add_vertex(v)
-	w._mesh(w.commit(tool), Vector3.ZERO, tile).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-	_block(lo.x + 0.35, hi.x - 0.35, eave - 0.06, eave, lo.y + 0.35, hi.y - 0.35, w.material("stucco", Color("efe7d2")))
-
 ## The fence on Holy Angel Avenue from the corner to the car gate: a low cream wall, cream piers
 ## every three metres (the covered walk's outer pillars stand just inside it), iron bars with rings.
 func _avenue_fence() -> void:
@@ -1445,19 +1172,19 @@ func _avenue_fence() -> void:
 	for k in count:
 		var x0: float = lerpf(WEST, CAR_WEST.x, float(k) / count)
 		var x1: float = lerpf(WEST, CAR_WEST.x, float(k + 1) / count)
-		_block(x0, x1, ROAD_Y - 0.1, 0.55, FENCE_Z - 0.05, FENCE_Z + 0.3, w.material("stucco", Color("ece0bf")))
-		_block(x0, x1, 0.55, 0.62, FENCE_Z - 0.08, FENCE_Z + 0.33, w.material("plain", Color("f1e9d2")))
-		_iron_line(Vector2(x0 + 0.25, FENCE_Z + 0.12), Vector2(x1 - 0.25, FENCE_Z + 0.12), 0.62, 2.35, 0.16)
+		kit.block(x0, x1, ROAD_Y - 0.1, 0.55, FENCE_Z - 0.05, FENCE_Z + 0.3, w.material("stucco", Color("ece0bf")))
+		kit.block(x0, x1, 0.55, 0.62, FENCE_Z - 0.08, FENCE_Z + 0.33, w.material("plain", Color("f1e9d2")))
+		kit.iron_line(Vector2(x0 + 0.25, FENCE_Z + 0.12), Vector2(x1 - 0.25, FENCE_Z + 0.12), 0.62, 2.35, 0.16)
 		if k > 0:
-			_pier(Vector2(x0, FENCE_Z + 0.12), 0.26, 2.75)
+			kit.pier(Vector2(x0, FENCE_Z + 0.12), 0.26, ROAD_Y, 2.75)
 
 ## The Guardian Angel car gate across the road by Rotonda 2 where it meets the avenue: a cream pier
 ## on the fence's corner (the side gate fence's last pier is the other), the iron gate closed.
 func _car_gate() -> void:
-	_pier(CAR_WEST, 0.35, 2.9)
+	kit.pier(CAR_WEST, 0.35, ROAD_Y, 2.9)
 	var a := CAR_WEST + (SideGate.FENCE_A - CAR_WEST).normalized() * 0.4
 	var b := SideGate.FENCE_A - (SideGate.FENCE_A - CAR_WEST).normalized() * 0.3
-	_iron_line(a, b, ROAD_Y + 0.08, 2.45, 0.14)
+	kit.iron_line(a, b, ROAD_Y + 0.08, 2.45, 0.14)
 	w.rod(Vector3(a.x, ROAD_Y + 0.08, a.y), Vector3(b.x, ROAD_Y + 0.08, b.y), 0.035, Color("1f2022"))
 
 ## The black swing gate at the covered walk's east end (153045): a white pier with its plaque, the
@@ -1465,12 +1192,12 @@ func _car_gate() -> void:
 ## its free end, rings between its curved rails and in a band across its middle, spear tips.
 func _swing_gate() -> void:
 	var white: Material = w.material("stucco", Color("f1eee6"))
-	_block(SWING_HINGE.x - 0.55, SWING_HINGE.x + 0.05, ROAD_Y, 2.9, SWING_HINGE.y - 0.05, SWING_HINGE.y + 0.55, white)
-	_block(SWING_HINGE.x - 0.6, SWING_HINGE.x + 0.1, 2.9, 3.05, SWING_HINGE.y - 0.1, SWING_HINGE.y + 0.6, w.material("plain", Color("f6f4ee")))
-	_block(SWING_HINGE.x + 0.05, SWING_HINGE.x + 0.07, 1.0, 1.9, SWING_HINGE.y + 0.1, SWING_HINGE.y + 0.42, w.material("plain", Color("4a3f36")))
+	kit.block(SWING_HINGE.x - 0.55, SWING_HINGE.x + 0.05, ROAD_Y, 2.9, SWING_HINGE.y - 0.05, SWING_HINGE.y + 0.55, white)
+	kit.block(SWING_HINGE.x - 0.6, SWING_HINGE.x + 0.1, 2.9, 3.05, SWING_HINGE.y - 0.1, SWING_HINGE.y + 0.6, w.material("plain", Color("f6f4ee")))
+	kit.block(SWING_HINGE.x + 0.05, SWING_HINGE.x + 0.07, 1.0, 1.9, SWING_HINGE.y + 0.1, SWING_HINGE.y + 0.42, w.material("plain", Color("4a3f36")))
 	var a := SWING_HINGE + Vector2(0.12, -0.05)
 	var b := a + Vector2(cos(SWING_OPEN), -sin(SWING_OPEN)) * 2.7
-	_curved_iron(a, b, ROAD_Y + 0.08, func(t: float) -> float: return lerpf(2.45, 3.25, smoothstep(0.05, 0.95, t)), 0.135, 1.5)
+	kit.curved_iron(a, b, ROAD_Y + 0.08, func(t: float) -> float: return lerpf(2.45, 3.25, smoothstep(0.05, 0.95, t)), 0.135, 1.5)
 
 ## The hatched crossing on the road by Rotonda 2 from the steps to the covered walk (153043, 153045):
 ## bands of rough exposed aggregate across smooth concrete; and the drain grate along the road's east
@@ -1479,16 +1206,16 @@ func _crossing() -> void:
 	var rough: Material = w.material("concrete", Color("8f8b82"))
 	var x := EAST + 0.35
 	while x < NS_EAST - 0.2:
-		_block(x - 0.2, x + 0.2, ROAD_Y, ROAD_Y + 0.005, CROSSING.x, CROSSING.y, rough)
+		kit.block(x - 0.2, x + 0.2, ROAD_Y, ROAD_Y + 0.005, CROSSING.x, CROSSING.y, rough)
 		x += 0.75
 	var grate: Material = w.material("plain", Color("3b3936"))
-	_block(NS_EAST - 0.55, NS_EAST - 0.05, ROAD_Y - 0.01, ROAD_Y + 0.004, CROSSING.x - 3.0, CROSSING.y + 0.8, w.material("metal", Color("6b6a66")))
+	kit.block(NS_EAST - 0.55, NS_EAST - 0.05, ROAD_Y - 0.01, ROAD_Y + 0.004, CROSSING.x - 3.0, CROSSING.y + 0.8, w.material("metal", Color("6b6a66")))
 	var z := CROSSING.x - 2.95
 	while z < CROSSING.y + 0.75:
-		_block(NS_EAST - 0.53, NS_EAST - 0.07, ROAD_Y, ROAD_Y + 0.008, z - 0.015, z + 0.015, grate)
+		kit.block(NS_EAST - 0.53, NS_EAST - 0.07, ROAD_Y, ROAD_Y + 0.008, z - 0.015, z + 0.015, grate)
 		z += 0.08
 	# A painted arrow on the road at the foot of the steps (153043).
-	_block(NS_EAST - 1.6, NS_EAST - 1.3, ROAD_Y, ROAD_Y + 0.005, CROSSING.x + 0.6, CROSSING.x + 1.0, w.material("plain", Color("d9a92b")))
+	kit.block(NS_EAST - 1.6, NS_EAST - 1.3, ROAD_Y, ROAD_Y + 0.005, CROSSING.x + 0.6, CROSSING.x + 1.0, w.material("plain", Color("d9a92b")))
 
 ## The four steps from the side gate colonnade's west pavilion down to the road: concrete treads with
 ## yellow nosings (153043), their cheeks, the landing at their foot.
@@ -1524,25 +1251,25 @@ func _steps() -> void:
 func _north_walk() -> void:
 	var floor: Material = w.material("slab", Color("e4ddd0"))
 	var trim: Material = w.material("stucco", Color("f3ead2"))
-	_block(NORTH_WEST, PAVILION.end.x, ROAD_Y - 0.2, COVER_Y, NORTH_WALK.x - 0.3, NORTH_WALK.y + 0.3, floor)
-	_block(PAVILION.position.x, PAVILION.end.x, ROAD_Y - 0.2, COVER_Y + 0.02, PAVILION.position.y, PAVILION.end.y, floor)
+	kit.block(NORTH_WEST, PAVILION.end.x, ROAD_Y - 0.2, COVER_Y, NORTH_WALK.x - 0.3, NORTH_WALK.y + 0.3, floor)
+	kit.block(PAVILION.position.x, PAVILION.end.x, ROAD_Y - 0.2, COVER_Y + 0.02, PAVILION.position.y, PAVILION.end.y, floor)
 	var xs := _north_pillars()
 	for x in xs:
-		_walk_pillar(x, NORTH_WALK.x, NORTH_CEILING, [Vector2(0, 1), Vector2(1, 0)])
-		_walk_pillar(x, NORTH_WALK.y, NORTH_CEILING, [Vector2(0, 1), Vector2(1, 0)])
-		_block(x - 0.16, x + 0.16, NORTH_CEILING + 0.02, NORTH_CEILING + 0.28, NORTH_WALK.x, NORTH_WALK.y, trim)
+		kit.walk_pillar(Vector3(x, COVER_Y, NORTH_WALK.x), NORTH_CEILING, [Vector2(0, 1), Vector2(1, 0)])
+		kit.walk_pillar(Vector3(x, COVER_Y, NORTH_WALK.y), NORTH_CEILING, [Vector2(0, 1), Vector2(1, 0)])
+		kit.block(x - 0.16, x + 0.16, NORTH_CEILING + 0.02, NORTH_CEILING + 0.28, NORTH_WALK.x, NORTH_WALK.y, trim)
 	for row in [NORTH_WALK.x, NORTH_WALK.y]:
-		_block(NORTH_WEST - 0.1, PAVILION.position.x + 0.2, NORTH_CEILING, NORTH_CEILING + 0.3, row - 0.2, row + 0.2, trim)
+		kit.block(NORTH_WEST - 0.1, PAVILION.position.x + 0.2, NORTH_CEILING, NORTH_CEILING + 0.3, row - 0.2, row + 0.2, trim)
 	# The pavilion's corner pillars, wider, and the beams round it.
 	for corner in [PAVILION.position, Vector2(PAVILION.end.x, PAVILION.position.y), PAVILION.end, Vector2(PAVILION.position.x, PAVILION.end.y)]:
 		var c: Vector2 = corner + (PAVILION.get_center() - corner).normalized() * 0.42
-		_walk_pillar(c.x, c.y, PAVILION_CEILING, [Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0)], 0.31)
+		kit.walk_pillar(Vector3(c.x, COVER_Y, c.y), PAVILION_CEILING, [Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0)], 0.31)
 	var lo := PAVILION.position
 	var hi := PAVILION.end
 	for z in [lo.y + 0.1, hi.y - 0.5]:
-		_block(lo.x, hi.x, PAVILION_CEILING, PAVILION_CEILING + 0.38, z, z + 0.4, trim)
+		kit.block(lo.x, hi.x, PAVILION_CEILING, PAVILION_CEILING + 0.38, z, z + 0.4, trim)
 	for x in [lo.x + 0.1, hi.x - 0.5]:
-		_block(x, x + 0.4, PAVILION_CEILING + 0.01, PAVILION_CEILING + 0.37, lo.y + 0.12, hi.y - 0.12, trim)
+		kit.block(x, x + 0.4, PAVILION_CEILING + 0.01, PAVILION_CEILING + 0.37, lo.y + 0.12, hi.y - 0.12, trim)
 	var roof := Node3D.new()
 	roof.name = NORTH_ROOF
 	w.root.add_child(roof)
@@ -1552,29 +1279,29 @@ func _north_walk() -> void:
 	var slat: Material = w.material("plain", Color("2c2723"))
 	var x := NORTH_WEST + 0.15
 	while x < PAVILION.position.x:
-		_block(x - 0.05, x + 0.05, NORTH_CEILING + 0.31, NORTH_CEILING + 0.38, NORTH_WALK.x - 0.2, NORTH_WALK.y + 0.2, slat)
+		kit.block(x - 0.05, x + 0.05, NORTH_CEILING + 0.31, NORTH_CEILING + 0.38, NORTH_WALK.x - 0.2, NORTH_WALK.y + 0.2, slat)
 		x += 0.3
 	var board: Material = w.material("wood", Color("6b5046"))
-	var sheet: Material = w.material("sheet", Color("d8c4bb"))
+	var sheet: Material = kit.covering("sheet", Color("d8c4bb"))
 	var ridge := (NORTH_WALK.x + NORTH_WALK.y) / 2.0
-	_slope(NORTH_WEST - 0.5, PAVILION.position.x + 0.1, NORTH_WALK.y + 0.75, NORTH_CEILING + 0.32, ridge, NORTH_CEILING + 0.86, sheet, board)
-	_slope(NORTH_WEST - 0.5, PAVILION.position.x + 0.1, NORTH_WALK.x - 0.75, NORTH_CEILING + 0.32, ridge, NORTH_CEILING + 0.86, sheet, board)
-	_block(NORTH_WEST - 0.5, PAVILION.position.x + 0.1, NORTH_CEILING + 1.0, NORTH_CEILING + 1.07, ridge - 0.12, ridge + 0.12, sheet)
+	kit.slope(NORTH_WEST - 0.5, PAVILION.position.x + 0.1, NORTH_WALK.y + 0.75, NORTH_CEILING + 0.32, ridge, NORTH_CEILING + 0.86, sheet, board)
+	kit.slope(NORTH_WEST - 0.5, PAVILION.position.x + 0.1, NORTH_WALK.x - 0.75, NORTH_CEILING + 0.32, ridge, NORTH_CEILING + 0.86, sheet, board)
+	kit.block(NORTH_WEST - 0.5, PAVILION.position.x + 0.1, NORTH_CEILING + 1.0, NORTH_CEILING + 1.07, ridge - 0.12, ridge + 0.12, sheet)
 	for px in xs:
-		_block(px + 1.5, px + 1.8, NORTH_CEILING + 0.25, NORTH_CEILING + 0.31, ridge - 0.15, ridge + 0.15, w.glow(Color("fff1d6"), 0.15, 2.0))
+		kit.block(px + 1.5, px + 1.8, NORTH_CEILING + 0.25, NORTH_CEILING + 0.31, ridge - 0.15, ridge + 0.15, w.glow(Color("fff1d6"), 0.15, 2.0))
 	# The pavilion's roof: boards round its eaves, the low sheet roof over them.
 	var eaves := PAVILION.grow(0.75)
 	var red: Material = w.material("wood", Color("a0604c"))
-	_block(lo.x, hi.x, PAVILION_CEILING + 0.36, PAVILION_CEILING + 0.42, lo.y, hi.y, slat)
+	kit.block(lo.x, hi.x, PAVILION_CEILING + 0.36, PAVILION_CEILING + 0.42, lo.y, hi.y, slat)
 	for z in [eaves.position.y, eaves.end.y - 0.06]:
-		_block(eaves.position.x, eaves.end.x, PAVILION_CEILING + 0.38, PAVILION_CEILING + 0.6, z, z + 0.06, red)
+		kit.block(eaves.position.x, eaves.end.x, PAVILION_CEILING + 0.38, PAVILION_CEILING + 0.6, z, z + 0.06, red)
 	for ex in [eaves.position.x, eaves.end.x - 0.06]:
-		_block(ex, ex + 0.06, PAVILION_CEILING + 0.38, PAVILION_CEILING + 0.6, eaves.position.y + 0.06, eaves.end.y - 0.06, red)
-	_hip_roof(eaves, PAVILION_CEILING + 0.6, 0.85, sheet)
+		kit.block(ex, ex + 0.06, PAVILION_CEILING + 0.38, PAVILION_CEILING + 0.6, eaves.position.y + 0.06, eaves.end.y - 0.06, red)
+	kit.hip_roof(eaves, PAVILION_CEILING + 0.6, 0.85, sheet)
 	w._flush()
 	w.root = saved
 	# The path across the lawn from the curb walk's east end to the pavilion.
-	_block(NORTH_PATH.position.x, NORTH_PATH.end.x, ROAD_Y - 0.2, NORTH_PATH_Y, NORTH_PATH.end.y - 9.6 + 0.7, NORTH_PATH.end.y, w.material("concrete", Color("b9b5ac")))
+	kit.block(NORTH_PATH.position.x, NORTH_PATH.end.x, ROAD_Y - 0.2, NORTH_PATH_Y, NORTH_PATH.end.y - 9.6 + 0.7, NORTH_PATH.end.y, w.material("concrete", Color("b9b5ac")))
 
 ## The north row's pillars (x), every NORTH_BAY from the pavilion westward.
 static func _north_pillars() -> Array[float]:
@@ -1592,7 +1319,7 @@ func _north_garden() -> void:
 	var earth: Material = w.material("dirt", Color("6b5a45"))
 	_rect(NORTH_WEST, PAVILION.position.x - 0.4, NORTH_GARDEN, AXIS - LAWN_OUT, LAWN_Y + 0.01, earth)
 	var kerb: Material = w.material("concrete", Color("c3beb3"))
-	_block(NORTH_WEST, PAVILION.position.x - 0.4, LAWN_Y - 0.1, LAWN_Y + 0.14, NORTH_GARDEN - 0.06, NORTH_GARDEN + 0.06, kerb)
+	kit.block(NORTH_WEST, PAVILION.position.x - 0.4, LAWN_Y - 0.1, LAWN_Y + 0.14, NORTH_GARDEN - 0.06, NORTH_GARDEN + 0.06, kerb)
 
 ## The north garden's plants (a fade group of their own) and the trees among them.
 func _north_green() -> void:
@@ -1677,7 +1404,7 @@ func _fallen() -> void:
 func _tufts() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 7670
-	var spots: Array[Transform3D] = []
+	var spots: Array[Vector3] = []
 	for i in 620:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var x := random.randf_range(WEST + 0.8, CURB_EAST - 1.9)
@@ -1690,20 +1417,8 @@ func _tufts() -> void:
 		for bx in BENCHES_X:
 			clear = clear and not (absf(x - bx) < 1.4 and absf(out - BENCH_OUT) < 0.75)
 		if clear:
-			var size := random.randf_range(0.35, 0.62)
-			spots.append(Transform3D(Basis(Vector3.UP, random.randf() * PI).scaled(Vector3(size, size * random.randf_range(0.7, 1.1), size)), Vector3(x, LAWN_Y + 0.02, AXIS + side * out)))
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	var card: Vector2 = w.TUFT_CARDS[w.Tuft.CLUMP]
-	multi.mesh = w._cards(card.x, card.y, 0.0, 2)
-	multi.instance_count = spots.size()
-	for i in spots.size():
-		multi.set_instance_transform(i, spots[i])
-	var tufts := MultiMeshInstance3D.new()
-	tufts.multimesh = multi
-	tufts.material_override = w._grass_material(w.Tuft.CLUMP)
-	tufts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	w.root.add_child(tufts)
+			spots.append(Vector3(x, LAWN_Y + 0.02, AXIS + side * out))
+	kit.tufts(spots, 7671)
 
 ## The old fallen trunk on the south lawn by the east end, its roots at one end (153052, 153054).
 func _fallen_trunk() -> void:
@@ -1722,21 +1437,21 @@ func _fallen_trunk() -> void:
 func _memorare() -> void:
 	var granite: Material = w.material("concrete", Color("8d8a84"))
 	var at := MEMORARE
-	_block(at.x - 0.75, at.x + 0.75, LAWN_Y, LAWN_Y + 0.25, at.y - 0.45, at.y + 0.45, w.material("concrete", Color("b9b4aa")))
-	_block(at.x - 0.55, at.x + 0.55, LAWN_Y + 0.25, LAWN_Y + 2.2, at.y - 0.25, at.y + 0.25, granite)
-	_block(at.x - 0.45, at.x + 0.4, LAWN_Y + 2.2, LAWN_Y + 2.45, at.y - 0.22, at.y + 0.22, granite)
-	_block(at.x - 0.38, at.x + 0.38, LAWN_Y + 1.0, LAWN_Y + 1.9, at.y - 0.27, at.y - 0.25, w.material("plain", Color("3e3428")))
+	kit.block(at.x - 0.75, at.x + 0.75, LAWN_Y, LAWN_Y + 0.25, at.y - 0.45, at.y + 0.45, w.material("concrete", Color("b9b4aa")))
+	kit.block(at.x - 0.55, at.x + 0.55, LAWN_Y + 0.25, LAWN_Y + 2.2, at.y - 0.25, at.y + 0.25, granite)
+	kit.block(at.x - 0.45, at.x + 0.4, LAWN_Y + 2.2, LAWN_Y + 2.45, at.y - 0.22, at.y + 0.22, granite)
+	kit.block(at.x - 0.38, at.x + 0.38, LAWN_Y + 1.0, LAWN_Y + 1.9, at.y - 0.27, at.y - 0.25, w.material("plain", Color("3e3428")))
 
 ## The stone birdbath under the trees, and the galvanised box on the south lawn's kerb (153054).
 func _lawn_things() -> void:
 	var stone: Material = w.material("concrete", Color("b8b2a5"))
 	var at := Vector3(BIRDBATH.x, LAWN_Y, BIRDBATH.y)
-	_cylinder(0.22, 0.12, at + Vector3(0, 0.06, 0), stone, 10)
-	_cylinder(0.09, 0.85, at + Vector3(0, 0.55, 0), stone, 8, 0.07)
-	_cylinder(0.32, 0.12, at + Vector3(0, 1.02, 0), stone, 12, 0.36)
+	kit.cylinder(0.22, 0.12, at + Vector3(0, 0.06, 0), stone, 10)
+	kit.cylinder(0.09, 0.85, at + Vector3(0, 0.55, 0), stone, 8, 0.07)
+	kit.cylinder(0.32, 0.12, at + Vector3(0, 1.02, 0), stone, 12, 0.36)
 	# The box on its short legs over the gutter, scuffed, its lid a little proud (153055).
 	var box := BOX
-	_block(box.x - 0.24, box.x + 0.24, LAWN_Y + 0.16, LAWN_Y + 0.62, box.y - 0.72, box.y + 0.72, w.material("metal", Color("c2cdd2")))
-	_block(box.x - 0.27, box.x + 0.27, LAWN_Y + 0.62, LAWN_Y + 0.67, box.y - 0.75, box.y + 0.75, w.material("metal", Color("d8e0e3")))
+	kit.block(box.x - 0.24, box.x + 0.24, LAWN_Y + 0.16, LAWN_Y + 0.62, box.y - 0.72, box.y + 0.72, w.material("metal", Color("c2cdd2")))
+	kit.block(box.x - 0.27, box.x + 0.27, LAWN_Y + 0.62, LAWN_Y + 0.67, box.y - 0.75, box.y + 0.75, w.material("metal", Color("d8e0e3")))
 	for dz in [-0.6, 0.6]:
-		_block(box.x - 0.2, box.x + 0.2, ROAD_Y, LAWN_Y + 0.16, box.y + dz - 0.03, box.y + dz + 0.03, w.material("plain", Color("5b6063")))
+		kit.block(box.x - 0.2, box.x + 0.2, ROAD_Y, LAWN_Y + 0.16, box.y + dz - 0.03, box.y + dz + 0.03, w.material("plain", Color("5b6063")))

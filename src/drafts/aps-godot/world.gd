@@ -114,7 +114,7 @@ const SacredHeart := preload("res://areas/sh.gd")
 ## the pixel density even on every face, so long walls never stretch their texels.
 const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
-	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
+	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "clay": 2.0, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
 	"octagon": 1.2, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
@@ -126,7 +126,7 @@ const GROUND_SHADER := preload("res://shaders/ground_wear.gdshader")
 const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile": "d6d1c3",
 	"brick": "a7957b", "wood": "8b6b4e", "glass": "455965", "metal": "8c9b9e", "grass": "7c8a5f",
 	"dirt": "9a8566", "pavers": "a69b8d", "floor": "d9bfa9", "ledge": "8a7d6a",
-	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "stripes": "e9e1cc",
+	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "9a5a41", "stripes": "e9e1cc",
 	"octagon": "9f5a45", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
 	"diamond": "ebe3d3", "herringbone": "5f5c55"}
 
@@ -943,6 +943,25 @@ func _texture(kind: String) -> Texture2D:
 			for y in [31, 95]:
 				_rect(image, 0, y, 128, 1, Color("5d3d30"))
 				_rect(image, 0, y + 1, 128, 1, Color("a5806e"))
+		"clay":
+			# Clay roof tiles in courses (texture y runs down the slope): each course eight barrels a metre
+			# wide apart, lit on one side, the shadow under the course above, tiles of slightly different
+			# burn, some gone dark with moss.
+			for row in 8:
+				for column in 16:
+					var tone: Color = [Color("a4614a"), Color("965440"), Color("8c4d3a"), Color("ab6d52")][random.randi_range(0, 3)]
+					if random.randf() < 0.1:
+						tone = Color("6f4335")
+					var x := column * 8
+					var y := row * 16
+					_rect(image, x, y, 8, 16, tone)
+					_rect(image, x + 1, y, 2, 16, tone.lightened(0.12))
+					_rect(image, x + 5, y, 2, 16, tone.darkened(0.12))
+					_rect(image, x + 7, y, 1, 16, tone.darkened(0.42))
+					_rect(image, x, y, 8, 2, tone.darkened(0.38))
+					_rect(image, x, y + 14, 7, 1, tone.lightened(0.16))
+			for i in 30:
+				_rect(image, random.randi_range(0, 124), random.randi_range(0, 124), random.randi_range(2, 5), random.randi_range(1, 4), Color(0.27, 0.24, 0.17, 0.35))
 		"stripes":
 			# The gym's mural: broad diagonal bands of red, yellow, grey and beige on
 			# cream, worn white in places, as on its parapet walls and end-wall panels.
