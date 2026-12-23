@@ -607,7 +607,8 @@ anything is wet or has specular other than glass.
 `_build_lighting()` in `aps.gd`:
 
 - Tonemap **Filmic**, white 6.0. Adjustments: contrast 1.04, saturation 1.05.
-- **SSAO:** radius 0.9, intensity 1.6, power 1.3, detail 0.6, light affect 0.15.
+- **SSAO:** radius 0.9, intensity 1.6, power 1.3, detail 0.6, light affect 0.15, worked out at
+  half resolution (project setting; it looks the same and saves 2 to 3 ms a frame on a Vega 8).
 - **Glow:** normalized, **soft light** blend, strength 1.0, bloom 0.0.
 - **Fog:** depth fog, density 0.6, curve 1.4, sky affect 0. Begin/end follow
   the camera (`distance + 14` / `distance + 170`) so wide views are not hazy.
