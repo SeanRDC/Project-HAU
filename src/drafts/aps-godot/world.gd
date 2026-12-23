@@ -114,7 +114,7 @@ const SacredHeart := preload("res://areas/sh.gd")
 ## the pixel density even on every face, so long walls never stretch their texels.
 const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
-	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
+	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
 	"octagon": 1.2, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
@@ -126,7 +126,7 @@ const GROUND_SHADER := preload("res://shaders/ground_wear.gdshader")
 const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile": "d6d1c3",
 	"brick": "a7957b", "wood": "8b6b4e", "glass": "455965", "metal": "8c9b9e", "grass": "7c8a5f",
 	"dirt": "9a8566", "pavers": "a69b8d", "floor": "d9bfa9", "ledge": "8a7d6a",
-	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "stripes": "e9e1cc",
+	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "stripes": "e9e1cc",
 	"octagon": "9f5a45", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
 	"diamond": "ebe3d3", "herringbone": "5f5c55"}
 
@@ -928,6 +928,21 @@ func _texture(kind: String) -> Texture2D:
 			for y in range(0, 128, 8):
 				_rect(image, 0, y, 128, 1, Color("c9cdcc"))
 				_rect(image, 0, y + 1, 128, 1, Color("8a8f90"))
+		"sheet":
+			# Old painted roof sheets: a raised rib every quarter metre running down the slope, lit on one
+			# side; the sheets' laps across it, sun-bleached and rusty patches, dirt washed down the pans.
+			for i in 46:
+				var tone: Color = [Color("99705f"), Color("7e5445"), Color("a17c69"), Color("754b3a")][i % 4]
+				_rect(image, random.randi_range(0, 7) * 16 + 3, random.randi_range(-20, 127), random.randi_range(4, 11), random.randi_range(8, 40), tone)
+			for i in 26:
+				_rect(image, random.randi_range(0, 126), random.randi_range(0, 126), random.randi_range(1, 4), random.randi_range(2, 9), Color("6b3a26") if i % 2 == 0 else Color("a5663f"))
+			for x in range(0, 128, 16):
+				_rect(image, x, 0, 1, 128, Color("b58f7c"))
+				_rect(image, x + 1, 0, 1, 128, Color("a07866"))
+				_rect(image, x + 2, 0, 1, 128, Color("543629"))
+			for y in [31, 95]:
+				_rect(image, 0, y, 128, 1, Color("5d3d30"))
+				_rect(image, 0, y + 1, 128, 1, Color("a5806e"))
 		"stripes":
 			# The gym's mural: broad diagonal bands of red, yellow, grey and beige on
 			# cream, worn white in places, as on its parapet walls and end-wall panels.

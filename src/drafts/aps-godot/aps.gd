@@ -1574,7 +1574,7 @@ func _collect_cutaways() -> void:
 	_djdn_lights = scene.find_child(Djdn.LIGHTS_GROUP, false, false)
 	for group in [MiddleRoad.NORTH_GROUP, MiddleRoad.SOUTH_GROUP, StudentCenter.ROOF_GROUP, CoveredCourt.ROOF_GROUP, SacredHeart.WALK_ROOF,
 			Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S,
-			Epiphany.SOUTH_ROOF, Epiphany.NORTH_ROOF]:
+			Epiphany.SOUTH_ROOF, Epiphany.SOUTH_FENCE, Epiphany.NORTH_ROOF, Epiphany.NORTH_GREEN]:
 		var items := []
 		var stack: Array[Node] = [scene.find_child(group, group.begins_with("Djdn") or group.begins_with("Epiphany"), false)]
 		while not stack.is_empty():
@@ -1604,7 +1604,7 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 			hidden = CoveredCourt.under_roof(student.position.x, student.position.z)
 		elif cut["name"] == SacredHeart.WALK_ROOF:
 			hidden = SacredHeart.in_walk(student.position.x, student.position.z)
-		elif cut["name"] == Epiphany.SOUTH_ROOF or cut["name"] == Epiphany.NORTH_ROOF:
+		elif cut["name"] in [Epiphany.SOUTH_ROOF, Epiphany.SOUTH_FENCE, Epiphany.NORTH_ROOF, Epiphany.NORTH_GREEN]:
 			hidden = Epiphany.roof_hidden(cut["name"], student.position.x, student.position.z)
 		elif cut["name"] in [Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S]:
 			hidden = Djdn.hidden(cut["name"], student.position.x, student.position.z, student.level())
