@@ -688,37 +688,72 @@ func _pedestal(at: Vector2, north: bool) -> void:
 			var spot := Vector3(at.x, y + 1.6, at.y) + normal * 0.65 + Vector3(normal.z, 0, -normal.x) * along
 			w.streak(spot, random.randf_range(0.12, 0.3), normal, random.randf_range(0.4, 1.0))
 
-## Stone benches with scroll legs on the lawns, facing the road.
+## Stone benches on the lawns facing the road (153054, 153055): a thick slab with a moulded edge on two
+## vase-shaped legs with scrolls, each bench on a dark paved bed edged in pale stone.
 func _benches() -> void:
-	var stone: Material = w.material("concrete", Color("cfcac0"))
-	var shade: Material = w.material("concrete", Color("bdb7ab"))
+	var stone: Material = w.material("stucco", Color("d6cfc0"))
+	var worn: Material = w.material("stucco", Color("bdb6a6"))
+	var top: Material = w.worn("washed", Color("d9d3c8"))
+	var bed: Material = w.worn("road", Color("6f706e"))
+	var edge: Material = w.worn("washed", Color("efe9dd"))
+	# The leg's outline from the ground up: height, half width along the bench, half depth.
+	var leg: Array[Vector3] = [Vector3(0.07, 0.2, 0.22), Vector3(0.05, 0.17, 0.19), Vector3(0.06, 0.13, 0.155), Vector3(0.06, 0.105, 0.13), Vector3(0.05, 0.12, 0.15),
+		Vector3(0.06, 0.15, 0.185), Vector3(0.05, 0.17, 0.205)]
 	for side in [-1.0, 1.0]:
 		for x in BENCHES_X:
 			var z: float = AXIS + side * BENCH_OUT
-			_block(x - 0.95, x + 0.95, LAWN_Y + 0.4, LAWN_Y + 0.5, z - 0.24, z + 0.24, stone)
-			for end in [-0.65, 0.65]:
-				_block(x + end - 0.13, x + end + 0.13, LAWN_Y, LAWN_Y + 0.4, z - 0.2, z + 0.2, shade)
-				_cylinder(0.11, 0.3, Vector3(x + end, LAWN_Y + 0.28, z), shade, 8).rotation = Vector3(PI / 2.0, 0, 0)
+			_block(x - 1.3, x + 1.3, LAWN_Y - 0.05, LAWN_Y + 0.045, z - 0.5, z + 0.62, edge)
+			_block(x - 1.2, x + 1.2, LAWN_Y, LAWN_Y + 0.05, z - 0.42, z + 0.54, bed)
+			for end in [-0.62, 0.62]:
+				var y := LAWN_Y + 0.05
+				for part in leg:
+					_block(x + end - part.y, x + end + part.y, y, y + part.x, z - part.z, z + part.z, stone if part.y > 0.125 else worn)
+					y += part.x
+				# The scrolls at its foot and under the slab, a roll across each face.
+				for scroll in [Vector3(0.14, 0.17, 0.045), Vector3(0.36, 0.185, 0.05)]:
+					for face in [-1.0, 1.0]:
+						_cylinder(scroll.z, 0.26 if scroll.x < 0.2 else 0.3, Vector3(x + end, LAWN_Y + scroll.x, z + face * scroll.y), stone, 8).rotation = Vector3(0, 0, PI / 2.0)
+			_block(x - 0.98, x + 0.98, LAWN_Y + 0.45, LAWN_Y + 0.49, z - 0.25, z + 0.25, worn)
+			_block(x - 1.04, x + 1.04, LAWN_Y + 0.49, LAWN_Y + 0.565, z - 0.3, z + 0.3, stone)
+			_block(x - 1.02, x + 1.02, LAWN_Y + 0.56, LAWN_Y + 0.572, z - 0.28, z + 0.28, top)
 
-## Crook lamps on the lawns behind the benches: a dark bronze post on a fluted foot, a crook at the
-## top and the lantern hung from it, lit at night.
+## Crook lamps on the lawns behind the benches (153055, 153057): a tall rust-brown post on a fluted
+## foot with collars, a crook curling over at the top with a scroll in it, and a pointed lantern hung
+## from its tip, lit at night.
 func _lamps() -> void:
-	var bronze := Color("3d342b")
+	var rust := Color("7d4d31")
+	var metal: Material = w.material("plain", rust)
+	var dark: Material = w.material("plain", Color("5b3623"))
 	for side in [-1.0, 1.0]:
 		for x in LAMPS_X:
 			var foot := Vector3(x, LAWN_Y, AXIS + side * LAMP_OUT)
-			_cylinder(0.16, 0.6, foot + Vector3(0, 0.3, 0), w.material("plain", bronze), 10, 0.1)
-			var top := foot + Vector3(0, 3.7, 0)
-			w.rod(foot + Vector3(0, 0.6, 0), top, 0.055, bronze)
+			_cylinder(0.2, 0.12, foot + Vector3(0, 0.06, 0), dark, 10)
+			_cylinder(0.15, 0.75, foot + Vector3(0, 0.48, 0), metal, 10, 0.1)
+			for collar in [Vector2(0.14, 0.17), Vector2(0.86, 0.125), Vector2(2.2, 0.075), Vector2(3.9, 0.075)]:
+				_cylinder(collar.y, 0.06, foot + Vector3(0, collar.x, 0), dark, 10)
+			w.rod(foot + Vector3(0, 0.8, 0), foot + Vector3(0, 4.25, 0), 0.062, rust)
+			_cylinder(0.03, 0.2, foot + Vector3(0, 4.35, 0), dark, 8, 0.0)
+			# The crook: a half circle from the post out towards the road, its scroll inside it.
 			var out := Vector3(0, 0, -side)
-			var bend := top + out * 0.25 + Vector3(0, 0.3, 0)
-			var tip := top + out * 0.6 + Vector3(0, 0.2, 0)
-			w.rod(top, bend, 0.04, bronze)
-			w.rod(bend, tip, 0.035, bronze)
-			var head := tip + Vector3(0, -0.3, 0)
-			w.rod(tip, head + Vector3(0, 0.13, 0), 0.015, bronze)
-			_cylinder(0.12, 0.26, head, w.glow(Color("fff0d2"), 0.08, 3.0), 6, 0.09)
-			_cylinder(0.16, 0.06, head + Vector3(0, 0.15, 0), w.material("plain", bronze), 6, 0.04)
+			var before := foot + Vector3(0, 4.05, 0)
+			for k in range(1, 9):
+				var a := PI * k / 8.0
+				var next := foot + Vector3(0, 4.05, 0) + out * (0.34 - 0.34 * cos(a)) + Vector3(0, 0.34 * sin(a), 0)
+				w.rod(before, next, 0.034, rust)
+				before = next
+			var tip := before
+			before = foot + Vector3(0, 3.55, 0)
+			for k in range(1, 9):
+				var a := TAU * 0.72 * k / 8.0
+				var next := foot + Vector3(0, 3.68, 0) + out * (0.02 + 0.15 * (1.0 - cos(a)) * 0.8) + Vector3(0, 0.13 * sin(a) + 0.02 * k, 0)
+				w.rod(before, next, 0.02, rust)
+				before = next
+			var head := tip + Vector3(0, -0.36, 0)
+			w.rod(tip, head + Vector3(0, 0.22, 0), 0.016, rust)
+			_cylinder(0.13, 0.13, head + Vector3(0, 0.17, 0), metal, 6, 0.02)
+			_cylinder(0.145, 0.03, head + Vector3(0, 0.1, 0), dark, 6)
+			_cylinder(0.075, 0.24, head + Vector3(0, -0.03, 0), w.glow(Color("fff0d2"), 0.08, 3.0), 6, 0.12)
+			_cylinder(0.03, 0.08, head + Vector3(0, -0.19, 0), dark, 6, 0.075)
 			var light := SpotLight3D.new()
 			light.light_color = Color("ffd194")
 			light.light_energy = 3.0
@@ -726,19 +761,44 @@ func _lamps() -> void:
 			light.spot_angle = 65.0
 			light.spot_attenuation = 0.8
 			light.rotation = Vector3(-PI / 2.0, 0, 0)
-			w._lamp(light, head + Vector3(0, -0.2, 0))
+			w._lamp(light, head + Vector3(0, -0.26, 0))
 
-## Stone urns with spiky yellow-green plants at the walks' east ends (153055, 153057).
+## A turned shape: rings of (height, radius) from the foot up, `flutes` shallow grooves round it where
+## the ring says so (its third value, 0..1).
+func _turned(at: Vector3, rings: Array[Vector3], made: Material, flutes := 0, sides := 24) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var point := func(ring: Vector3, k: int) -> Vector3:
+		var a := TAU * k / sides
+		var r := ring.y * (1.0 - 0.09 * ring.z * (0.5 + 0.5 * cos(a * flutes)))
+		return at + Vector3(cos(a) * r, ring.x, sin(a) * r)
+	for i in rings.size() - 1:
+		for k in sides:
+			var a: Vector3 = point.call(rings[i], k)
+			var b: Vector3 = point.call(rings[i], k + 1)
+			var c: Vector3 = point.call(rings[i + 1], k + 1)
+			var d: Vector3 = point.call(rings[i + 1], k)
+			var normal := (d - a).cross(b - a)
+			if normal.length_squared() < 1e-12:
+				normal = (c - a).cross(b - a)
+			tool.set_normal(normal.normalized())
+			for p in [a, b, c, a, c, d]:
+				tool.add_vertex(p)
+	w._mesh(w.commit(tool), Vector3.ZERO, made)
+
+## Fluted stone urns on square feet at the walks' east ends, spiky yellow plants in them (153057).
 func _urns() -> void:
-	var stone: Material = w.material("concrete", Color("d9d4c9"))
-	var leaves: Array[Color] = [Color("4f6a2a"), Color("6f8a3a"), Color("8a9a3a"), Color("b7b84a"), Color("d6cf6a")]
+	var stone: Material = w.material("stucco", Color("d3cbbb"))
+	var shade: Material = w.material("stucco", Color("bab1a0"))
+	var spikes: Array[Color] = [Color("5f7030"), Color("7f8c34"), Color("a7a23a"), Color("c9b845"), Color("ddd070")]
 	for side in [-1.0, 1.0]:
-		var at := Vector3(CURB_EAST - 0.6, LAWN_Y, AXIS + side * (CURB_OUT + 0.55))
-		_block(at.x - 0.28, at.x + 0.28, at.y, at.y + 0.2, at.z - 0.28, at.z + 0.28, stone)
-		_cylinder(0.1, 0.35, at + Vector3(0, 0.37, 0), stone, 10, 0.12)
-		_cylinder(0.18, 0.4, at + Vector3(0, 0.74, 0), stone, 12, 0.32)
-		_cylinder(0.34, 0.06, at + Vector3(0, 0.96, 0), stone, 12)
-		w._shrub(at + Vector3(0, 0.92, 0), 0.75, 7400 + int(side), leaves)
+		var at := Vector3(CURB_EAST - 0.1, ROAD_Y, AXIS + side * (CURB_OUT + 0.62))
+		_block(at.x - 0.32, at.x + 0.32, at.y, at.y + 0.1, at.z - 0.32, at.z + 0.32, shade)
+		_turned(at, [Vector3(0.1, 0.27, 0), Vector3(0.16, 0.25, 0.4), Vector3(0.24, 0.15, 1), Vector3(0.36, 0.105, 1), Vector3(0.44, 0.12, 0.3), Vector3(0.48, 0.17, 0),
+			Vector3(0.52, 0.15, 0), Vector3(0.56, 0.2, 0.6), Vector3(0.66, 0.29, 1), Vector3(0.76, 0.3, 1), Vector3(0.84, 0.25, 0.6), Vector3(0.87, 0.26, 0),
+			Vector3(0.9, 0.24, 0.8), Vector3(1.06, 0.27, 1), Vector3(1.18, 0.34, 0.8), Vector3(1.22, 0.39, 0), Vector3(1.27, 0.4, 0), Vector3(1.28, 0.34, 0), Vector3(1.2, 0.3, 0)], stone, 12, 36)
+		_cylinder(0.32, 0.02, at + Vector3(0, 1.22, 0), w.material("dirt", Color("7a674e")), 16)
+		w._blades(at + Vector3(0, 1.2, 0), 1.15, 0.8, 7400 + int(side), spikes, 17, 2, 0.8)
 
 ## The yellow and black striped post on the north walk by the gate.
 func _post() -> void:
