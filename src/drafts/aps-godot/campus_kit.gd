@@ -15,6 +15,7 @@ const RED_TIPS: Array[Color] = [Color("2b4220"), Color("47622c"), Color("6f8038"
 const LIME: Array[Color] = [Color("55651f"), Color("7f8d26"), Color("a9b02e"), Color("cbca3e"), Color("e6e468")]
 const WHITE_TOPS: Array[Color] = [Color("3f5a30"), Color("6b8550"), Color("a3b486"), Color("dbe0cb"), Color("f6f5ec")]
 const HEDGE_GREENS: Array[Color] = [Color("1f3a1f"), Color("2f542a"), Color("457536"), Color("629444"), Color("88b558")]
+const COVER_GREENS: Array[Color] = [Color("27431d"), Color("3a6227"), Color("527f31"), Color("739c3d"), Color("9ab84f")]
 const PALM_GREENS: Array[Color] = [Color("1d3420"), Color("2b4d2a"), Color("40693a"), Color("5f8a48"), Color("8fae5e")]
 ## Laid cobbles: mostly pale, a few greyer ones.
 const COBBLES: Array[Color] = [Color("efeae0"), Color("e5dfd3"), Color("dad3c6"), Color("ece2d2"), Color("cfc8bb"), Color("b9b4ab")]
@@ -127,6 +128,55 @@ func ground(triangles: PackedVector2Array, y: float, made: Material) -> void:
 		var at := frame * Vector3(p.x, 0.0, p.y)
 		placed.append(Vector2(at.x, at.z))
 	w._ground(placed, y, made)
+
+## A flat ring on the ground round `middle` from r0 to r1 at y (angles as atan2(z, x)).
+func ground_ring(middle: Vector2, r0: float, r1: float, y: float, made: Material, from := 0.0, to := TAU) -> void:
+	var triangles := PackedVector2Array()
+	var steps := maxi(4, ceili(absf(to - from) * maxf(r1, 1.0) * 2.2))
+	for i in steps:
+		var a := Vector2.from_angle(lerpf(from, to, float(i) / steps))
+		var b := Vector2.from_angle(lerpf(from, to, float(i + 1) / steps))
+		triangles.append_array([middle + a * r0, middle + a * r1, middle + b * r1, middle + a * r0, middle + b * r1, middle + b * r0])
+	ground(triangles, y, made)
+
+## A pool's rim of cut stone: `count` wedge slabs in a ring from r0 to r1, `thick`, their tops at
+## `middle`.y, open joints `gap` wide between them.
+func rim_slabs(middle: Vector3, r0: float, r1: float, count: int, gap: float, thick: float, made: Material) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3) -> void:
+		tool.set_normal(normal)
+		var order := [a, b, c, a, c, d] if (b - a).cross(c - a).dot(normal) < 0.0 else [a, c, b, a, d, c]
+		for p in order:
+			tool.add_vertex(p)
+	var parts := 3
+	for i in count:
+		var line := [] # [inner, outer] along the slab
+		for k in parts + 1:
+			var a := TAU * (i + float(k) / parts) / count
+			var pair := []
+			for r in [r0, r1]:
+				var inset: float = (gap / 2.0 / r) * (1.0 - 2.0 * float(k) / parts)
+				pair.append(Vector3(cos(a + inset), 0, sin(a + inset)) * r)
+			line.append(pair)
+		var down := Vector3(0, -thick, 0)
+		for k in parts:
+			var p: Array = line[k]
+			var q: Array = line[k + 1]
+			quad.call(p[0], p[1], q[1], q[0], Vector3.UP)
+			quad.call(p[1], q[1], q[1] + down, p[1] + down, ((p[1] as Vector3) + q[1]).normalized())
+			quad.call(p[0], q[0], q[0] + down, p[0] + down, -((p[0] as Vector3) + q[0]).normalized())
+		for end in [0, parts]:
+			var e: Array = line[end]
+			var out: Vector3 = (e[1] as Vector3).cross(Vector3.UP).normalized() * (1.0 if end == 0 else -1.0)
+			if out.dot((line[parts - end][1] as Vector3) - e[1]) > 0.0:
+				out = -out
+			quad.call(e[0], e[1], e[1] + down, e[0] + down, out)
+	mesh(w.commit(tool), middle, made)
+	var dark: Material = w.material("plain", Color("3c4344"))
+	for i in count:
+		var a := TAU * i / count
+		piece(Vector3(r1 - r0 + 0.004, thick, gap * 0.8), middle + Vector3(cos(a) * (r0 + r1) / 2.0, -thick / 2.0 + 0.003, sin(a) * (r0 + r1) / 2.0), dark, -a)
 
 ## An arc's points round `middle`, angles as atan2(z, x).
 static func arc(middle: Vector2, radius: float, from := 0.0, to := TAU) -> PackedVector2Array:
@@ -592,6 +642,30 @@ func hedges(rows: Array, seed_value: int, colors: Array[Color] = HEDGE_GREENS) -
 				put.call(u, half.y, y, Vector3(0.0, bent, 1.0))
 	w._clusters(spots, 0.5, w._sprig_material(colors, 0.5, 4, 3, 46, seed_value % 2), random)
 
+## Low leafy ground cover at `spots` (their y the soil's): a dense mat of small leaves about 25 cm high,
+## a few clusters standing higher. One draw.
+func ground_cover(spots: Array[Vector3], seed_value: int, colors: Array[Color] = COVER_GREENS, size := 0.46) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var places := []
+	for spot in spots:
+		var at := frame * (spot + Vector3(0, random.randf_range(0.02, 0.09), 0))
+		places.append([at, random.randf_range(0.8, 1.15), at - Vector3(random.randf_range(-0.6, 0.6), 1.0, random.randf_range(-0.6, 0.6))])
+	w._clusters(places, size, w._sprig_material(colors, size, 4, 2, 54, 0), random)
+
+## Points over a flat shape for ground_cover: about `apart` between them, jittered, where `inside`
+## (called with Vector2(x, z)) says so.
+static func scatter(area: Rect2, y: float, apart: float, seed_value: int, inside: Callable) -> Array[Vector3]:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var spots: Array[Vector3] = []
+	for i in ceili(area.size.x / apart):
+		for j in ceili(area.size.y / apart):
+			var p := area.position + Vector2(i + random.randf(), j + random.randf()) * apart
+			if inside.call(p):
+				spots.append(Vector3(p.x, y, p.y))
+	return spots
+
 ## A small tree clipped to a cushion on thin stems, `size` its head (width, height), its foot at `at`.
 func clipped_tree(at: Vector3, stem: float, size: Vector2, seed_value: int, colors: Array[Color] = WHITE_TOPS) -> void:
 	var random := RandomNumberGenerator.new()
@@ -781,9 +855,13 @@ func jets(places: Array) -> void:
 	for layer in 2:
 		var tool := SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var sides := 12
-		# (height, radius) of a jet one metre high; the drops' layer stands off from the column.
-		var rings := [Vector2(0.0, 0.2), Vector2(0.1, 0.15), Vector2(0.3, 0.115), Vector2(0.6, 0.1), Vector2(0.85, 0.075), Vector2(1.0, 0.03)]
+		var sides := 14
+		# (height, radius) of a jet one metre high, wide at its foot and round-headed; the drops' layer
+		# stands off from the column.
+		var rings := []
+		for i in 15:
+			var s := i / 14.0
+			rings.append(Vector2(s, (0.13 * exp(-s * 8.0) + 0.115 - 0.045 * s) * sqrt(maxf(0.0, 1.0 - pow(s, 7.0)))))
 		for i in rings.size() - 1:
 			for k in sides:
 				for corner in [[i, k], [i + 1, k + 1], [i, k + 1], [i, k], [i + 1, k], [i + 1, k + 1]]:
