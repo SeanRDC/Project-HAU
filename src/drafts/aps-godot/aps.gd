@@ -24,6 +24,7 @@ const StudentCenter := preload("res://areas/student_center.gd")
 const Djdn := preload("res://areas/djdn.gd")
 const SideGate := preload("res://areas/side_gate.gd")
 const Epiphany := preload("res://areas/epiphany.gd")
+const Kit := preload("res://campus_kit.gd")
 const Rotonda := preload("res://areas/rotonda.gd")
 const Pgn := preload("res://areas/pgn.gd")
 const Formation := preload("res://areas/formation.gd")
@@ -2780,6 +2781,11 @@ func _verify_and_capture() -> void:
 		_walk_until(Vector2(1, 0), func() -> bool: return student.position.x > -203.0)
 		rot_ok = rot_ok and student.position.x > -203.1 and Rotonda.walkable(student.position.x, student.position.z)
 		checks.rotonda_built = rot_ok
+		# Every area is built in the campus standard, but for those still waiting to be redone.
+		var off := Kit.off_standard()
+		for line in off:
+			print("campus standard: ", line)
+		checks.campus_standard = off.is_empty()
 		student.place(Rotonda.CENTER.x, Rotonda.CENTER.y + 6.5)
 		_set_zoom(30.0, true)
 		_snap_follow()

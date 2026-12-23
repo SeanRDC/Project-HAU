@@ -36,6 +36,7 @@ Files:
 | `world.gd` | APS, the canteen and patio, the street, the helpers, materials, procedural textures, and the collision rules and floor heights that tie every area together |
 | `campus_plan.gd` | **Generated, do not edit.** Every building's real outline and the named places from the team's plan, in Godot metres |
 | `roads.gd` | The campus loop road (centre line as straights and turns) and `across()`, the distance across the road at any point |
+| `campus_kit.gd` | **The parts every polished area is built from** (see [The campus standard](#the-campus-standard)): paving, steps, pillars, roofs, iron, piers, lamps, benches, hedges, palms, ground cover, water, flags; and the check that new areas use it |
 | `areas/chapel.gd` | The chapel, its plaza, oval parking, banners, lawn paths, trees and palms |
 | `areas/plots.gd` | Reserved plots for everything on the layout not built yet: dashed white outlines, painted names and tags, all hidden in play and shown with **F3** (dev) |
 | `areas/gym.gd` | The Immaculate Heart Gymnasium from outside, under its own pivot, with its walk, steps, props, apron and lane; its doorways are open. The lane by the north gable is flat past the side entrance, then rises east (`LANE_RISE` x 86..97) to `LANE_TOP` 0.55 m at the back, a low retaining wall along its court side |
@@ -58,6 +59,7 @@ Files:
 | `shaders/edges.gdshader` | Pixel outlines, crease highlights and drifting cloud shadows over the 3D world |
 | `shaders/weathering.gdshader` | The grime band and paint patches on every wall material (a second pass) |
 | `shaders/leaves.gdshader` | Foliage cards |
+| `shaders/water.gdshader`, `spray.gdshader`, `flag.gdshader` | A pool's moving water, a fountain's foaming jets, a flag in the wind (all through the campus kit) |
 | `shaders/sky.gdshader` | Screen-graded sky; at night the stars, the Milky Way and the moon |
 | `shaders/display.gdshader` | Final colour grade and vignette |
 
@@ -95,6 +97,44 @@ The look is **Until Then-inspired**: crisp pixel art in a real 3D space.
    exception). Nothing should look wet or plastic, **except while it rains**
    (see Weather and atmosphere): then the hard ground goes dark and glossy and
    dries again when the rain stops.
+
+---
+
+## The campus standard
+
+The Epiphany of Angels set the look (approved by Sean, 2026-12-24), Rotonda 2 and the side entrance
+follow it, and **every further area, change or repair does too**. A new area is built this way from the
+start; an older one is brought to it when it is next worked on.
+
+1. **Build from the campus kit** (`campus_kit.gd`): `const Kit := preload("res://campus_kit.gd")`, then
+   `Kit.new(w)`, or `Kit.new(w, turn, origin)` for an area turned off the grid. Don't make a second
+   pillar, fence, lamp or hedge. When a part is missing and another area could use it, add it to the kit.
+
+   | For | Use |
+   | --- | --- |
+   | Paving | `w.worn("washed", ...)` (pebble-washed stone, pale and dark), `cobbles`, `ground_ring`, `rim_slabs`, `strip`, `crack` |
+   | Steps and edges | `prism` for sloped cheeks, `block` for treads with a pale worn nosing; paint only at the ends by the steps |
+   | Covered walks | `walk_pillar` (waist moulding, dark carved panels), `hip_roof` and `slope` with `covering("clay")` or `covering("sheet")`, rafters' ends under the eaves |
+   | Fences and gates | `pier`, `iron_line`, `curved_iron`, `chain` |
+   | Things standing about | `slab_bench`, `bollard`, `swan_lamp` (its light is in `world.lamps`), `flag` |
+   | Clipped plants | `hedges` in the photos' colours (`HEDGE_GREENS`, `RED_TIPS`, `LIME`), `clipped_tree` (`WHITE_TOPS`), `ground_cover` |
+   | Trees and wild plants | `royal_palms`; in `world.gd` `_spreading_tree`, `_bush`, `_strap_bed` |
+   | Lawns | `w.worn("lawn", Color("dcebb4"))` with `tufts` at the edges and fallen leaves (`_litter`) |
+   | Water | `water` and `jets` |
+
+2. **Nothing is brand new.** Ground, stone and roofs use `w.worn(...)`; borders have joints, edges
+   have a lip or a kerb, leaves gather along them.
+3. **Work from the photos**, part by part, and put in what stands there: signs, bins, chains, ropes.
+4. **Light and sky are the campus's**, never an area's own (see Lighting). At the campus's edge the bare
+   ground goes into the haze (`HAZE_...`, `_open_ends()`); no scenery past the fence.
+5. **Nothing is cut in half.** What another view's cut would slice, or what would hide the student, is
+   a fade group: list it in the area's `FADES` and answer for it in `roof_hidden()`.
+6. **It stays fast.** Leaves are MultiMeshes, cards are cut to their leaves, random placement is seeded.
+   Measure the view before and after on a small graphics chip (a Vega 8 is the yardstick): none slower
+   than the Main Building's front, about 35 ms a frame.
+7. **The old look is closed.** `_tree`, `_shrub` and `_cards` are only for the areas in
+   `BEFORE_STANDARD` (`campus_kit.gd`). The `campus_standard` check fails when any other area uses them or
+   does not build from the kit; take an area off the list when it is redone, never add one.
 
 ---
 
@@ -406,6 +446,9 @@ Foliage must look like a volume from **every** camera angle, because the camera
 turns 90° at the canteen. Never use single flat cards or camera-facing billboards
 for plants.
 
+(`_tree`, `_shrub` and `_cards` below are the old look, kept for the areas not redone yet; new work uses
+the plants in [The campus standard](#the-campus-standard).)
+
 - **Trees** (`_tree`): a trunk to a fork at 42 % of the height, then a crown centred
   at 68 %. The crown is **15 leaf clusters** placed at random (seeded) in the outer
   shell of an ellipsoid with radii 0.26 / 0.2 / 0.26 × height. Each cluster is
@@ -643,6 +686,9 @@ anything is wet or has specular other than glass.
 | `leaves.gdshader` | Alpha-cut foliage cards (leaves, grass, vines) that sway (shadows follow), are lit as a round volume and glow when backlit; edge-on cards fade out, and in orthographic views those faded away entirely are folded to a point in `vertex()`, so they cost nothing | `sway 0.045` (grass 0.03), `phase` per tree, `center` (crown middle; far below for grass), `roundness` (1.0 trees, 0.9 grass), `lumps` 0 (1.0 for clusters in a `MultiMesh`, 0.8 strap beds: each cluster also lights as its own clump, +12 % on top, -24 % and -40 % underneath in steps; its plant's middle comes from the instance's custom data), `edge_fade` (0.3, 0.1) (clusters (0.62, 0.34), strap beds (0.5, 0.25)), scissor 0.4, backlight 0.45 × leaf colour | Leaf images are procedural (`_leaf_material(seed, center)`), five greens from `#3a5650` to `#a8ab70`. Round normals are per pixel |
 | `sky.gdshader` | An orthographic camera sees one direction, so the sky grades over the screen instead. Lighting probes use a direction-based gradient. At night: stars in three tints and a range of brightnesses, the brightest (1 in ~1400) with a one-cell pixel cross, about half twinkling slowly (each at its own pace); a faint patchy Milky Way band with more stars in it; the moon (drawn ~4x real size) with a soft glow, dark patches and a darker limb, where the night light comes from; stars thin out near it and fade at the horizon. In the F2 free cam (`free_look`) it is laid out by direction on a cube of 512 cells a face, so it stays put as the camera turns; in the game views over the screen (2-px cells, the moon high on the right). Hashes avoid `sin()`, which streaks at large cell numbers on the GPU | `top_color`, `horizon_color`, `ground_color`, `horizon_at` (0.05), `cloud_cover` (1: hard-edged fair-weather clouds in four tones, in 2-px cells, drifting slowly, their shapes from two seamless noise textures, `_cloud_noise`), `cloud_light`, `cloud_shade`, `stars` (set by `_set_hour`), `overcast` (the rain, from atmosphere.gd: hides the night sky), `free_look` (F2), `moon_dir` (set with the sun in `_aim_sun`) | |
 | `shaft.gdshader` | Light shafts under trees and the lamp reflections on wet ground: an additive card, brightest in the middle, fading at its edges and ends | `color`, `strength` (0.08) | Unshaded, no fog, never writes depth |
+| `water.gdshader` | A pool's water (`Kit.water`): ripples moving in a few flat tones, churned white round each jet | `deep`, `light`, the jets' places | Flat tones in pixel cells, no reflections or gloss |
+| `spray.gdshader` | A fountain's foaming jets (`Kit.jets`): lumpy strands climbing and falling back, single specks round them | set by the kit | Never a smooth cone: from afar it must read as water, not ice |
+| `flag.gdshader` | A flag on its pole (`Kit.flag`), waving with the global `wind` | the picture, at the sprites' density | |
 | `display.gdshader` | Final grade on the enlarged image: shade towards `shade_tint`, light towards `light_tint`, soft vignette | `warmth 0.06`, `vignette 0.22`, tints from `_set_hour` | Keep this the only colour grade |
 | `manga.gdshader` | The opening's panels only (a canvas shader, not the world). A stand-in photo becomes pen and ink: Sobel edges as ink lines, deep shadow black, shadow diagonal hatching, mid-tones screentone dots, the rest paper | `ink` 1 (photos) or 0 (drawn panels: greyed onto the paper only), `paper #f4f1ea`, `pen #1c1b19`, `tone 4.0` px | Tone and hatching are in screen pixels, like real screentone. Keep it mostly paper: light lines, few blacks |
 | `toon.gdshader` | The 3D cutscene characters (`actor.gd`): every part is exactly its base colour where the light reaches it and its shadow colour where it does not (turned away, or in the sun's cast shadow). The light's colour and strength still tint both, so a character sits in the hour; lamps fall off with distance. The face is a strip of expression textures; `face` picks one | `base_color`, `shade_color` (from `Actor.CAST`), `threshold 0.12` (skin and face -0.35: an anime face stays lit but for its edge; curls 0.3: each curl gets a dark crescent), `light_color` and `highlight` (an optional third tone where the light hits straight on; off at 2.0, curls 0.72), `textured`, `faces`, `face`, `face_count 8` | Two tones a part, never a gradient (the curls' highlight is the one third tone, as the sprite has). Colours come from the portraits' palette, the hair from the sprite |
@@ -1132,7 +1178,8 @@ For anything else (props, gardens, a wing of APS):
 1. Put the photos in `assets/images/buildings/<BUILDING>/` (see `assets/README.md`).
 2. Take its position from `campus_plan.gd` (outlines and named places) and the
    existing coordinates. Write the reasoning in a comment.
-3. Build it in `areas/<name>.gd` (or a `_<name>()` function in `world.gd` for APS) with the helpers above. If
+3. Build it in `areas/<name>.gd` (or a `_<name>()` function in `world.gd` for APS) from the campus kit,
+   in [the campus standard](#the-campus-standard) (the `campus_standard` check holds it to that). If
    it is turned relative to the frontage, build it straight under its own
    pivot `Node3D`, like `CanteenWing`, and add `<name>_local()` /
    `<name>_world()` helpers.
@@ -1251,6 +1298,7 @@ Build an interior the same way:
 
 ## Do not
 
+- Do not build a new area without the campus kit, or with the old `_tree`, `_shrub` and `_cards`.
 - Do not smooth the upscale, use linear texture filtering or turn off mipmaps.
 - Do not import photo textures, PBR material packs or 3D models. Draw from the photos in code.
 - Do not use specular or metallic materials except glass (and wet ground while it rains, in `atmosphere.gd`).
@@ -1278,11 +1326,14 @@ Paste this at the start of a session (Claude Code or any other assistant):
 > x = u + 4.7, z = v + 58.8). Build each building on its plot's real outline in
 > `areas/<id>.gd`, mark it built in `tools/export-godot-plan.mjs`, and give it a
 > camera zone if the student walks round it; build
-> everything in code with `world.gd`'s helpers (`box`, `window`, `panel`, `rod`,
-> `_ground`, `_cards`, `_tree`) and `material(kind, tint)`. Trees and grass are
-> 2.5D crossed-card volumes lit by `leaves.gdshader`, never flat cards. Use only procedural 128 px
-> triplanar textures, Lambert and no specular (glass excepted), the four time
-> presets, one orthogonal sun with 8192 shadows and blur 0.55 (never
+> everything in code in "The campus standard" (that section of the style guide), the
+> look of the Epiphany of Angels, Rotonda 2 and the side entrance: from the parts in
+> `campus_kit.gd` (paving, pillars, roofs, iron, lamps, hedges, palms, water), with
+> `world.gd`'s helpers (`box`, `window`, `panel`, `_ground`, `_spreading_tree`, `_bush`)
+> and `material(kind, tint)` or `worn(kind, tint)`; the `campus_standard` check fails without
+> them. Plants are 2.5D volumes lit by `leaves.gdshader`, never flat cards. Use only procedural 128 px
+> triplanar textures, Lambert and no specular (glass excepted), the campus's time
+> presets, one orthogonal sun with crisp shadows and blur 0.55 (never
 > contact-hardening), the edges/leaves/sky/display shaders as they are, and the
 > nearest-upscaled pixel buffer at 46.4 texels per metre. Build turned wings
 > under their own pivot with local/world helpers, like `CanteenWing`. Extend

@@ -21,6 +21,14 @@ const PALM_GREENS: Array[Color] = [Color("1d3420"), Color("2b4d2a"), Color("4069
 const COBBLES: Array[Color] = [Color("efeae0"), Color("e5dfd3"), Color("dad3c6"), Color("ece2d2"), Color("cfc8bb"), Color("b9b4ab")]
 const IRON := Color("1f2022")
 
+## The areas built before the standard, in their old look until they are redone. The game's checks hold
+## every other file in areas/ to it (`off_standard`): take an area off this list when it is redone, never
+## add one.
+const BEFORE_STANDARD: Array[String] = ["aero", "beside_aps", "chapel", "chapel_south", "court", "djdn", "formation", "gym",
+	"gym_interior", "hallway", "mgn", "middle_road", "pgn", "plots", "sh", "sjh", "student_center"]
+## world.gd's plants from before it, and what to use now.
+const OLD_PARTS := {"_tree": "_spreading_tree or royal_palms", "_shrub": "_bush, hedges or clipped_tree", "_cards": "tufts or ground_cover"}
+
 const WATER_SHADER := preload("res://shaders/water.gdshader")
 const SPRAY_SHADER := preload("res://shaders/spray.gdshader")
 const FLAG_SHADER := preload("res://shaders/flag.gdshader")
@@ -28,6 +36,32 @@ const FLAG_SHADER := preload("res://shaders/flag.gdshader")
 var w: RefCounted
 var frame: Transform3D
 var turn: float
+
+## What breaks the campus standard, one line each (none: all is well): an area that does not build from
+## this kit or still plants the old plants, and a name in BEFORE_STANDARD that no longer belongs there.
+static func off_standard(folder := "res://areas") -> Array[String]:
+	var wrong: Array[String] = []
+	var names := []
+	for file in DirAccess.get_files_at(folder):
+		if file.get_extension() != "gd":
+			continue
+		var area := file.get_basename()
+		names.append(area)
+		var code := FileAccess.get_file_as_string(folder.path_join(file))
+		var faults: Array[String] = []
+		if not code.contains("res://campus_kit.gd"):
+			faults.append("%s: build it from campus_kit.gd" % area)
+		for part: String in OLD_PARTS:
+			if code.contains("." + part + "("):
+				faults.append("%s: %s() is the old look, use %s" % [area, part, OLD_PARTS[part]])
+		if not area in BEFORE_STANDARD:
+			wrong.append_array(faults)
+		elif faults.is_empty():
+			wrong.append("%s: it meets the standard, take it off BEFORE_STANDARD" % area)
+	for area in BEFORE_STANDARD:
+		if not area in names:
+			wrong.append("%s: no such area, take it off BEFORE_STANDARD" % area)
+	return wrong
 
 func _init(world_builder: RefCounted, turned_by := 0.0, origin := Vector3.ZERO) -> void:
 	w = world_builder
