@@ -301,12 +301,20 @@ fixed seed (`61015 + kind.hash()`), so every machine gets identical pixels.
 | ribbed | 1.6 | `#a9aeae` | roof sheeting, a lit and a dark line every 8 px |
 | octagon | 1.2 | `#9f5a45` | red octagon pavers 30 cm across in six worn tones, small dark squares where four meet, mossy joints (the boulevard's open walks, plazas and crossings) |
 | slab | 2.4 | `#ddd2bf` | cream ceramic tiles 60 cm square, light grout, faint stains (the boulevard's covered walkways; tinted `#f6f4ec`, the Student Center's ceiling) |
+| octagon_grey | 2.4 | `#55524e` | the Epiphany's dark grey octagon pavers 30 cm across, 16 px each (about the sprites' density), a thin dark joint, a small square where four meet, the top edge lit |
+| washed | 2.8 | `#c3b8ac` | pebble wash: small pale and brown stones in pinkish grey concrete (curb walks, kerb lips, bench tops) |
+| broomed | 2.8 | `#a39f95` | worn road concrete brushed across: fine lines, stones coming through, scuffs |
 | herringbone | 1.6 | `#5f5c55` | dark grey concrete pavers 20 x 10 cm in a herringbone (16 x 8 px, turned alternately along the diagonals), five weathered tones, mossy joints (Sacred Heart's square) |
 | circles | 1.8 | `#a4523b` | small terracotta tiles in rows of overlapping circles 0.9 m across (each three bands, dark, light, dark, every row half a circle over the last), grout every 11 cm (the Student Center's floor) |
 
 To add a kind: add it to `TILE_METRES`, `PALETTE` and a `match` branch in
 `_texture()`. Keep grain low (2–9/255). Keep colours slightly desaturated and
 warm; the grade adds the final warmth.
+
+**Worn paving.** `worn(kind, tint)` is `material(kind, tint)` with
+`shaders/ground_wear.gdshader` as its `next_pass`: broad darker and paler patches and small
+stains, multiplied in hard steps (0.07 to 0.08 each) on faces looking up, world-mapped on a
+2-texel grid so they never repeat with the paving. Use it for roads, walks and kerb tops.
 
 **Weathering.** The wall kinds in `WEATHERED` (stucco, concrete, brick, stone, ledge)
 get `shaders/weathering.gdshader` as a `next_pass`, multiplied over the wall: a grime

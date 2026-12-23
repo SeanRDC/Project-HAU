@@ -115,17 +115,19 @@ const SacredHeart := preload("res://areas/sh.gd")
 const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
 	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
-	"octagon": 1.2, "octagon_grey": 1.2, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
+	"octagon": 1.2, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
 const WEATHERED := ["stucco", "concrete", "brick", "stone", "ledge"]
 const WEATHERING_SHADER := preload("res://shaders/weathering.gdshader")
 const SECTION_SHADER := preload("res://shaders/section.gdshader")
+## Worn paving's second pass (worn()).
+const GROUND_SHADER := preload("res://shaders/ground_wear.gdshader")
 const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile": "d6d1c3",
 	"brick": "a7957b", "wood": "8b6b4e", "glass": "455965", "metal": "8c9b9e", "grass": "7c8a5f",
 	"dirt": "9a8566", "pavers": "a69b8d", "floor": "d9bfa9", "ledge": "8a7d6a",
 	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "stripes": "e9e1cc",
-	"octagon": "9f5a45", "octagon_grey": "5d5b57", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
+	"octagon": "9f5a45", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
 	"diamond": "ebe3d3", "herringbone": "5f5c55"}
 
 var root: Node3D
@@ -141,6 +143,7 @@ var _textures := {}
 var _room_glass: StandardMaterial3D
 var _streaks: Array[StandardMaterial3D] = []
 var _weathering: ShaderMaterial
+var _ground_wear: ShaderMaterial
 var _grass := {} # Tuft kind -> its material
 var _card_meshes := {}
 
@@ -546,7 +549,7 @@ static func _bakes(mesh: Mesh, override: Material) -> bool:
 	if standard.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or not standard.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]:
 		return false
 	# the weathering pass reads world positions, like the triplanar textures
-	return standard.next_pass == null or (standard.next_pass is ShaderMaterial and (standard.next_pass as ShaderMaterial).shader == WEATHERING_SHADER)
+	return standard.next_pass == null or (standard.next_pass is ShaderMaterial and (standard.next_pass as ShaderMaterial).shader in [WEATHERING_SHADER, GROUND_SHADER])
 
 # --- Materials --------------------------------------------------------------
 
@@ -593,6 +596,20 @@ func sectioned(kind: String, tint := Color.WHITE) -> StandardMaterial3D:
 	section.shader = SECTION_SHADER
 	section.next_pass = made.next_pass
 	made.next_pass = section
+	_materials[key] = made
+	return made
+
+## Paving that shows its wear: the kind's material with patches and stains over it
+## (shaders/ground_wear.gdshader). For ground: walls weather by themselves (WEATHERED).
+func worn(kind: String, tint := Color.WHITE) -> StandardMaterial3D:
+	var key := "worn:" + kind + ":" + tint.to_html()
+	if _materials.has(key):
+		return _materials[key]
+	if _ground_wear == null:
+		_ground_wear = ShaderMaterial.new()
+		_ground_wear.shader = GROUND_SHADER
+	var made := material(kind, tint).duplicate() as StandardMaterial3D
+	made.next_pass = _ground_wear
 	_materials[key] = made
 	return made
 
@@ -693,13 +710,52 @@ func _texture(kind: String) -> Texture2D:
 			for line in range(0, 128, 16):
 				_rect(image, line, 0, 1, 128, Color("7a7064"))
 				_rect(image, 0, line, 128, 1, Color("7a7064"))
-		"octagon", "octagon_grey":
+		"octagon_grey":
+			# The Epiphany's road: dark grey octagon pavers 30 cm across, 16 px each (about the
+			# sprites' own density, so each one reads), a thin dark joint round them, a small
+			# square where four meet, the top edge catching the light.
+			var greys: Array[Color] = [Color("55524e"), Color("5e5b56"), Color("4c4a47"), Color("66625c"), Color("534e4a"), Color("5a5650"), Color("5d534c")]
+			var laid := []
+			for cell in 64:
+				laid.append(greys[random.randi_range(0, greys.size() - 1)])
+			for y in 128:
+				for x in 128:
+					var cx := x % 16
+					var cy := y % 16
+					var u := absf(cx - 7.5)
+					var v := absf(cy - 7.5)
+					var tone: Color = laid[(y / 16) * 8 + x / 16]
+					if u + v >= 11.5:
+						tone = Color("4b4844") if u + v > 12.5 else Color("302e2c")
+					elif u + v > 10.5 or cx == 0 or cy == 0:
+						tone = Color("302e2c")
+					elif cy == 1 or (cy < 6 and u + v > 9.5):
+						tone = tone.lightened(0.13)
+					elif cy == 15 or (cy > 9 and u + v > 9.5):
+						tone = tone.darkened(0.16)
+					var noise := random.randf_range(-0.5, 0.5) * 9.0 / 255.0
+					image.set_pixel(x, y, Color(tone.r + noise, tone.g + noise, tone.b + noise))
+		"washed":
+			# Pebble wash: small stones showing in pale pinkish grey concrete (the Epiphany's curb walks).
+			var stones: Array[Color] = [Color("d6cdc2"), Color("a89c91"), Color("b8a79a"), Color("ddd6cc"), Color("978c84"), Color("cbb9aa")]
+			for i in 3600:
+				_rect(image, random.randi_range(0, 127), random.randi_range(0, 127), 1 if i % 3 else 2, 1, stones[i % 6])
+		"broomed":
+			# Worn road concrete, brushed across while wet: fine lines, pale stones coming through,
+			# a few scuffs (the roads round the Epiphany).
+			for y in 128:
+				var line := random.randf_range(-0.022, 0.022) + (0.012 if y % 3 == 0 else -0.006)
+				for x in 128:
+					var tone := image.get_pixel(x, y)
+					image.set_pixel(x, y, Color(tone.r + line, tone.g + line, tone.b + line))
+			for i in 260:
+				_rect(image, random.randi_range(0, 127), random.randi_range(0, 127), random.randi_range(1, 2), 1, Color("c2beb3") if i % 3 else Color("7f7b73"))
+			for i in 16:
+				_rect(image, random.randi_range(0, 110), random.randi_range(0, 126), random.randi_range(6, 16), 1, Color(0.42, 0.4, 0.37, 0.18))
+		"octagon":
 			# The boulevard's open walks: red octagon pavers, 30 cm across, with small dark
-			# squares where four meet, worn tones and moss in the joints. The Epiphany's road has
-			# the same pavers in dark grey (octagon_grey).
+			# squares where four meet, worn tones and moss in the joints.
 			var reds: Array[Color] = [Color("a85a43"), Color("b26a4f"), Color("98503d"), Color("b9785d"), Color("8f4b3a"), Color("a4644f")]
-			if kind == "octagon_grey":
-				reds = [Color("5f5d59"), Color("67645f"), Color("57554f"), Color("6d6a64"), Color("524f4a"), Color("615e58")]
 			var tones := {}
 			for y in 128:
 				for x in 128:
@@ -710,7 +766,7 @@ func _texture(kind: String) -> Texture2D:
 						tones[cell] = reds[random.randi_range(0, reds.size() - 1)]
 					var tone: Color
 					if u + v >= 22.5:
-						tone = Color("6e4135") if kind == "octagon" else Color("3d3b38") # the small square between four octagons
+						tone = Color("6e4135") # the small square between four octagons
 					elif u + v > 20.5 or maxf(u, v) > 14.5:
 						tone = Color("6f6a4c") if random.randf() < 0.3 else Color("4f4136") # joint, mossy here and there
 					else:
@@ -901,6 +957,9 @@ const LEAF_COLORS: Array[Color] = [Color("3a5650"), Color("48664f"), Color("6181
 const HEDGE_COLORS: Array[Color] = [Color("2f5a2c"), Color("3f7034"), Color("53863d"), Color("6f9c48"), Color("8fb257")]
 const BAMBOO_COLORS: Array[Color] = [Color("5d7a35"), Color("6f8f3a"), Color("8fae45"), Color("b2c95a"), Color("d0dc78")]
 const SHRUB_COLORS: Array[Color] = [Color("3f5f35"), Color("5a7a3c"), Color("7f8f45"), Color("b0573a"), Color("c9743f")]
+
+## The sprites' texels in a metre: plants drawn at it have pixels the size of the students'.
+const SPRITE_TEXELS := 46.4
 
 ## One plant's leaves. The light comes from the round volume around `center` (the
 ## crown), so the tones here only add a little top-lit variation per cluster.
@@ -1680,6 +1739,42 @@ func _shrub(at: Vector3, size: float, seed_value: int, colors: Array[Color] = SH
 		var spot := Vector3(random.randf_range(-1, 1), random.randf_range(-0.6, 0.8), random.randf_range(-1, 1)).limit_length(1.0)
 		var leaf := _mesh(cluster, middle + spot * Vector3(size * 0.45, size * 0.3, size * 0.45), leaves, random.randf() * PI)
 		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+
+## A plant of long leaves rising from one foot and arching over (heliconias, birds of paradise, the
+## spiky plants in urns): crossed upright cards with `count` blades drawn on them, `thick` px wide at
+## their middle, `arch` how far they bend outwards. Lit like a low round volume.
+func _blades(at: Vector3, width: float, height: float, seed_value: int, colors: Array[Color], count := 14, thick := 4, arch := 0.55) -> void:
+	var wide := roundi(width * SPRITE_TEXELS)
+	var tall := roundi(height * SPRITE_TEXELS)
+	var image := Image.create(wide, tall, false, Image.FORMAT_RGBA8)
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	for i in count:
+		# The outer leaves first and darker, the upright ones in front of them.
+		var t := 1.0 - float(i) / count
+		var lean := (1.0 if i % 2 == 0 else -1.0) * t * random.randf_range(0.65, 1.0)
+		var reach := (tall - 2) * random.randf_range(0.72, 1.0) * (1.0 - 0.28 * absf(lean))
+		var tone := clampi(roundi((1.0 - t) * 2.6 + random.randf() * 1.3), 0, 3)
+		var steps := roundi(reach * 1.6)
+		for step in steps:
+			var s := float(step) / steps
+			var x := wide / 2.0 + lean * wide * 0.5 * (s * (1.0 - arch) + s * s * arch) * 0.94
+			var y := tall - 1.0 - reach * (s - absf(lean) * arch * 0.75 * s * s * s)
+			var half := thick * 0.5 * clampf(sin(PI * minf(0.18 + s * 0.86, 1.0)) * 1.15, 0.0, 1.0)
+			for dx in range(-ceili(half), ceili(half) + 1):
+				if absf(dx) > half + 0.3:
+					continue
+				# A lit edge, the midrib, a darker edge.
+				var shade := colors[mini(tone + (1 if dx * signf(lean + 0.01) < 0.0 else 0), 4)]
+				if dx == 0 and thick > 3:
+					shade = shade.lightened(0.12)
+				var p := Vector2i(roundi(x) + dx, roundi(y))
+				if p.x >= 0 and p.x < wide and p.y >= 0 and p.y < tall:
+					image.set_pixelv(p, shade)
+	image.generate_mipmaps()
+	var leaves := _foliage(image, seed_value, at + Vector3(0, height * 0.15, 0))
+	var plant := _mesh(_cards(width, height, 0.0, 3), at, leaves, random.randf() * PI)
+	plant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
 # --- Grass -------------------------------------------------------------------------
 
