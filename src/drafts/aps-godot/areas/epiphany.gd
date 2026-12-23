@@ -115,12 +115,13 @@ const POST := Vector2(-259.6, AXIS - 4.95)
 const BUILT_NAME := "Epiphany"
 const GATE_NAME := "StoRosarioGate"
 
-## The Sto. Rosario Gate ("epiphany end going to gate"): the main piers either side of the road
-## and the second piers past the pedestrian gates (z from the axis), the fence along the street
+## The Sto. Rosario Gate ("epiphany end going to gate"): the main piers either side of the road, the
+## second and third piers with the pedestrian gate between them (z from the axis), the fence along the street
 ## from the north covered walk's end to the corner on Holy Angel Avenue and its piers' spacing,
 ## the flags beside the gate (z from the axis), the dark LED board on the south lawn.
 const MAIN_PIER := 3.95
-const SIDE_PIER := 6.15
+const SIDE_PIER := 6.05
+const OUTER_PIER := 7.6
 const STREET_NORTH := 62.5
 const FENCE_STEP := 3.0
 const FLAGS: Array[float] = [-9.2, -12.2, 9.2, 12.2]
@@ -810,46 +811,201 @@ func _post() -> void:
 
 # --- The Sto. Rosario Gate --------------------------------------------------------------------
 
-## A gate pier of pale stone: a plinth, the shaft with a carved cartouche on its faces to the road
-## and to the street, a moulded capital and cap; `lamps` puts the cluster of lanterns on top.
-func _pier(at: Vector2, half: float, height: float, carved: bool, lamps: int) -> void:
-	# The gate's carved piers are pale stone; the fence's plain ones cream like the side gate's.
-	var stone: Material = w.material("concrete", Color("ddd7c9")) if carved or lamps > 0 else w.material("stucco", Color("ece0bf"))
-	var trim: Material = w.material("concrete", Color("e7e2d6")) if carved or lamps > 0 else w.material("plain", Color("f1e9d2"))
-	var relief: Material = w.material("plain", Color("cfc8b8"))
+## A plain cream pier of the street fence: a plinth, the shaft, a capital and a cap.
+func _pier(at: Vector2, half: float, height: float) -> void:
+	var stone: Material = w.material("stucco", Color("ece0bf"))
+	var trim: Material = w.material("plain", Color("f1e9d2"))
 	_block(at.x - half - 0.08, at.x + half + 0.08, ROAD_Y - 0.1, CURB_Y + 0.3, at.y - half - 0.08, at.y + half + 0.08, trim)
 	_block(at.x - half, at.x + half, CURB_Y + 0.3, height - 0.35, at.y - half, at.y + half, stone)
 	_block(at.x - half - 0.07, at.x + half + 0.07, height - 0.35, height - 0.2, at.y - half - 0.07, at.y + half + 0.07, trim)
 	_block(at.x - half - 0.12, at.x + half + 0.12, height - 0.2, height, at.y - half - 0.12, at.y + half + 0.12, stone)
-	if carved:
-		# The cartouche: an oval frame with a shell over it, scrolls either side, a drop under it.
-		for face in [-1.0, 1.0]:
-			var fx: float = at.x + face * (half + 0.02)
-			var mid := (CURB_Y + height) / 2.0 + 0.2
-			_block(fx - 0.03, fx + 0.03, mid - 0.75, mid + 0.75, at.y - half * 0.55, at.y + half * 0.55, relief)
-			_block(fx - 0.05, fx + 0.05, mid - 0.55, mid + 0.55, at.y - half * 0.35, at.y + half * 0.35, trim)
-			_block(fx - 0.05, fx + 0.05, mid + 0.8, mid + 1.05, at.y - half * 0.45, at.y + half * 0.45, relief)
-			for side in [-1.0, 1.0]:
-				_block(fx - 0.04, fx + 0.04, mid - 0.3, mid + 0.5, at.y + side * half * 0.7 - 0.07, at.y + side * half * 0.7 + 0.07, relief)
-			_block(fx - 0.04, fx + 0.04, mid - 1.25, mid - 0.8, at.y - 0.08, at.y + 0.08, relief)
-	if lamps > 0:
-		_lantern_cluster(Vector3(at.x, height, at.y), lamps)
 
-## Black lanterns on a post over a pier: one on top, the rest on arms round it.
+## The gate piers' own size, which their carving is drawn at: half width, height over the ground, and
+## the heights of the plinth's top and of the cornice's foot.
+const CARVED_HALF := 0.5
+const CARVED_TOP := 4.5
+const CARVED_FOOT := 0.42
+const CARVED_CORNICE := 3.66
+
+## One of the gate's stone piers (the close look at "epiphany end going to gate"): a low plinth with a
+## sloped top; the shaft, its carved face to the road; a cornice that breaks round the arch of the
+## shell over the carving; a square block on top, and its lanterns. The second and third piers are the
+## same pier made smaller.
+func _carved_pier(at: Vector2, half: float, height: float, lamps: int, carving: ArrayMesh, both: bool) -> void:
+	var stone: Material = w.material("stucco", Color("e4dac3"))
+	var trim: Material = w.material("stucco", Color("eee6d3"))
+	var across := half / CARVED_HALF
+	var up := height / CARVED_TOP
+	var foot := CARVED_FOOT * up
+	var brow := CARVED_CORNICE * up
+	_block(at.x - half - 0.07 * across, at.x + half + 0.07 * across, ROAD_Y - 0.1, foot - 0.07 * across, at.y - half - 0.07 * across, at.y + half + 0.07 * across, stone)
+	_taper(at, foot - 0.07 * across, foot, half + 0.07 * across, half, trim)
+	# The shaft stands a little behind its carved faces.
+	_block(at.x - half + 0.045, at.x + half - 0.045, foot, height - 0.05, at.y - half, at.y + half, stone)
+	_block(at.x - half - 0.015, at.x + half + 0.015, height - 0.06 * up, height, at.y - half - 0.015, at.y + half + 0.015, trim)
+	# The cornice: whole along the sides, broken in front and behind for the arch.
+	for step in [Vector3(0.0, 0.07, 0.05), Vector3(0.07, 0.17, 0.12), Vector3(0.17, 0.21, 0.09)]:
+		var y0: float = brow + step.x * up
+		var y1: float = brow + step.y * up
+		var out: float = step.z * across
+		for side in [-1.0, 1.0]:
+			_block(at.x - half - out, at.x + half + out, y0, y1, minf(at.y + side * half, at.y + side * (half + out)), maxf(at.y + side * half, at.y + side * (half + out)), trim)
+			for face in [-1.0, 1.0]:
+				var za: float = at.y + side * 0.33 * across
+				var zb: float = at.y + side * half
+				var xa: float = at.x + face * (half - 0.05)
+				var xb: float = at.x + face * (half + out)
+				_block(minf(xa, xb), maxf(xa, xb), y0, y1, minf(za, zb), maxf(za, zb), trim)
+	var made := w.material("stucco", Color("e9dfc9")).duplicate() as StandardMaterial3D
+	made.vertex_color_use_as_albedo = true
+	for face in ([1.0, -1.0] if both else [1.0]):
+		var carved: MeshInstance3D = w._mesh(carving, Vector3(at.x + face * half, foot, at.y), made)
+		carved.name = "Carving"
+		carved.basis = Basis(Vector3.UP, face * PI / 2.0).scaled_local(Vector3(across, (height - 0.05 - foot) / (CARVED_TOP - 0.05 - CARVED_FOOT), across))
+		# (the shaft behind it casts the shadow)
+		carved.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not both:
+		_block(at.x - half, at.x - half + 0.05, foot, height - 0.05, at.y - half, at.y + half, stone)
+	_lantern_cluster(Vector3(at.x, height, at.y), lamps)
+
+## The carving on a gate pier's face as a surface of little hills, `step` metres between its points,
+## in the pier's own size: x across, y up from the plinth, z out of the stone. From the top: the shell
+## in its arch, the mask between scrolls, two swags with their ends hanging, the oval cartouche in its
+## beaded rim, the tassel. Its hollows are darkened with grime.
+func _carving(step: float) -> ArrayMesh:
+	var wide := roundi(CARVED_HALF * 2.0 / step) + 1
+	var tall := roundi((CARVED_TOP - 0.05 - CARVED_FOOT) / step) + 1
+	var heights := PackedFloat32Array()
+	heights.resize(wide * tall)
+	# The panel sunk in the shaft, its edges sloped.
+	for j in tall:
+		for i in wide:
+			var x := i * step - CARVED_HALF
+			var y := j * step
+			var inside := minf(0.36 - absf(x), minf(y - 0.62, 3.2 - y))
+			heights[j * wide + i] = -0.03 * clampf(inside / 0.03, 0.0, 1.0)
+	# A hill: an oval at (x, y), half sizes (a, b), turned, rising to `rise` over the panel; `hollow`
+	# makes it a ring that wide.
+	var hill := func(x: float, y: float, a: float, b: float, turn: float, rise: float, hollow := 0.0) -> void:
+		var reach := maxf(a, b) + step
+		for j in range(maxi(0, floori((y - reach) / step)), mini(tall, ceili((y + reach) / step) + 1)):
+			for i in range(maxi(0, floori((x - reach + CARVED_HALF) / step)), mini(wide, ceili((x + reach + CARVED_HALF) / step) + 1)):
+				var p := Vector2(i * step - CARVED_HALF - x, j * step - y).rotated(-turn)
+				var d := Vector2(p.x / a, p.y / b).length()
+				var high := 0.0
+				if hollow > 0.0:
+					var off := absf(d - 1.0) * minf(a, b) / hollow
+					high = sqrt(maxf(0.0, 1.0 - off * off))
+				else:
+					high = sqrt(maxf(0.0, 1.0 - d * d))
+				if high > 0.0:
+					heights[j * wide + i] = maxf(heights[j * wide + i], -0.03 + high * rise)
+	var brow := CARVED_CORNICE - CARVED_FOOT
+	# The shell in its arch.
+	var middle := brow + 0.2
+	for j in tall:
+		for i in wide:
+			var x := i * step - CARVED_HALF
+			var y := j * step - middle
+			var r := Vector2(x, y).length()
+			if y > -0.02 and r < 0.37 or absf(x) < 0.37 and y <= -0.02 and y > -0.24:
+				var here := 0.02
+				if y > -0.02 and r > 0.27:
+					here = 0.13 if r > 0.31 else 0.09
+				elif y > -0.02:
+					var ray := atan2(y, x)
+					here = -0.035 + 0.1 * pow(r / 0.27, 2.0) * (0.7 + 0.3 * cos(ray * 14.0))
+				elif absf(x) > 0.27:
+					here = 0.11
+				heights[j * wide + i] = here
+	hill.call(0.0, middle + 0.01, 0.07, 0.07, 0.0, 0.1)
+	# The mask between scrolls.
+	var y := brow - 0.32
+	hill.call(0.0, y, 0.1, 0.13, 0.0, 0.13)
+	hill.call(0.0, y - 0.02, 0.025, 0.05, 0.0, 0.155)
+	hill.call(0.0, y + 0.13, 0.13, 0.05, 0.0, 0.12)
+	for side in [-1.0, 1.0]:
+		hill.call(side * 0.04, y + 0.03, 0.022, 0.014, 0.0, 0.145)
+		hill.call(side * 0.23, y + 0.1, 0.085, 0.085, 0.0, 0.1, 0.03)
+		hill.call(side * 0.23, y + 0.1, 0.035, 0.035, 0.0, 0.11)
+		hill.call(side * 0.16, y - 0.06, 0.035, 0.13, side * 0.5, 0.1)
+		hill.call(side * 0.25, y - 0.12, 0.065, 0.065, 0.0, 0.09, 0.026)
+		hill.call(side * 0.25, y - 0.12, 0.025, 0.025, 0.0, 0.1)
+		# The swags: beads along a hanging curve, then the ends falling outside them.
+		for k in 7:
+			var t := k / 6.0
+			hill.call(side * lerpf(0.02, 0.27, t), y - 0.36 + 0.2 * pow(t, 1.8), 0.042, 0.038, side * 0.6 * t, 0.1 - 0.02 * absf(t - 0.5))
+		for k in 4:
+			hill.call(side * (0.28 - 0.02 * k), y - 0.27 - k * 0.095, 0.042 - 0.004 * k, 0.06, side * (0.5 if k % 2 == 0 else -0.4), 0.085)
+		# Leaves crossing under them down to the cartouche.
+		for k in 3:
+			hill.call(side * (0.07 + 0.055 * k), y - 0.52 - 0.05 * k, 0.036, 0.1, side * (0.5 + 0.35 * k), 0.085)
+	hill.call(0.0, y - 0.45, 0.05, 0.07, 0.0, 0.12)
+	# The oval cartouche, a plain boss with a cross of leaves in its beaded rim.
+	var oval := y - 1.08
+	hill.call(0.0, oval, 0.2, 0.33, 0.0, 0.075)
+	hill.call(0.0, oval, 0.24, 0.385, 0.0, 0.1, 0.032)
+	for k in 26:
+		var a := TAU * k / 26.0
+		hill.call(cos(a) * 0.285, oval + sin(a) * 0.43, 0.024, 0.024, 0.0, 0.065)
+	for k in 4:
+		var a := PI / 4.0 + PI / 2.0 * k
+		hill.call(cos(a) * 0.075, oval + sin(a) * 0.12, 0.03, 0.095, a - PI / 2.0, 0.095)
+	hill.call(0.0, oval, 0.035, 0.04, 0.0, 0.11)
+	# The tassel: a knob, a cup, the bar with its scrolled ends, the drop.
+	hill.call(0.0, oval - 0.47, 0.055, 0.05, 0.0, 0.1)
+	hill.call(0.0, oval - 0.57, 0.1, 0.06, 0.0, 0.095)
+	hill.call(0.0, oval - 0.66, 0.17, 0.024, 0.0, 0.085)
+	for side in [-1.0, 1.0]:
+		hill.call(side * 0.17, oval - 0.645, 0.032, 0.032, 0.0, 0.085)
+	for k in 3:
+		hill.call(0.0, oval - 0.73 - k * 0.075, 0.036 - 0.007 * k, 0.045, 0.0, 0.08 - 0.012 * k)
+	# The surface. A point lower than the ground round it is dirtier.
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at := func(i: int, j: int) -> float:
+		return heights[clampi(j, 0, tall - 1) * wide + clampi(i, 0, wide - 1)]
+	var span := maxi(1, roundi(0.05 / step))
+	for j in tall:
+		for i in wide:
+			var here: float = at.call(i, j)
+			var round_it: float = (at.call(i - span, j) + at.call(i + span, j) + at.call(i, j - span) + at.call(i, j + span) + at.call(i - 1, j + 1) + at.call(i + 1, j + 1)) / 6.0
+			var clean := clampf(0.96 + (here - round_it) * 9.0, 0.5, 1.08)
+			tool.set_color(Color(clean, clean * lerpf(0.95, 1.0, minf(clean, 1.0)), clean * lerpf(0.84, 1.0, minf(clean, 1.0))))
+			tool.set_normal(Vector3(at.call(i - 1, j) - at.call(i + 1, j), at.call(i, j - 1) - at.call(i, j + 1), step * 2.0).normalized())
+			tool.add_vertex(Vector3(i * step - CARVED_HALF, j * step, here))
+	for j in tall - 1:
+		for i in wide - 1:
+			var k := j * wide + i
+			for corner in [k, k + wide, k + 1, k + 1, k + wide, k + wide + 1]:
+				tool.add_index(corner)
+	return tool.commit()
+
+## Black lanterns on a post over a pier ("epiphany end going to gate"): one on top, the rest standing
+## on level arms round it; each six-sided, wider at the top, in thin bars under a pointed cap.
 func _lantern_cluster(top: Vector3, count: int) -> void:
 	var iron := Color("1f2022")
-	w.rod(top, top + Vector3(0, 1.0, 0), 0.05, iron)
-	var heads: Array[Vector3] = [top + Vector3(0, 1.2, 0)]
+	var black: Material = w.material("plain", iron)
+	var rise := 0.95 if count > 1 else 0.62
+	_cylinder(0.09, 0.1, top + Vector3(0, 0.05, 0), black, 8, 0.06)
+	w.rod(top, top + Vector3(0, rise, 0), 0.042, iron)
+	var heads: Array[Vector3] = [top + Vector3(0, rise + 0.2, 0)]
 	for i in count - 1:
-		var a := TAU * i / float(count - 1) + PI / 4.0
-		var out := Vector3(cos(a), 0, sin(a)) * 0.38
-		w.rod(top + Vector3(0, 0.55, 0), top + Vector3(0, 0.7, 0) + out, 0.025, iron)
-		heads.append(top + Vector3(0, 0.88, 0) + out)
+		var a := TAU * i / float(count - 1) + PI / 2.0
+		var out := Vector3(cos(a), 0, sin(a)) * 0.42
+		w.rod(top + Vector3(0, 0.36, 0), top + Vector3(0, 0.36, 0) + out, 0.022, iron)
+		w.rod(top + Vector3(0, 0.36, 0) + out, top + Vector3(0, 0.5, 0) + out, 0.022, iron)
+		heads.append(top + Vector3(0, 0.68, 0) + out)
+	var glass: Material = w.glow(Color("fff0d2"), 0.06, 3.0)
 	for head in heads:
-		_cylinder(0.07, 0.08, head - Vector3(0, 0.14, 0), w.material("plain", iron), 8)
-		_cylinder(0.1, 0.22, head, w.glow(Color("fff0d2"), 0.06, 3.0), 8, 0.12)
-		_cylinder(0.15, 0.1, head + Vector3(0, 0.16, 0), w.material("plain", iron), 8, 0.02)
-	_omni(top + Vector3(0, 0.9, 0), 4.0, 10.0)
+		_cylinder(0.035, 0.06, head - Vector3(0, 0.165, 0), black, 6, 0.08)
+		_cylinder(0.075, 0.26, head, glass, 6, 0.12)
+		for k in 6:
+			var way := Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0))
+			w.rod(head - Vector3(0, 0.14, 0) + way * 0.08, head + Vector3(0, 0.14, 0) + way * 0.126, 0.009, iron)
+		_cylinder(0.175, 0.13, head + Vector3(0, 0.2, 0), black, 6, 0.05)
+		_cylinder(0.05, 0.05, head + Vector3(0, 0.285, 0), black, 6, 0.0)
+	_omni(top + Vector3(0, 0.9, 0), 4.0 if count > 1 else 2.0, 10.0 if count > 1 else 6.0)
 
 func _omni(at: Vector3, energy: float, reach: float) -> void:
 	var light := OmniLight3D.new()
@@ -889,37 +1045,79 @@ func _iron_line(a: Vector2, b: Vector2, y0: float, top: float, step := 0.13) -> 
 		made.quaternion = Quaternion(Vector3.UP, normal)
 		d += 0.26
 
-## The gate: the two tall carved piers with their lantern clusters either side of the road, the
-## iron double gate between them (closed; its top swoops up to the middle), the pedestrian gates
-## over the curb walks to the second piers, which carry single lanterns.
-func _sto_rosario() -> void:
-	for side in [-1.0, 1.0]:
-		_pier(Vector2(WEST, AXIS + side * MAIN_PIER), 0.55, 4.5, true, 4)
-		_pier(Vector2(WEST, AXIS + side * SIDE_PIER), 0.32, 3.0, false, 1)
-		var a: float = AXIS + side * (MAIN_PIER + 0.55)
-		var b: float = AXIS + side * (SIDE_PIER - 0.32)
-		_iron(minf(a, b), maxf(a, b), CURB_Y, 2.5, 0.12)
-	var z0 := AXIS - MAIN_PIER + 0.55
-	var z1 := AXIS + MAIN_PIER - 0.55
-	_iron(z0, z1, ROAD_Y + 0.05, 3.1, 0.12)
-	# The swoop over both leaves, highest in the middle, its bars run up to it; the meeting post.
+## Iron whose top follows a curve, across the street line from z0 to z1: `top` gives the height at
+## 0..1 along it. Two curved rails with rings between them, spear tips over the upper one, straight
+## rails across the bars, closer bars at the foot, a strong frame round it.
+func _curved_iron(z0: float, z1: float, y0: float, top: Callable, step := 0.13) -> void:
 	var iron := Color("1f2022")
-	var previous := Vector3(WEST + 0.12, 3.1, z0)
-	for k in range(1, 25):
-		var t := k / 24.0
+	var black: Material = w.material("plain", iron)
+	var x := WEST + 0.12
+	var length := z1 - z0
+	var bars := maxi(2, roundi(length / step))
+	for k in bars + 1:
+		var t := float(k) / bars
 		var z := lerpf(z0, z1, t)
-		var lift := sin(t * PI)
-		var next := Vector3(WEST + 0.12, 3.1 + 0.75 * lift * lift, z)
-		w.rod(previous, next, 0.03, iron)
-		w.rod(Vector3(WEST + 0.12, 3.05, z), next, 0.012, iron)
-		previous = next
-	w.rod(Vector3(WEST + 0.12, ROAD_Y, AXIS), Vector3(WEST + 0.12, 3.9, AXIS), 0.04, iron)
+		var high: float = top.call(t)
+		w.rod(Vector3(x, y0, z), Vector3(x, high + 0.1, z), 0.012, iron)
+		# The spear: a leaf-shaped point over a collar.
+		w.box(Vector3(0.03, 0.03, 0.045), Vector3(x, high + 0.1, z), black)
+		w.rod(Vector3(x, high + 0.12, z), Vector3(x, high + 0.24, z), 0.017, iron)
+		if k < bars:
+			w.rod(Vector3(x, y0, z + length / bars / 2.0), Vector3(x, y0 + 0.62, z + length / bars / 2.0), 0.009, iron)
+	var pieces := maxi(6, roundi(length / 0.16))
+	for k in pieces:
+		var a := float(k) / pieces
+		var b := float(k + 1) / pieces
+		for drop in [0.0, 0.26]:
+			w.rod(Vector3(x, float(top.call(a)) - drop, lerpf(z0, z1, a)), Vector3(x, float(top.call(b)) - drop, lerpf(z0, z1, b)), 0.026, iron)
+	var rings := maxi(2, roundi(length / 0.24))
+	for k in rings:
+		var t := (k + 0.5) / rings
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.075
+		ring.outer_radius = 0.1
+		ring.rings = 10
+		ring.ring_segments = 5
+		w._mesh(ring, Vector3(x, float(top.call(t)) - 0.13, lerpf(z0, z1, t)), black).rotation = Vector3(0, 0, PI / 2.0)
+	for rail in [Vector2(y0 + 0.05, 0.05), Vector2(y0 + 0.62, 0.03), Vector2(y0 + 1.12, 0.045), Vector2(minf(top.call(0.0), top.call(1.0)) - 0.5, 0.028)]:
+		_block(x - 0.022, x + 0.022, rail.x - rail.y, rail.x + rail.y, z0, z1, black)
+	for t in [0.0, 1.0]:
+		var z := lerpf(z0, z1, t)
+		_block(x - 0.04, x + 0.04, y0 - 0.04, float(top.call(t)) + 0.04, z - 0.04, z + 0.04, black)
+
+## The gate ("epiphany end going to gate"): the two tall carved piers with their lantern clusters
+## either side of the road; the iron double gate between them, closed, each leaf's top sweeping up in
+## an S to the thick posts where they meet; past each pier a wing of iron sweeping down to the first of
+## two small carved piers with single lanterns, the pedestrian gate between them.
+func _sto_rosario() -> void:
+	var carving := _carving(0.025)
+	var small := _carving(0.045)
+	for side in [-1.0, 1.0]:
+		_carved_pier(Vector2(WEST, AXIS + side * MAIN_PIER), 0.55, 4.5, 5, carving, true)
+		for out in [SIDE_PIER, OUTER_PIER]:
+			_carved_pier(Vector2(WEST, AXIS + side * out), 0.29, 2.85, 1, small, false)
+		var wing := Vector2(AXIS + side * (MAIN_PIER + 0.55), AXIS + side * (SIDE_PIER - 0.29))
+		var falling: Callable = func(t: float) -> float: return lerpf(3.05, 2.2, smoothstep(0.0, 1.0, t))
+		var rising: Callable = func(t: float) -> float: return lerpf(2.2, 3.05, smoothstep(0.0, 1.0, t))
+		_curved_iron(minf(wing.x, wing.y), maxf(wing.x, wing.y), CURB_Y, rising if side < 0.0 else falling, 0.12)
+		var door := Vector2(AXIS + side * (SIDE_PIER + 0.29), AXIS + side * (OUTER_PIER - 0.29))
+		_curved_iron(minf(door.x, door.y), maxf(door.x, door.y), CURB_Y, func(t: float) -> float: return 2.02 + 0.2 * sin(t * PI), 0.12)
+		# The curb walk bends out to the pedestrian gate over the end of the lawn.
+		var z := [AXIS + side * (CURB_OUT - 0.02), AXIS + side * (OUTER_PIER - 0.1)]
+		_block(WEST, WEST + 1.05, ROAD_Y - 0.1, CURB_Y - 0.008, minf(z[0], z[1]), maxf(z[0], z[1]), w.worn("washed", Color("ffffff")))
+		_block(WEST + 1.05, WEST + 1.2, ROAD_Y - 0.1, CURB_Y + 0.03, minf(z[0], z[1]), maxf(z[0], z[1]), w.worn("washed", Color("efe9dd")))
+		var leaf := Vector2(AXIS + side * (MAIN_PIER - 0.6), AXIS + side * 0.07)
+		var to_middle: Callable = func(t: float) -> float: return lerpf(3.05, 3.85, smoothstep(0.08, 0.95, t))
+		var from_middle: Callable = func(t: float) -> float: return lerpf(3.85, 3.05, smoothstep(0.05, 0.92, t))
+		_curved_iron(minf(leaf.x, leaf.y), maxf(leaf.x, leaf.y), ROAD_Y + 0.08, to_middle if side < 0.0 else from_middle, 0.125)
+	# The lock and its plate on the meeting posts.
+	_block(WEST + 0.05, WEST + 0.2, 0.92, 1.16, AXIS - 0.12, AXIS + 0.12, w.material("plain", Color("1f2022")))
 
 ## The fence along the street (x WEST) from the north covered walk's end to the corner on Holy
 ## Angel Avenue: a low cream wall, cream piers every three metres, iron bars with rings between,
 ## broken by the gate.
 func _street_fence() -> void:
-	var runs := [Vector2(STREET_NORTH, AXIS - SIDE_PIER - 0.32), Vector2(AXIS + SIDE_PIER + 0.32, FENCE_Z)]
+	var runs := [Vector2(STREET_NORTH, AXIS - OUTER_PIER - 0.29), Vector2(AXIS + OUTER_PIER + 0.29, FENCE_Z)]
 	for run in runs:
 		var count := maxi(1, roundi((run.y - run.x) / FENCE_STEP))
 		for k in count:
@@ -929,8 +1127,8 @@ func _street_fence() -> void:
 			_block(WEST - 0.08, WEST + 0.33, 0.55, 0.62, z0, z1, w.material("plain", Color("f1e9d2")))
 			_iron(z0 + 0.25, z1 - 0.25, 0.62, 2.35, 0.16)
 			if k > 0:
-				_pier(Vector2(WEST + 0.12, z0), 0.26, 2.75, false, 0)
-		_pier(Vector2(WEST + 0.12, run.x if run.x < AXIS else run.y), 0.3, 2.9, false, 0)
+				_pier(Vector2(WEST + 0.12, z0), 0.26, 2.75)
+		_pier(Vector2(WEST + 0.12, run.x if run.x < AXIS else run.y), 0.3, 2.9)
 
 ## The yellow and white flags on poles at the fence either side of the gate.
 func _flags() -> void:
@@ -938,8 +1136,29 @@ func _flags() -> void:
 		var foot := Vector3(WEST + 0.5, LAWN_Y, AXIS + out)
 		w.rod(foot, foot + Vector3(0, 4.6, 0), 0.03, Color("d8d8d2"))
 		w.rod(foot + Vector3(0, 4.3, 0), foot + Vector3(0.75, 4.3, 0), 0.015, Color("d8d8d2"))
-		w.box(Vector3(0.36, 1.05, 0.02), foot + Vector3(0.2, 3.77, 0), w.material("plain", Color("efc93c")))
-		w.box(Vector3(0.36, 1.05, 0.02), foot + Vector3(0.56, 3.77, 0), w.material("plain", Color("f4f2ea")))
+		_cloth(foot + Vector3(0.03, 4.28, 0), 0.72, 1.15, out)
+
+## A papal flag hanging from its yard, yellow by the pole and white outside, in soft folds.
+func _cloth(top: Vector3, wide: float, long: float, phase: float) -> void:
+	for half in 2:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var point := func(i: int, j: int) -> Vector3:
+			var s := (half * 6 + i) / 12.0
+			var t := j / 8.0
+			return top + Vector3(s * wide, -t * long * (1.0 - 0.06 * sin(s * PI)), (0.03 + 0.07 * t) * sin(s * 9.0 + phase + t * 1.6))
+		for j in 8:
+			for i in 6:
+				var a: Vector3 = point.call(i, j)
+				var b: Vector3 = point.call(i + 1, j)
+				var c: Vector3 = point.call(i + 1, j + 1)
+				var d: Vector3 = point.call(i, j + 1)
+				tool.set_normal((b - a).cross(a - d).normalized())
+				for p in [a, b, c, a, c, d]:
+					tool.add_vertex(p)
+		var made := w.material("plain", Color("efc93c") if half == 0 else Color("f4f2ea")).duplicate() as StandardMaterial3D
+		made.cull_mode = BaseMaterial3D.CULL_DISABLED
+		w._mesh(w.commit(tool), Vector3.ZERO, made)
 
 ## The dark LED board on its steel frame on the south lawn by the gate, facing in.
 func _board() -> void:
@@ -1096,12 +1315,12 @@ func _avenue_fence() -> void:
 		_block(x0, x1, 0.55, 0.62, FENCE_Z - 0.08, FENCE_Z + 0.33, w.material("plain", Color("f1e9d2")))
 		_iron_line(Vector2(x0 + 0.25, FENCE_Z + 0.12), Vector2(x1 - 0.25, FENCE_Z + 0.12), 0.62, 2.35, 0.16)
 		if k > 0:
-			_pier(Vector2(x0, FENCE_Z + 0.12), 0.26, 2.75, false, 0)
+			_pier(Vector2(x0, FENCE_Z + 0.12), 0.26, 2.75)
 
 ## The Guardian Angel car gate across the road by Rotonda 2 where it meets the avenue: a cream pier
 ## on the fence's corner (the side gate fence's last pier is the other), the iron gate closed.
 func _car_gate() -> void:
-	_pier(CAR_WEST, 0.35, 2.9, false, 0)
+	_pier(CAR_WEST, 0.35, 2.9)
 	var a := CAR_WEST + (SideGate.FENCE_A - CAR_WEST).normalized() * 0.4
 	var b := SideGate.FENCE_A - (SideGate.FENCE_A - CAR_WEST).normalized() * 0.3
 	_iron_line(a, b, ROAD_Y + 0.08, 2.45, 0.14)
