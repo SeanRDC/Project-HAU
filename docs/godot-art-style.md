@@ -621,7 +621,10 @@ black-and-white manga memory of the campus, page by page, in Tagalog. The look:
 
 ---
 
-## Statues from Blender (trial)
+## Statues from Blender
+
+Statues are the one thing modelled in Blender instead of built from code (the campus's buildings,
+ground and plants stay in GDScript).
 
 The boulevard's angel fountain group is a model built in Blender (`tools/blender/angel_fountain.py`
 writes `models/angel_fountain.glb` and `assets/drafts/3d/angel_fountain.blend`), not boxes:
@@ -629,9 +632,17 @@ metaballs (one family per figure, threshold 0.12, so a part shows at about three
 its radius; the script grows the written sizes by `GROW`), mesh wing blades with metaball
 feathers, a little cloud-noise roughness, decimated to about 116,000 triangles (faces, locks of hair, feathers as overlapping scales, robe grooves, fingers, collars and seams from negative and small metaballs). `middle_road.gd`
 loads it, turns it a quarter to face east and gives every mesh the stucco sandstone material,
-so it lights and weathers like the rest. It is a trial for that one statue; if it holds up the
-Epiphany's angels and the other statues can follow the same way. Run Godot's import
-(`--headless --import`) after changing a model.
+so it lights and weathers like the rest.
+
+The Epiphany's eight angels (`tools/blender/epiphany_angels.py` writes
+`models/epiphany_angels.glb` and `assets/drafts/3d/epiphany_angels.blend`) follow the photos, one
+pose each (the script lists them: N1..N4, S1..S4 from the gate inwards; S4 is made up until there is
+a photo). Every part is a closed mesh (drapery lofted with sharp folds, limbs, curls, one leaf per
+feather in four layers); a 12 mm voxel remesh melts them into one piece, decimated to 14,000
+triangles each. The weathering is baked in their vertex colours: clean stone `#ccc6b6`, grime
+`#545249` in the hollows and in streaks, lichen `#949182` on what faces the sky.
+
+Run Godot's import (`--headless --import`) after changing a model.
 
 ## Cutscene characters (3D)
 

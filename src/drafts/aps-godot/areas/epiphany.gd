@@ -95,13 +95,15 @@ const RISERS := 4
 ## The seal in the road (its middle) and radius.
 const SEAL := Vector2(-251.5, AXIS)
 const SEAL_R := 2.25
-## The angels: four a side along the lawns (x), PEDESTAL_OUT from the axis, each facing the road,
-## and what each holds (north row west to east, then the south row). The plaques could not be read
-## in the photos, so they are not named; the attributes are the archangels' usual ones.
+## The angels: four a side along the lawns (x), PEDESTAL_OUT from the axis, each facing the road.
+## Sculpted in Blender (tools/blender/epiphany_angels.py, which says where each pose comes from), one
+## mesh each in ANGELS_MODEL: the north row N1..N4 and the south row S1..S4, from the gate (west)
+## inwards. The plaques could not be read in the photos, so they are not named.
 const ANGELS_X: Array[float] = [-254.5, -244.0, -233.5, -223.0]
+const ANGELS_MODEL := "res://models/epiphany_angels.glb"
+const ANGELS: Array[String] = ["N1", "N2", "N3", "N4", "S1", "S2", "S3", "S4"]
 const PEDESTAL_OUT := 7.35
 const PEDESTAL_TOP := 1.95
-const HOLDS := ["child", "sword", "lily", "staff", "flame", "prayer", "crown", "roses"]
 ## The stone benches on the lawns along the walks (x), BENCH_OUT from the axis; the lamps behind.
 const BENCHES_X: Array[float] = [-258.4, -249.25, -238.75, -228.25, -218.4]
 const BENCH_OUT := 6.35
@@ -285,12 +287,7 @@ func build(world_builder: RefCounted) -> void:
 	_curb_walks()
 	_lawns()
 	w._flush()
-	for i in 8:
-		var north := i < 4
-		var x: float = ANGELS_X[i % 4]
-		var z: float = AXIS + (-PEDESTAL_OUT if north else PEDESTAL_OUT)
-		_pedestal(Vector2(x, z), north)
-		_angel(Vector3(x, LAWN_Y + PEDESTAL_TOP, z), 0.0 if north else PI, HOLDS[i], 7300 + i)
+	_angels()
 	_benches()
 	_lamps()
 	_urns()
@@ -484,129 +481,74 @@ func _lawns() -> void:
 
 # --- The angels -------------------------------------------------------------------------------
 
-## A pedestal of pale stone (from 153055 and the gate's photos): a plinth, a die with a dark bronze
-## plaque on the face to the road and smaller ones on its sides, a moulded cap.
-func _pedestal(at: Vector2, north: bool) -> void:
-	var stone: Material = w.material("concrete", Color("e4ded2"))
-	var trim: Material = w.material("concrete", Color("ece7dc"))
-	var plaque: Material = w.material("plain", Color("33302c"))
-	var y := LAWN_Y
-	_block(at.x - 0.85, at.x + 0.85, y, y + 0.3, at.y - 0.85, at.y + 0.85, stone)
-	_block(at.x - 0.75, at.x + 0.75, y + 0.3, y + 0.42, at.y - 0.75, at.y + 0.75, trim)
-	_block(at.x - 0.62, at.x + 0.62, y + 0.42, y + 1.62, at.y - 0.62, at.y + 0.62, stone)
-	_block(at.x - 0.74, at.x + 0.74, y + 1.62, y + 1.76, at.y - 0.74, at.y + 0.74, trim)
-	_block(at.x - 0.8, at.x + 0.8, y + 1.76, y + PEDESTAL_TOP, at.y - 0.8, at.y + 0.8, stone)
-	var face: float = at.y + (0.63 if north else -0.63)
-	_block(at.x - 0.36, at.x + 0.36, y + 0.68, y + 1.38, face - 0.015, face + 0.015, plaque)
-	for side in [-1.0, 1.0]:
-		_block(at.x + side * 0.63 - 0.015, at.x + side * 0.63 + 0.015, y + 0.75, y + 1.3, at.y - 0.28, at.y + 0.28, plaque)
+## The eight statues on their pedestals. Each is one named mesh (never merged), its weathering in its
+## vertex colours.
+func _angels() -> void:
+	var carved := StandardMaterial3D.new()
+	carved.vertex_color_use_as_albedo = true
+	carved.roughness = 0.95
+	carved.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	carved.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var model: Node = (load(ANGELS_MODEL) as PackedScene).instantiate()
+	for i in ANGELS.size():
+		var north := i < 4
+		var at := Vector2(ANGELS_X[i % 4], AXIS + (-PEDESTAL_OUT if north else PEDESTAL_OUT))
+		_pedestal(at, north)
+		var statue := MeshInstance3D.new()
+		statue.name = "Angel " + ANGELS[i]
+		statue.mesh = (model.find_child("Angel" + ANGELS[i], true, false) as MeshInstance3D).mesh
+		statue.material_override = carved
+		statue.position = Vector3(at.x, LAWN_Y + PEDESTAL_TOP, at.y)
+		statue.rotation.y = 0.0 if north else PI
+		w.root.add_child(statue)
+	model.free()
 
-## A stone angel standing on a cloud of rock, its robe falling in folds, its wings raised behind,
-## facing `turn` (0: south, towards the road from the north row), holding what `holds` names.
-func _angel(foot: Vector3, turn: float, holds: String, seed_value: int) -> void:
-	var stone: Material = w.material("plain", Color("e6e2da"))
-	var shade: Material = w.material("plain", Color("d2cdc3"))
-	var basis := Basis(Vector3.UP, turn)
-	# (right, up, forward) in the statue's frame to the world; forward faces the road.
-	var at := func(r: float, u: float, f: float) -> Vector3: return foot + basis * Vector3(-r, u, f)
-	var part := func(size: Vector3, r: float, u: float, f: float, made: Material, tilt := 0.0, twist := 0.0) -> void:
-		w.box(size, at.call(r, u, f), made, turn + twist, tilt)
-	_cylinder(0.46, 0.22, at.call(0.0, 0.11, 0.0), shade, 10, 0.4)
-	# The robe: a long skirt, wider at the hem, and its folds; a knee forward, a bare foot.
-	_cylinder(0.36, 1.12, at.call(0.0, 0.22 + 0.56, 0.0), stone, 12, 0.21)
-	for k in 5:
-		var a := -0.9 + k * 0.45
-		part.call(Vector3(0.05, 1.0, 0.05), sin(a) * 0.26, 0.74, cos(a) * 0.26, shade, -0.12, a)
-	part.call(Vector3(0.2, 0.42, 0.18), 0.1, 0.62, 0.24, stone, -0.25)
-	part.call(Vector3(0.12, 0.06, 0.2), 0.12, 0.25, 0.33, stone)
-	# The body: chest, the sash across it, shoulders, neck and head with its curls.
-	part.call(Vector3(0.44, 0.5, 0.27), 0.0, 1.55, 0.0, stone)
-	part.call(Vector3(0.5, 0.09, 0.29), 0.0, 1.6, 0.0, shade, 0.0, 0.5)
-	part.call(Vector3(0.6, 0.14, 0.28), 0.0, 1.78, -0.01, stone)
-	_cylinder(0.06, 0.12, at.call(0.0, 1.9, 0.0), stone, 8)
-	var head := SphereMesh.new()
-	head.radius = 0.125
-	head.height = 0.27
-	w._mesh(head, at.call(0.0, 2.05, 0.02), stone)
-	var hair := SphereMesh.new()
-	hair.radius = 0.14
-	hair.height = 0.24
-	w._mesh(hair, at.call(0.0, 2.1, -0.035), shade)
-	# The wings: from the shoulder blades, each a fan of long feathers raised and spread outward,
-	# swept back a little; a plate of coverts over their roots. Seen from the front they rise either
-	# side of the head, their scalloped tips over it.
-	var feather := func(size: Vector3, r: float, u: float, f: float, roll: float, sweep: float, made: Material) -> void:
-		var turned := basis * Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, -0.12)
-		var mesh := BoxMesh.new()
-		mesh.size = size
-		var instance := MeshInstance3D.new()
-		instance.mesh = mesh
-		instance.material_override = made
-		instance.transform = Transform3D(turned, at.call(r, u, f) + turned * Vector3(0, size.y / 2.0, 0))
-		w.root.add_child(instance)
-	for side in [-1.0, 1.0]:
-		for k in 6:
-			var roll: float = side * (0.03 + k * 0.075)
-			var length := 1.5 - k * 0.12
-			feather.call(Vector3(0.15, length, 0.045), side * (0.15 + k * 0.03), 1.6 - k * 0.04, -0.2 - k * 0.03, roll, side * 0.75, stone if k % 2 == 0 else shade)
-		feather.call(Vector3(0.36, 0.7, 0.06), side * 0.19, 1.5, -0.16, side * 0.18, side * 0.75, shade)
-	# The arms and what they hold.
-	match holds:
-		"sword":
-			part.call(Vector3(0.11, 0.42, 0.11), -0.33, 1.95, 0.05, stone)
-			part.call(Vector3(0.1, 0.32, 0.1), -0.35, 2.3, 0.08, stone)
-			w.rod(at.call(-0.36, 2.42, 0.1), at.call(-0.4, 3.3, 0.14), 0.035, Color("e2ddd3"))
-			part.call(Vector3(0.3, 0.05, 0.06), -0.36, 2.48, 0.1, shade)
-			part.call(Vector3(0.11, 0.4, 0.11), 0.32, 1.5, 0.1, stone, -0.4)
-			var shield := _cylinder(0.3, 0.06, at.call(0.36, 1.35, 0.28), shade, 14)
-			shield.rotation = Vector3(PI / 2.0, turn, 0)
-		"lily":
-			part.call(Vector3(0.11, 0.4, 0.11), -0.3, 1.5, 0.14, stone, -0.6)
-			w.rod(at.call(-0.32, 1.4, 0.32), at.call(-0.34, 2.45, 0.36), 0.025, Color("e2ddd3"))
-			for k in 3:
-				var bloom := SphereMesh.new()
-				bloom.radius = 0.07
-				bloom.height = 0.12
-				w._mesh(bloom, at.call(-0.34 + (k - 1) * 0.06, 2.4 - k * 0.12, 0.38), stone)
-			part.call(Vector3(0.11, 0.42, 0.11), 0.3, 1.55, 0.02, stone, 0.3)
-		"staff":
-			part.call(Vector3(0.11, 0.42, 0.11), -0.32, 1.55, 0.12, stone, -0.4)
-			w.rod(at.call(-0.4, 0.25, 0.3), at.call(-0.4, 2.55, 0.3), 0.03, Color("d8d2c6"))
-			part.call(Vector3(0.11, 0.4, 0.11), 0.32, 1.5, 0.12, stone, -0.5)
-			part.call(Vector3(0.08, 0.06, 0.32), 0.36, 1.32, 0.36, shade) # the fish
-		"flame":
-			part.call(Vector3(0.11, 0.45, 0.11), -0.32, 1.95, 0.12, stone, -0.3)
-			var flame := SphereMesh.new()
-			flame.radius = 0.1
-			flame.height = 0.32
-			w._mesh(flame, at.call(-0.34, 2.35, 0.25), stone)
-			part.call(Vector3(0.11, 0.4, 0.11), 0.3, 1.5, 0.12, stone, -0.5)
-			part.call(Vector3(0.26, 0.05, 0.2), 0.32, 1.34, 0.32, shade) # the book
-		"prayer":
-			for side in [-1.0, 1.0]:
-				part.call(Vector3(0.11, 0.42, 0.11), side * 0.24, 1.58, 0.13, stone, -0.9, -side * 0.4)
-			part.call(Vector3(0.1, 0.22, 0.08), 0.0, 1.72, 0.3, stone)
-		"crown":
-			for side in [-1.0, 1.0]:
-				part.call(Vector3(0.11, 0.45, 0.11), side * 0.3, 1.98, 0.1, stone, -0.25, side * 0.2)
-			_cylinder(0.14, 0.12, at.call(0.0, 2.38, 0.2), shade, 10, 0.16)
-		"roses":
-			for side in [-1.0, 1.0]:
-				part.call(Vector3(0.11, 0.4, 0.11), side * 0.26, 1.5, 0.14, stone, -0.9, -side * 0.3)
-			for k in 5:
-				var rose := SphereMesh.new()
-				rose.radius = 0.06
-				rose.height = 0.1
-				w._mesh(rose, at.call((k - 2) * 0.07, 1.4 + (k % 2) * 0.05, 0.3), shade)
-		_: # the guardian angel: one hand raised, the other on the shoulder of a child beside it
-			part.call(Vector3(0.11, 0.42, 0.11), -0.33, 1.95, 0.08, stone, -0.2)
-			part.call(Vector3(0.11, 0.42, 0.11), 0.34, 1.5, 0.15, stone, -0.6, 0.3)
-			_cylinder(0.17, 0.7, at.call(0.5, 0.22 + 0.35, 0.3), stone, 10, 0.12)
-			part.call(Vector3(0.24, 0.26, 0.16), 0.5, 1.05, 0.3, stone)
-			var child := SphereMesh.new()
-			child.radius = 0.09
-			child.height = 0.2
-			w._mesh(child, at.call(0.5, 1.28, 0.31), stone)
+## A square block tapering from half width `low` to `high`: a moulding's slope.
+func _taper(at: Vector2, y0: float, y1: float, low: float, high: float, made: Material) -> void:
+	var slope := _cylinder(low * sqrt(2.0), y1 - y0, Vector3(at.x, (y0 + y1) / 2.0, at.y), made, 4, high * sqrt(2.0))
+	slope.rotation.y = PI / 4.0
+
+## A pedestal of pale stone (the close view in "epiphany begin, facing the campus" and 153055): a
+## plinth and its sloped base moulding, a die with a sunk panel on every face, the dark plaque and the
+## dark band over it in the one to the road, a cornice stepping out to a thick slab, a low block on
+## top; rain streaks under the slab.
+func _pedestal(at: Vector2, north: bool) -> void:
+	var stone: Material = w.material("stucco", Color("ece6d9"))
+	var trim: Material = w.material("stucco", Color("f7f1e4"))
+	var sunk: Material = w.material("stucco", Color("d3ccbd"))
+	var bronze: Material = w.material("plain", Color("3a3d40"))
+	var letters: Material = w.material("plain", Color("5b5f62"))
+	var y := LAWN_Y
+	_block(at.x - 0.86, at.x + 0.86, y - 0.1, y + 0.2, at.y - 0.86, at.y + 0.86, stone)
+	_block(at.x - 0.79, at.x + 0.79, y + 0.2, y + 0.3, at.y - 0.79, at.y + 0.79, trim)
+	_taper(at, y + 0.3, y + 0.4, 0.76, 0.66, stone)
+	# The die: its core is the panels' sunk ground, the corners and rails stand proud of it.
+	_block(at.x - 0.6, at.x + 0.6, y + 0.4, y + 1.6, at.y - 0.6, at.y + 0.6, sunk)
+	for cx in [-1.0, 1.0]:
+		for cz in [-1.0, 1.0]:
+			_block(at.x + cx * 0.46, at.x + cx * 0.645, y + 0.4, y + 1.6, at.y + cz * 0.46, at.y + cz * 0.645, stone)
+	for rail in [Vector2(0.4, 0.55), Vector2(1.45, 1.6)]:
+		_block(at.x - 0.645, at.x + 0.645, y + rail.x, y + rail.y, at.y - 0.645, at.y + 0.645, stone)
+	# The cornice.
+	_taper(at, y + 1.6, y + 1.67, 0.65, 0.73, trim)
+	_block(at.x - 0.75, at.x + 0.75, y + 1.67, y + 1.71, at.y - 0.75, at.y + 0.75, sunk)
+	_block(at.x - 0.83, at.x + 0.83, y + 1.71, y + 1.82, at.y - 0.83, at.y + 0.83, trim)
+	_block(at.x - 0.7, at.x + 0.7, y + 1.82, y + PEDESTAL_TOP, at.y - 0.7, at.y + 0.7, stone)
+	# The plaque in the panel to the road, its lines of letters, the dark band over it.
+	var side := 1.0 if north else -1.0
+	var face: float = at.y + side * 0.6
+	_block(at.x - 0.36, at.x + 0.36, y + 0.62, y + 1.24, face - 0.02, face + 0.02, bronze)
+	_block(at.x - 0.44, at.x + 0.44, y + 1.31, y + 1.42, face - 0.02, face + 0.02, w.material("plain", Color("6a675f")))
+	for k in 6:
+		var half := 0.28 if k % 3 != 2 else 0.17
+		_block(at.x - half, at.x + half, y + 1.13 - k * 0.08, y + 1.155 - k * 0.08, face - 0.024, face + 0.024, letters)
+	var random := RandomNumberGenerator.new()
+	random.seed = 7300 + roundi(at.x * 7.0 + at.y)
+	for normal: Vector3 in [Vector3(0, 0, side), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+		for k in 3:
+			var along := random.randf_range(-0.55, 0.55)
+			var spot := Vector3(at.x, y + 1.6, at.y) + normal * 0.65 + Vector3(normal.z, 0, -normal.x) * along
+			w.streak(spot, random.randf_range(0.12, 0.3), normal, random.randf_range(0.4, 1.0))
 
 ## Stone benches with scroll legs on the lawns, facing the road.
 func _benches() -> void:
