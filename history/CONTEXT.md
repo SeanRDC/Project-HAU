@@ -1,6 +1,6 @@
 # Project Context
 
-**Graphics polish, step 2: the side entrance, and the campus standard, 2026-12-24.** Rotonda 2, the flag circle, the walk, the gatehouse, the colonnade and the fence rebuilt from their photos in the Epiphany's style, waiting for Sean's review (branch `polish-side-entrance`). **That style is now the rule for all further work:** "The campus standard" in `docs/godot-art-style.md`, built from the shared parts in `campus_kit.gd`; the `campus_standard` check fails when an area does not follow it. The 17 areas from before are listed in `BEFORE_STANDARD` until they are redone. The bronze angel is a stand-in until there are photos. See `sessions/2026-12-24-side-entrance-polish.md`.
+**Graphics polish, step 2: the side entrance, and the campus standard, 2026-12-24.** Rotonda 2, the flag circle, the walk, the gatehouse, the colonnade and the fence rebuilt from their photos in the Epiphany's style; approved by Sean and on `main`. **Next: HAU Boulevard** (`areas/middle_road.gd`), see "Next session: start here" in the session file. **That style is now the rule for all further work:** "The campus standard" in `docs/godot-art-style.md`, built from the shared parts in `campus_kit.gd`; the `campus_standard` check fails when an area does not follow it. The 17 areas from before are listed in `BEFORE_STANDARD` until they are redone. The bronze angel is a stand-in until there are photos. See `sessions/2026-12-24-side-entrance-polish.md`.
 
 **Graphics polish, step 1: the Epiphany of Angels, 2026-12-23.** The Epiphany redone from its photos as the trial for a polish of the whole campus: eight angels sculpted in Blender, octagon pavers and the seal, the carved gate, spreading trees and heliconia beds, the covered walks under red-brown sheet roofs, a clearer 4:30 PM, clouds, and haze that turns the bare ground behind into sky. Sean approved it on 2026-12-24 (the angels are fine until he has photos or scans); its trees, light, haze and clouds are the whole campus's since. The other areas follow one at a time, each with a before and after. No background scenery past the fence (Sean). The reserved plots' names and outlines are hidden in play; F3 shows them. Most views are 2 to 6 fps faster, the Sto. Rosario Gate about 2 slower. See `sessions/2026-12-23-epiphany-polish.md`.
 
@@ -542,6 +542,7 @@ See `src/README.md` for the URL shortcuts that jump to any scene, position and t
 * **University permission** for using the HAU name and likeness has not been asked for yet.
 
 ## Planned Next
+* **Graphics polish, step 3: HAU Boulevard** (Sean, 2026-12-24), in the campus standard. The steps are under "Next session: start here" in `sessions/2026-12-24-side-entrance-polish.md`. One area at a time, each stopping for his review.
 See `sessions/2026-10-12-minimap-teleport-and-plans.md` for the details.
 * **Photo trip, Tuesday 2026-10-13.** The shot list is in that session file. Fix the maps from the photos afterwards, Main Gate first.
 * **Characters easier to tell apart.** One signature feature each (hair, glasses, build, accessories), then talking and idle animations. Trisha, Bea, Kath and Ella currently look almost the same.

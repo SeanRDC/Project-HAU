@@ -1,6 +1,7 @@
 # 2026-12-24: The side entrance in the Epiphany's style, and the campus standard
 
-**Who:** Sean, with Claude Code. Branch `polish-side-entrance`, from `polish-epiphany`.
+**Who:** Sean, with Claude Code. Sean approved it the same day and had it pushed to `main`, together with
+the Epiphany's polish (both branches are in it).
 
 ## What was asked
 
@@ -46,9 +47,33 @@
 
 ## Left unfinished / known problems
 
-- Sean's review of the side entrance.
 - Photos or scans of the eight angels, and photos of the bronze angel.
 - The other 17 areas still have their old look; the boulevard and the Main Building's grounds border the
   side entrance and now stand out.
 - SFJ and St. Martha stay reserved plots, so the ground behind Rotonda 2 is bare up to
   the haze.
+
+## Next session: start here
+
+**HAU Boulevard is next** (Sean, 2026-12-24): `areas/middle_road.gd`, brought to the campus standard.
+
+1. New branch from `main` (`polish-boulevard`). Read "The campus standard" in `docs/godot-art-style.md`.
+2. Look through the 16 photos in `assets/images/buildings/hau boulevard/` again, and "SFJ AND FOUNTAIN SIDE
+   VIEW.jpg" for the west end.
+3. "Before" pictures from fast travel's boulevard places (F1: both sides, the covered walkway, the angel
+   fountain) at 8:00, 12:00, 16:30 and 21:00.
+4. Rebuild it part by part from `campus_kit.gd`, one commit each: the lanes, kerbs and paint; the open walks'
+   octagon pavers (their wear, joints, edging); the hedge strips, median and shrub beds (`hedges`,
+   `clipped_tree`, `ground_cover`, `_bush`); the trees (`_spreading_tree`, `royal_palms`); both covered
+   walkways (pillars, slatted roofs, benches); lampposts, poles, urns, signs and bins; the angel fountain's
+   basin (`water`, `jets`; the statue itself stays).
+5. Known faults to fix there, from the first look round the campus: palm fronds floating without a trunk near
+   the boulevard and the fountain, and covered walkway posts left standing without their roof by a cut.
+6. Keep `walkable`, `blocked`, `floor_height` and the names the checks and fade groups use
+   (`NORTH_GROUP`, `SOUTH_GROUP`, `STATUE_NAME`). When it is done take `middle_road` off
+   `BEFORE_STANDARD`.
+7. Frames a second to keep (Vega 8, 16:30): Main Building side 32, PGN side 33, covered walkway 117, angel
+   fountain 43, Student Center's west end 35.
+8. Then stop for Sean's before and after review.
+
+After it, suggested: the Main Building's front and grounds.
