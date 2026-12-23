@@ -188,7 +188,7 @@ func set_hour(value: float, is_night: bool, preset := {}) -> void:
 	}
 	_place_shafts()
 
-## Other values for the hour where the light differs from place to place (aps.gd _light_here).
+## Other values for the hour where a view needs them (aps.gd _haze_here).
 func relight(values: Dictionary) -> void:
 	_base.merge(values, true)
 

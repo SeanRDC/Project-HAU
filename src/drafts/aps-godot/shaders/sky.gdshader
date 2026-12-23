@@ -19,7 +19,7 @@ uniform bool free_look = false;
 // The game's views: the height on the screen (0 the bottom) where the ground ends and the sky starts.
 uniform float horizon_at = 0.05;
 // Fair-weather clouds over the screen, drifting slowly (0: none).
-uniform float cloud_cover = 0.0;
+uniform float cloud_cover = 1.0;
 uniform vec3 cloud_light : source_color = vec3(1.0);
 uniform vec3 cloud_shade : source_color = vec3(0.72, 0.78, 0.84);
 // Their shapes (aps.gd _cloud_noise): broad heaps, and the rounded lumps standing out of them.

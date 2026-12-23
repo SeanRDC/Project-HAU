@@ -967,21 +967,24 @@ func _update_camera(delta: float) -> void:
 	sun.directional_shadow_max_distance = distance + 45.0
 	environment.fog_depth_begin = distance + 14.0
 	environment.fog_depth_end = distance + 170.0
-	# Behind the Epiphany nothing is built yet: the bare ground there goes into the haze and ends where
-	# it is all haze, so the sky stands right behind the covered walk and the gate. (Not zoomed far
-	# out over the campus, nor from the free cam.)
-	var haze := epiphany * (1.0 - smoothstep(60.0, 100.0, shown_width))
+	# Where nothing is built behind an area, the bare ground goes into the haze and ends where it is all
+	# haze, so the sky stands right behind what is built. (Not zoomed far out over the campus.)
+	var ends := _open_ends(focus)
+	var open := 0.0
+	for end in ends:
+		open += end[0]
+	var haze := minf(open, 1.0) * (1.0 - smoothstep(60.0, 100.0, shown_width))
 	var far := 240.0
 	var horizon_at := 0.05
 	if haze > 0.0:
-		var ranges := []
-		for line in [0, 1]:
-			var north := (Vector3(focus.x, 0.0, Epiphany.HAZE_NORTH[line]) - camera.position).dot(forward)
-			var west := (Vector3(Epiphany.HAZE_WEST[line], 0.0, focus.z) - camera.position).dot(forward)
-			ranges.append(lerpf(north, west, epi_west))
-		environment.fog_depth_begin = lerpf(environment.fog_depth_begin, ranges[0], haze)
-		environment.fog_depth_end = lerpf(environment.fog_depth_end, ranges[1], haze)
-		far = lerpf(far, ranges[1] + 0.5, haze)
+		var begins := 0.0
+		var stops := 0.0
+		for end in ends:
+			begins += end[0] / open * (Vector3(end[1].x, 0.0, end[1].y) - camera.position).dot(forward)
+			stops += end[0] / open * (Vector3(end[2].x, 0.0, end[2].y) - camera.position).dot(forward)
+		environment.fog_depth_begin = lerpf(environment.fog_depth_begin, begins, haze)
+		environment.fog_depth_end = lerpf(environment.fog_depth_end, stops, haze)
+		far = lerpf(far, stops + 0.5, haze)
 		# The sky's gradient starts at the height on the screen where the ground ends.
 		var ahead_of := Vector3(forward.x, 0.0, forward.z).normalized()
 		var under := -0.2 - camera.position.y
@@ -990,9 +993,24 @@ func _update_camera(delta: float) -> void:
 	camera.far = far
 	edges.set_shader_parameter("haze", Vector2(environment.fog_depth_begin, environment.fog_depth_end) if haze > 0.5 else Vector2(1e5, 2e5))
 	sky_material.set_shader_parameter("horizon_at", horizon_at)
-	_light_here(snappedf(haze, 0.01))
+	_haze_here(snappedf(haze, 0.01))
 	student.face(camera)
 	_aim_sun()
+
+## The views that look past the last thing built: [how far each applies (0..1), the point on the ground
+## where the haze starts, the one where it is full and the ground stops]. An area gives its own two lines
+## (HAZE_...); move them out when something is built behind it.
+func _open_ends(focus: Vector3) -> Array:
+	var ends := []
+	var along := SideGate.fence_local(focus.x, focus.z).x
+	for end in [
+			[epiphany * (1.0 - epi_west), Vector2(focus.x, Epiphany.HAZE_NORTH[0]), Vector2(focus.x, Epiphany.HAZE_NORTH[1])],
+			[epiphany * epi_west, Vector2(Epiphany.HAZE_WEST[0], focus.z), Vector2(Epiphany.HAZE_WEST[1], focus.z)],
+			[rotonda, Vector2(focus.x, Rotonda.HAZE_NORTH[0]), Vector2(focus.x, Rotonda.HAZE_NORTH[1])],
+			[gate_view, SideGate.fence_world(along, SideGate.HAZE_LZ[0]), SideGate.fence_world(along, SideGate.HAZE_LZ[1])]]:
+		if end[0] > 0.001:
+			ends.append(end)
+	return ends
 
 # --- Time of day ---------------------------------------------------------------
 
@@ -1023,7 +1041,8 @@ func _aim_sun(force := false) -> void:
 
 ## The time-of-day presets (T steps through them): the sun's offset as seen from the APS
 ## front (`_aim_sun` turns it with the view), its colour and strength, the ambient fill,
-## haze, grade, glow, sky, the display's light and shade tints, cloud shadows, whether the
+## haze, grade, glow, sky, the display's light and shade tints, cloud shadows, the clouds' lit and
+## shaded colours, whether the
 ## lamps and lit windows are on, stars, the crickets, the light shafts' strength and the
 ## dawn mist.
 const PRESETS := {
@@ -1031,59 +1050,48 @@ const PRESETS := {
 		"ambient": "9aa4c8", "ambient_energy": 0.42, "fog": 1.0, "saturation": 0.96, "contrast": 1.02,
 		"glow": 0.55, "glow_threshold": 1.1, "top": "3f527f", "horizon": "f1b5a3", "ground": "5e6371",
 		"light_tint": "ffe9e4", "shade_tint": "d4daf2", "clouds": 0.35, "lamps": true, "stars": 0.3,
-		"crickets": false, "shafts": 0.06, "shaft_colour": "ffc9b0", "mist": 0.7},
-	8.0: {"label": "Morning · 8:00 AM", "sun_offset": Vector3(55, 44, 60), "sun": "ffce96", "energy": 1.08,
+		"crickets": false, "shafts": 0.06, "shaft_colour": "ffc9b0", "mist": 0.7, "cloud_light": "f9c9b6", "cloud_shade": "8f8fb4"},
+	8.0: {"label": "Morning · 8:00 AM", "sun_offset": Vector3(55, 44, 60), "sun": "ffdcae", "energy": 1.18,
 		"ambient": "b8bec6", "ambient_energy": 0.42, "fog": 0.6, "saturation": 1.05, "contrast": 1.04,
-		"glow": 0.25, "glow_threshold": 1.6, "top": "5d8aaf", "horizon": "edd3ae", "ground": "8a8a7c",
+		"glow": 0.25, "glow_threshold": 1.6, "top": "5597d2", "horizon": "e8e6dc", "ground": "8a8a7c",
 		"light_tint": "fff6e4", "shade_tint": "eceef4", "clouds": 0.85, "lamps": false, "stars": 0.0,
-		"crickets": false, "shafts": 0.085, "shaft_colour": "ffd59a", "mist": 0.15},
+		"crickets": false, "shafts": 0.085, "shaft_colour": "ffd59a", "mist": 0.15, "cloud_light": "fff6e6", "cloud_shade": "bcc8d8"},
 	# Noon is a clear, sunny Philippine midday: a strong white sun a little off overhead so
 	# the shadows still read, a blue sky fill in the shade, almost no haze.
 	12.0: {"label": "Noon · 12:00 PM", "sun_offset": Vector3(-55, 80, 34), "sun": "fff4de", "energy": 1.42,
 		"ambient": "a9bdd8", "ambient_energy": 0.32, "fog": 0.1, "saturation": 1.18, "contrast": 1.08,
-		"glow": 0.25, "glow_threshold": 1.6, "top": "3f86d0", "horizon": "bfdcf0", "ground": "8a8a7c",
+		"glow": 0.25, "glow_threshold": 1.6, "top": "3f86d0", "horizon": "cfe8f8", "ground": "8a8a7c",
 		"light_tint": "fff6e4", "shade_tint": "eceef4", "clouds": 0.5, "lamps": false, "stars": 0.0,
-		"crickets": false, "shafts": 0.045, "shaft_colour": "fff1d6", "mist": 0.0},
-	16.5: {"label": "Afternoon · 4:30 PM", "sun_offset": Vector3(-55, 44, 60), "sun": "ffce96", "energy": 1.08,
-		"ambient": "b8bec6", "ambient_energy": 0.42, "fog": 0.6, "saturation": 1.05, "contrast": 1.04,
-		"glow": 0.25, "glow_threshold": 1.6, "top": "5d8aaf", "horizon": "edd3ae", "ground": "8a8a7c",
-		"light_tint": "fff6e4", "shade_tint": "eceef4", "clouds": 0.85, "lamps": false, "stars": 0.0,
-		"crickets": false, "shafts": 0.085, "shaft_colour": "ffd59a", "mist": 0.0},
+		"crickets": false, "shafts": 0.045, "shaft_colour": "fff1d6", "mist": 0.0, "cloud_light": "ffffff", "cloud_shade": "b4c9e2"},
+	# The game's default: a mid-afternoon like the campus photos (about 3:30 PM), a white-gold sun, a
+	# clear blue sky filling the shade.
+	16.5: {"label": "Afternoon · 4:30 PM", "sun_offset": Vector3(-55, 44, 60), "sun": "ffe0b0", "energy": 1.3,
+		"ambient": "b4c6de", "ambient_energy": 0.5, "fog": 0.6, "saturation": 1.14, "contrast": 1.06,
+		"glow": 0.25, "glow_threshold": 1.6, "top": "3f8ad6", "horizon": "d2e9f7", "ground": "8a8a7c",
+		"light_tint": "fff7e6", "shade_tint": "eceef4", "clouds": 0.7, "lamps": false, "stars": 0.0,
+		"crickets": false, "shafts": 0.085, "shaft_colour": "ffd59a", "mist": 0.0, "cloud_light": "fff8ea", "cloud_shade": "b3c3d6"},
 	# Golden hour: the sun low in the west, deep warm light, long shadows, glowing edges,
 	# strong shafts and dust in them.
 	17.75: {"label": "Golden hour · 5:45 PM", "sun_offset": Vector3(-62, 17, 50), "sun": "ffa257", "energy": 1.2,
 		"ambient": "d6b08c", "ambient_energy": 0.36, "fog": 0.75, "saturation": 1.16, "contrast": 1.07,
 		"glow": 0.5, "glow_threshold": 1.15, "top": "6a84b6", "horizon": "ffbd76", "ground": "8a7862",
 		"light_tint": "fff0d6", "shade_tint": "e6d8d6", "clouds": 0.6, "lamps": false, "stars": 0.0,
-		"crickets": false, "shafts": 0.16, "shaft_colour": "ffb866", "mist": 0.0},
+		"crickets": false, "shafts": 0.16, "shaft_colour": "ffb866", "mist": 0.0, "cloud_light": "ffdca6", "cloud_shade": "cf957f"},
 	# Dusk: the sun just under the horizon, the sky orange to deep blue, the lamps and
 	# windows coming on, the first stars.
 	18.5: {"label": "Dusk · 6:30 PM", "sun_offset": Vector3(-62, 9, 50), "sun": "ff8e6e", "energy": 0.32,
 		"ambient": "7c86b6", "ambient_energy": 0.42, "fog": 0.8, "saturation": 1.0, "contrast": 1.04,
 		"glow": 0.8, "glow_threshold": 0.9, "top": "1f2d5c", "horizon": "e2896a", "ground": "3a3c4a",
 		"light_tint": "f4e4ea", "shade_tint": "cfd6f4", "clouds": 0.25, "lamps": true, "stars": 0.45,
-		"crickets": true, "shafts": 0.0, "shaft_colour": "ff9a70", "mist": 0.2},
+		"crickets": true, "shafts": 0.0, "shaft_colour": "ff9a70", "mist": 0.2, "cloud_light": "e8967a", "cloud_shade": "665a84"},
 	21.0: {"label": "Night · 9:00 PM", "sun_offset": Vector3(55, 58, 60), "sun": "a7bee5", "energy": 0.2,
 		"ambient": "6f86c2", "ambient_energy": 0.3, "fog": 0.6, "saturation": 1.05, "contrast": 1.04,
 		"glow": 0.9, "glow_threshold": 0.85, "top": "101c39", "horizon": "364566", "ground": "2a3040",
 		"light_tint": "e6eeff", "shade_tint": "c9d6ff", "clouds": 0.0, "lamps": true, "stars": 1.0,
-		"crickets": true, "shafts": 0.0, "shaft_colour": "ffd59a", "mist": 0.0},
+		"crickets": true, "shafts": 0.0, "shaft_colour": "ffd59a", "mist": 0.0, "cloud_light": "39446a", "cloud_shade": "20284a"},
 }
 
-## The light over one part of campus where it differs from the hour's own: here the Epiphany's, tried
-## there first. A mid-afternoon nearer the walk's photos (3:30 PM: a white-gold sun, a clear blue sky),
-## the golden hour left as it is; and the clouds' lit and shaded colours at every hour.
-const LOCAL_LIGHT := {
-	5.75: {"cloud_light": "f9c9b6", "cloud_shade": "8f8fb4"},
-	8.0: {"sun": "ffdcae", "energy": 1.18, "top": "5597d2", "horizon": "e8e6dc", "cloud_light": "fff6e6", "cloud_shade": "bcc8d8"},
-	12.0: {"horizon": "cfe8f8", "cloud_light": "ffffff", "cloud_shade": "b4c9e2"},
-	16.5: {"sun": "ffe0b0", "energy": 1.3, "ambient": "b4c6de", "ambient_energy": 0.5, "saturation": 1.14, "contrast": 1.06,
-		"top": "3f8ad6", "horizon": "d2e9f7", "light_tint": "fff7e6", "clouds": 0.7, "cloud_light": "fff8ea", "cloud_shade": "b3c3d6"},
-	17.75: {"cloud_light": "ffdca6", "cloud_shade": "cf957f"},
-	18.5: {"cloud_light": "e8967a", "cloud_shade": "665a84"},
-	21.0: {"cloud_light": "39446a", "cloud_shade": "20284a"},
-}
-var _local_weight := -1.0
+var _haze_weight := -1.0
 
 ## The clouds' shapes for sky.gdshader, made once: smooth heaps, or folded lumps.
 func _cloud_noise(lumps: bool) -> NoiseTexture2D:
@@ -1100,33 +1108,16 @@ func _cloud_noise(lumps: bool) -> NoiseTexture2D:
 	picture.noise = noise
 	return picture
 
-## Blends LOCAL_LIGHT in by `weight` (0..1), over the hour's preset.
-func _light_here(weight: float) -> void:
-	if weight == _local_weight:
+## Thickens the hour's fog by `weight` (0..1) until it is full at the haze's far end, where the ground
+## stops (_open_ends).
+func _haze_here(weight: float) -> void:
+	if weight == _haze_weight or atmosphere == null:
 		return
-	_local_weight = weight
-	var p: Dictionary = PRESETS[hour]
-	var q: Dictionary = p.merged(LOCAL_LIGHT.get(hour, {}), true)
-	var tone := func(key: String) -> Color:
-		return Color(p[key]).lerp(Color(q[key]), weight)
-	var amount := func(key: String) -> float:
-		return lerpf(p[key], q[key], weight)
-	sun.light_color = tone.call("sun")
-	environment.adjustment_saturation = amount.call("saturation")
-	var grade := display.material as ShaderMaterial
-	grade.set_shader_parameter("light_tint", tone.call("light_tint"))
-	edges.set_shader_parameter("clouds", amount.call("clouds"))
-	sky_material.set_shader_parameter("cloud_cover", weight)
-	sky_material.set_shader_parameter("cloud_light", Color(q.get("cloud_light", "ffffff")))
-	sky_material.set_shader_parameter("cloud_shade", Color(q.get("cloud_shade", "b9c6d6")))
-	if atmosphere:
-		atmosphere.relight({"sun": amount.call("energy"), "ambient": tone.call("ambient"), "ambient_energy": amount.call("ambient_energy"),
-			"contrast": amount.call("contrast"), "top": tone.call("top"), "horizon": tone.call("horizon"), "fog_color": tone.call("horizon"),
-			# (full at the haze's far end, where the ground stops)
-			"fog": lerpf(p.fog, 1.0, weight)})
+	_haze_weight = weight
+	atmosphere.relight({"fog": lerpf(PRESETS[hour].fog, 1.0, weight)})
 
 func _set_hour(value: float) -> void:
-	_local_weight = -1.0
+	_haze_weight = -1.0
 	hour = value if PRESETS.has(value) else 16.5
 	var p: Dictionary = PRESETS[hour]
 	var lamps: bool = p.lamps
@@ -1146,6 +1137,8 @@ func _set_hour(value: float) -> void:
 	sky_material.set_shader_parameter("horizon_color", horizon)
 	sky_material.set_shader_parameter("ground_color", Color(p.ground))
 	sky_material.set_shader_parameter("stars", p.stars)
+	sky_material.set_shader_parameter("cloud_light", Color(p.cloud_light))
+	sky_material.set_shader_parameter("cloud_shade", Color(p.cloud_shade))
 	environment.fog_light_color = horizon
 	var grade := display.material as ShaderMaterial
 	grade.set_shader_parameter("light_tint", Color(p.light_tint))

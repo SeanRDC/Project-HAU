@@ -76,6 +76,8 @@ const BUILT_NAME := "SideGate"
 ## Facing the gate the camera stands over the boulevard: everything further from the fence than
 ## this (past the circle's palms) is cut away.
 const CUT_LZ := 38.0
+## Past the fence nothing is built: the ground goes into the haze from here to here (lz).
+const HAZE_LZ: Array[float] = [-1.5, -14.0]
 
 # --- The gate strip (from 153008, 153020, 153024 and HAU SIDE GATE DESIGN.jpg) --------------------
 #

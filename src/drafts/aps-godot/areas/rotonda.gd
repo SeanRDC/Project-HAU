@@ -36,6 +36,8 @@ const LAMPS: Array[float] = [0.55, 1.9, 2.75, -2.2]
 const BUILT_NAME := "Rotonda2"
 ## Facing north at SFJ from the drive, everything nearer than this (z, past the rim) is cut away.
 const CUT_Z := 94.6
+## North of the drive nothing is built until SFJ is: the ground goes into the haze from here to here (z).
+const HAZE_NORTH: Array[float] = [71.0, 58.0]
 
 static func walkable(x: float, z: float) -> bool:
 	var p := Vector2(x, z)

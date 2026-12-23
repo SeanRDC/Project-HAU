@@ -495,9 +495,9 @@ its zone's turn.
 | Preset | Hour | Sun offset (x, y, z) | Sun colour | Energy | Ambient | Sky top / horizon | Grade light / shade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Dawn | 5:45 | (60, 16, 60) | `#ffb39a` | 0.5 | `#9aa4c8` × 0.42 | `#3f527f` / `#f1b5a3` + faint stars | `#ffe9e4` / `#d4daf2` |
-| Morning | 8:00 | (55, 44, 60) | `#ffce96` | 1.08 | `#b8bec6` × 0.42 | `#5d8aaf` / `#edd3ae` | `#fff6e4` / `#eceef4` |
-| Noon | 12:00 | (−55, 80, 34) | `#fff4de` | 1.42 | `#a9bdd8` × 0.32 | `#3f86d0` / `#bfdcf0` | `#fff6e4` / `#eceef4` |
-| Afternoon (default) | 16:30 | (−55, 44, 60) | `#ffce96` | 1.08 | `#b8bec6` × 0.42 | `#5d8aaf` / `#edd3ae` | `#fff6e4` / `#eceef4` |
+| Morning | 8:00 | (55, 44, 60) | `#ffdcae` | 1.18 | `#b8bec6` × 0.42 | `#5597d2` / `#e8e6dc` | `#fff6e4` / `#eceef4` |
+| Noon | 12:00 | (−55, 80, 34) | `#fff4de` | 1.42 | `#a9bdd8` × 0.32 | `#3f86d0` / `#cfe8f8` | `#fff6e4` / `#eceef4` |
+| Afternoon (default) | 16:30 | (−55, 44, 60) | `#ffe0b0` | 1.3 | `#b4c6de` × 0.5 | `#3f8ad6` / `#d2e9f7` | `#fff7e6` / `#eceef4` |
 | Golden hour | 17:45 | (−62, 17, 50) | `#ffa257` | 1.2 | `#d6b08c` × 0.36 | `#6a84b6` / `#ffbd76` | `#fff0d6` / `#e6d8d6` |
 | Dusk | 18:30 | (−62, 9, 50) | `#ff8e6e` | 0.32 | `#7c86b6` × 0.42 | `#1f2d5c` / `#e2896a` + stars 0.45 | `#f4e4ea` / `#cfd6f4` |
 | Night | 21:00 | (55, 58, 60) | `#a7bee5` | 0.2 | `#6f86c2` × 0.3 | `#101c39` / `#364566` + stars | `#e6eeff` / `#c9d6ff` |
@@ -511,19 +511,20 @@ Glow: intensity 0.25 by day (HDR threshold 1.6), 0.5 at golden hour (1.15), 0.55
 midday: fog density 0.1 (0.6 at other hours), saturation 1.18 and contrast 1.08
 (1.05 and 1.04 otherwise), so it never reads flat or hazy.
 
-**Light by place** (`LOCAL_LIGHT`, blended in by `_light_here()`): one part of campus can change some of
-the hour's values. So far only the Epiphany, a trial for the rest: 4:30 PM nearer its photos (sun
-`#ffe0b0` x 1.3, ambient `#b4c6de` x 0.5, saturation 1.14, contrast 1.06, sky `#3f8ad6` / `#d2e9f7`), a
-little clearer at 8:00 (sun `#ffdcae` x 1.18, sky `#5597d2` / `#e8e6dc`), the noon horizon `#cfe8f8`; golden
-hour, dusk, dawn and night keep the table's light. It also gives the clouds' lit and shaded colours
-for every hour.
+The afternoon is the campus standard since the Epiphany (2026-12): a clear mid-afternoon like the walk's
+photos, saturation 1.14, contrast 1.06. It is the same in every area; do not give an area its own light.
 
-**The haze behind it:** nothing is built past the Epiphany's covered walk and gate, so there the fog runs
-from `Epiphany.HAZE_NORTH[0]` (or `HAZE_WEST[0]`, facing the gate) to full at `[1]`, the camera's far
-plane stands just past that, and the sky's gradient starts at that height on the screen
-(`horizon_at`): bare ground turns into sky. Lines and cloud shadows fade over the same range (`haze` in
-`edges.gdshader`). Not zoomed out past 60 to 100 m, nor in the free cam. Move the lines out when St.
-Martha Hall is built.
+**Clouds** (`sky.gdshader`, every game view): hard-edged fair-weather clouds in four tones, drifting
+slowly, their lit and shaded colours per hour (`cloud_light`, `cloud_shade` in `PRESETS`).
+
+**The haze where nothing is built** (`_open_ends()` in `aps.gd`): a view that looks past the last thing built
+must not show an empty field, and no scenery is added there (Sean). The area gives two lines on the
+ground (`HAZE_...`: where the haze starts and where it is full), and the fog runs between them, the
+camera's far plane stands just past the second, and the sky's gradient starts at that height on the
+screen (`horizon_at`): bare ground turns into sky. Lines and cloud shadows fade over the same range
+(`haze` in `edges.gdshader`). Not zoomed out past 60 to 100 m. Used by the Epiphany (north and west),
+Rotonda 2 (north) and the side gate (over the fence). A new area at the campus's edge adds its row
+to `_open_ends()`; when something is built behind an area, move its lines out.
 
 Cloud shadows (in `edges.gdshader`): `clouds` 0.5 at noon (a clear day), 0.85 morning and afternoon,
 0 at night. Each pixel follows the ray towards the sun (`sun_dir`, set by `_aim_sun()`)
@@ -637,7 +638,7 @@ anything is wet or has specular other than glass.
 | `edges.gdshader` | A full-screen quad on the camera (render priority 127) reads depth and normals. It draws a dark line where something sits in front of a farther surface and lightens convex creases by one pixel, and lays the drifting cloud shadows (see Lighting). It is **multiplied** over the image, so lighting, fog and glow stay intact | `line_dark 0.32`, `crease_light 0.16`, `depth_gap 0.45`, `strength` 1.0 when the pixel scale > 1, 0.7 at native resolution; `clouds`, `sun_dir`, `wind`, `haze` (off by default) | The sky gets no lines. Don't add per-object outlines; this handles everything (the one exception: the 3D cutscene characters' black line, `outline.gdshader`) |
 | `weathering.gdshader` | A multiplied second pass (`next_pass`) on the `WEATHERED` wall materials: a stepped grime band at the foot of vertical faces and faint paint patches, in world space | `grime 0.22`, `grime_height 1.15`, `patches 0.06` | Don't paint dirt into the wall colours; this keeps every wall consistent |
 | `leaves.gdshader` | Alpha-cut foliage cards (leaves, grass, vines) that sway (shadows follow), are lit as a round volume and glow when backlit; edge-on cards fade out, and in orthographic views those faded away entirely are folded to a point in `vertex()`, so they cost nothing | `sway 0.045` (grass 0.03), `phase` per tree, `center` (crown middle; far below for grass), `roundness` (1.0 trees, 0.9 grass), `lumps` 0 (1.0 for clusters in a `MultiMesh`, 0.8 strap beds: each cluster also lights as its own clump, +12 % on top, -24 % and -40 % underneath in steps; its plant's middle comes from the instance's custom data), `edge_fade` (0.3, 0.1) (clusters (0.62, 0.34), strap beds (0.5, 0.25)), scissor 0.4, backlight 0.45 × leaf colour | Leaf images are procedural (`_leaf_material(seed, center)`), five greens from `#3a5650` to `#a8ab70`. Round normals are per pixel |
-| `sky.gdshader` | An orthographic camera sees one direction, so the sky grades over the screen instead. Lighting probes use a direction-based gradient. At night: stars in three tints and a range of brightnesses, the brightest (1 in ~1400) with a one-cell pixel cross, about half twinkling slowly (each at its own pace); a faint patchy Milky Way band with more stars in it; the moon (drawn ~4x real size) with a soft glow, dark patches and a darker limb, where the night light comes from; stars thin out near it and fade at the horizon. In the F2 free cam (`free_look`) it is laid out by direction on a cube of 512 cells a face, so it stays put as the camera turns; in the game views over the screen (2-px cells, the moon high on the right). Hashes avoid `sin()`, which streaks at large cell numbers on the GPU | `top_color`, `horizon_color`, `ground_color`, `horizon_at` (0.05), `cloud_cover` (0; 1 at the Epiphany: hard-edged fair-weather clouds in four tones, in 2-px cells, drifting slowly, their shapes from two seamless noise textures, `_cloud_noise`), `cloud_light`, `cloud_shade`, `stars` (set by `_set_hour`), `overcast` (the rain, from atmosphere.gd: hides the night sky), `free_look` (F2), `moon_dir` (set with the sun in `_aim_sun`) | |
+| `sky.gdshader` | An orthographic camera sees one direction, so the sky grades over the screen instead. Lighting probes use a direction-based gradient. At night: stars in three tints and a range of brightnesses, the brightest (1 in ~1400) with a one-cell pixel cross, about half twinkling slowly (each at its own pace); a faint patchy Milky Way band with more stars in it; the moon (drawn ~4x real size) with a soft glow, dark patches and a darker limb, where the night light comes from; stars thin out near it and fade at the horizon. In the F2 free cam (`free_look`) it is laid out by direction on a cube of 512 cells a face, so it stays put as the camera turns; in the game views over the screen (2-px cells, the moon high on the right). Hashes avoid `sin()`, which streaks at large cell numbers on the GPU | `top_color`, `horizon_color`, `ground_color`, `horizon_at` (0.05), `cloud_cover` (1: hard-edged fair-weather clouds in four tones, in 2-px cells, drifting slowly, their shapes from two seamless noise textures, `_cloud_noise`), `cloud_light`, `cloud_shade`, `stars` (set by `_set_hour`), `overcast` (the rain, from atmosphere.gd: hides the night sky), `free_look` (F2), `moon_dir` (set with the sun in `_aim_sun`) | |
 | `shaft.gdshader` | Light shafts under trees and the lamp reflections on wet ground: an additive card, brightest in the middle, fading at its edges and ends | `color`, `strength` (0.08) | Unshaded, no fog, never writes depth |
 | `display.gdshader` | Final grade on the enlarged image: shade towards `shade_tint`, light towards `light_tint`, soft vignette | `warmth 0.06`, `vignette 0.22`, tints from `_set_hour` | Keep this the only colour grade |
 | `manga.gdshader` | The opening's panels only (a canvas shader, not the world). A stand-in photo becomes pen and ink: Sobel edges as ink lines, deep shadow black, shadow diagonal hatching, mid-tones screentone dots, the rest paper | `ink` 1 (photos) or 0 (drawn panels: greyed onto the paper only), `paper #f4f1ea`, `pen #1c1b19`, `tone 4.0` px | Tone and hatching are in screen pixels, like real screentone. Keep it mostly paper: light lines, few blacks |
