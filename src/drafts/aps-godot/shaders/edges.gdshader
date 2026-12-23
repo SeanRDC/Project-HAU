@@ -9,6 +9,8 @@ render_mode unshaded, blend_mul, depth_draw_never, depth_test_disabled, cull_dis
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest;
 uniform float strength = 1.0;
+// Lines and cloud shadows go out between these two depths, where the ground goes into the haze.
+uniform vec2 haze = vec2(1e5, 2e5);
 uniform float line_dark = 0.32;
 uniform float crease_light = 0.16;
 uniform float depth_gap = 0.45;
@@ -88,6 +90,9 @@ void fragment() {
 			float cover = fbm(deck);
 			factor *= 1.0 - clouds * (0.1 * step(0.55, cover) + 0.09 * step(0.62, cover));
 		}
+	}
+	if (raw > 0.0) {
+		factor = mix(factor, 1.0, smoothstep(haze.x, haze.y, view_depth(SCREEN_UV, INV_PROJECTION_MATRIX)));
 	}
 	ALBEDO = vec3(factor);
 }

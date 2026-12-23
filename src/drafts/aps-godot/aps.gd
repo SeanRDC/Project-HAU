@@ -381,6 +381,8 @@ func _build_display() -> void:
 
 func _build_lighting() -> void:
 	sky_material.shader = preload("res://shaders/sky.gdshader")
+	sky_material.set_shader_parameter("cloud_heaps", _cloud_noise(false))
+	sky_material.set_shader_parameter("cloud_lumps", _cloud_noise(true))
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -965,6 +967,30 @@ func _update_camera(delta: float) -> void:
 	sun.directional_shadow_max_distance = distance + 45.0
 	environment.fog_depth_begin = distance + 14.0
 	environment.fog_depth_end = distance + 170.0
+	# Behind the Epiphany nothing is built yet: the bare ground there goes into the haze and ends where
+	# it is all haze, so the sky stands right behind the covered walk and the gate. (Not zoomed far
+	# out over the campus, nor from the free cam.)
+	var haze := epiphany * (1.0 - smoothstep(60.0, 100.0, shown_width))
+	var far := 240.0
+	var horizon_at := 0.05
+	if haze > 0.0:
+		var ranges := []
+		for line in [0, 1]:
+			var north := (Vector3(focus.x, 0.0, Epiphany.HAZE_NORTH[line]) - camera.position).dot(forward)
+			var west := (Vector3(Epiphany.HAZE_WEST[line], 0.0, focus.z) - camera.position).dot(forward)
+			ranges.append(lerpf(north, west, epi_west))
+		environment.fog_depth_begin = lerpf(environment.fog_depth_begin, ranges[0], haze)
+		environment.fog_depth_end = lerpf(environment.fog_depth_end, ranges[1], haze)
+		far = lerpf(far, ranges[1] + 0.5, haze)
+		# The sky's gradient starts at the height on the screen where the ground ends.
+		var ahead_of := Vector3(forward.x, 0.0, forward.z).normalized()
+		var under := -0.2 - camera.position.y
+		var last := (far - under * forward.y) / ahead_of.dot(forward)
+		horizon_at = lerpf(horizon_at, clampf(0.5 + (last * ahead_of.dot(up) + under * up.y) / view_metres.y, 0.0, 1.0), haze)
+	camera.far = far
+	edges.set_shader_parameter("haze", Vector2(environment.fog_depth_begin, environment.fog_depth_end) if haze > 0.5 else Vector2(1e5, 2e5))
+	sky_material.set_shader_parameter("horizon_at", horizon_at)
+	_light_here(snappedf(haze, 0.01))
 	student.face(camera)
 	_aim_sun()
 
@@ -1044,7 +1070,63 @@ const PRESETS := {
 		"crickets": true, "shafts": 0.0, "shaft_colour": "ffd59a", "mist": 0.0},
 }
 
+## The light over one part of campus where it differs from the hour's own: here the Epiphany's, tried
+## there first. A mid-afternoon nearer the walk's photos (3:30 PM: a white-gold sun, a clear blue sky),
+## the golden hour left as it is; and the clouds' lit and shaded colours at every hour.
+const LOCAL_LIGHT := {
+	5.75: {"cloud_light": "f9c9b6", "cloud_shade": "8f8fb4"},
+	8.0: {"sun": "ffdcae", "energy": 1.18, "top": "5597d2", "horizon": "e8e6dc", "cloud_light": "fff6e6", "cloud_shade": "bcc8d8"},
+	12.0: {"horizon": "cfe8f8", "cloud_light": "ffffff", "cloud_shade": "b4c9e2"},
+	16.5: {"sun": "ffe0b0", "energy": 1.3, "ambient": "b4c6de", "ambient_energy": 0.5, "saturation": 1.14, "contrast": 1.06,
+		"top": "3f8ad6", "horizon": "d2e9f7", "light_tint": "fff7e6", "clouds": 0.7, "cloud_light": "fff8ea", "cloud_shade": "b3c3d6"},
+	17.75: {"cloud_light": "ffdca6", "cloud_shade": "cf957f"},
+	18.5: {"cloud_light": "e8967a", "cloud_shade": "665a84"},
+	21.0: {"cloud_light": "39446a", "cloud_shade": "20284a"},
+}
+var _local_weight := -1.0
+
+## The clouds' shapes for sky.gdshader, made once: smooth heaps, or folded lumps.
+func _cloud_noise(lumps: bool) -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = 21
+	noise.frequency = 0.022 if lumps else 0.012
+	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED if lumps else FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 4 if lumps else 2
+	var picture := NoiseTexture2D.new()
+	picture.width = 512
+	picture.height = 512
+	picture.seamless = true
+	picture.noise = noise
+	return picture
+
+## Blends LOCAL_LIGHT in by `weight` (0..1), over the hour's preset.
+func _light_here(weight: float) -> void:
+	if weight == _local_weight:
+		return
+	_local_weight = weight
+	var p: Dictionary = PRESETS[hour]
+	var q: Dictionary = p.merged(LOCAL_LIGHT.get(hour, {}), true)
+	var tone := func(key: String) -> Color:
+		return Color(p[key]).lerp(Color(q[key]), weight)
+	var amount := func(key: String) -> float:
+		return lerpf(p[key], q[key], weight)
+	sun.light_color = tone.call("sun")
+	environment.adjustment_saturation = amount.call("saturation")
+	var grade := display.material as ShaderMaterial
+	grade.set_shader_parameter("light_tint", tone.call("light_tint"))
+	edges.set_shader_parameter("clouds", amount.call("clouds"))
+	sky_material.set_shader_parameter("cloud_cover", weight)
+	sky_material.set_shader_parameter("cloud_light", Color(q.get("cloud_light", "ffffff")))
+	sky_material.set_shader_parameter("cloud_shade", Color(q.get("cloud_shade", "b9c6d6")))
+	if atmosphere:
+		atmosphere.relight({"sun": amount.call("energy"), "ambient": tone.call("ambient"), "ambient_energy": amount.call("ambient_energy"),
+			"contrast": amount.call("contrast"), "top": tone.call("top"), "horizon": tone.call("horizon"), "fog_color": tone.call("horizon"),
+			# (full at the haze's far end, where the ground stops)
+			"fog": lerpf(p.fog, 1.0, weight)})
+
 func _set_hour(value: float) -> void:
+	_local_weight = -1.0
 	hour = value if PRESETS.has(value) else 16.5
 	var p: Dictionary = PRESETS[hour]
 	var lamps: bool = p.lamps
@@ -1385,6 +1467,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_zoom(target_width / 1.2)
 		KEY_MINUS, KEY_KP_SUBTRACT:
 			_set_zoom(target_width * 1.2)
+		KEY_F3:
+			_show_plots(not show_plots)
+			sound.select()
 		KEY_F11:
 			var full := get_window().mode == Window.MODE_FULLSCREEN
 			get_window().mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
@@ -1467,9 +1552,6 @@ func _process(delta: float) -> void:
 	# like the browser game, the student stands still while someone is talking
 	if npcs.talking_to != null:
 		direction = Vector2.ZERO
-		KEY_F3:
-			_show_plots(not show_plots)
-			sound.select()
 	student.move(right * direction.x - away * direction.y, _held([KEY_SHIFT]), delta, direction.x)
 	sound.indoor = World.floor_height(student.position.x, student.position.z, student.level()) >= 0.45 or hall > 0.5 or walkway > 0.5
 	_listen()
@@ -1558,6 +1640,9 @@ func _collect_cutaways() -> void:
 	var gym_node := scene.find_child("IHGym", false, false) as Node3D
 	_interior_lights = gym_node.get_node("InteriorLights")
 	_plot_labels = scene.find_children("Plot *", "Label3D", false, false)
+	_plot_marks = scene.find_children("Ground *", "Label3D", false, false)
+	_plot_marks.append(scene.get_node(Plots.OUTLINES))
+	_show_plots(false)
 	for group in GymInterior.cuts():
 		var items := []
 		var stack: Array[Node] = [gym_node.get_node(group)]
@@ -1648,10 +1733,7 @@ func _show_plots(on: bool) -> void:
 	for mark in _plot_marks:
 		(mark as Node3D).visible = on
 	for label in _plot_labels:
-	_plot_marks = scene.find_children("Ground *", "Label3D", false, false)
-	_plot_marks.append(scene.get_node(Plots.OUTLINES))
-	_show_plots(false)
-		(label as Label3D).visible = not _interior_lights.visible and not on_middle
+		(label as Label3D).visible = on
 
 func _cut_alpha(group: String) -> float:
 	for cut in _cutaways:

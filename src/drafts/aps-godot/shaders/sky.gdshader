@@ -16,6 +16,15 @@ uniform vec3 ground_color : source_color = vec3(0.40, 0.45, 0.41);
 uniform float stars = 0.0;
 uniform float overcast = 0.0;
 uniform bool free_look = false;
+// The game's views: the height on the screen (0 the bottom) where the ground ends and the sky starts.
+uniform float horizon_at = 0.05;
+// Fair-weather clouds over the screen, drifting slowly (0: none).
+uniform float cloud_cover = 0.0;
+uniform vec3 cloud_light : source_color = vec3(1.0);
+uniform vec3 cloud_shade : source_color = vec3(0.72, 0.78, 0.84);
+// Their shapes (aps.gd _cloud_noise): broad heaps, and the rounded lumps standing out of them.
+uniform sampler2D cloud_heaps : filter_linear, repeat_enable;
+uniform sampler2D cloud_lumps : filter_linear, repeat_enable;
 // Towards the moon: the night light's direction (set with the sun, so it matches the shadows).
 uniform vec3 moon_dir = vec3(-0.45, 0.55, -0.7);
 
@@ -49,6 +58,27 @@ float noise(vec3 p) {
 
 float clouds(vec3 p) {
 	return noise(p) * 0.55 + noise(p * 2.1) * 0.3 + noise(p * 4.3) * 0.15;
+}
+
+// How thick the clouds are at `p` (1 unit: the screen's height; y from the horizon up): banks low
+// over the horizon, single clouds higher up.
+float puffs(vec2 p) {
+	vec2 q = vec2(p.x * 0.29 - TIME * 0.00075, p.y * 0.55 + 0.13);
+	return texture(cloud_heaps, q).r * 0.7 + texture(cloud_lumps, q * 1.6).r * 0.3 - mix(0.56, 0.7, smoothstep(0.0, 0.75, p.y));
+}
+
+// A cloud drawn in flat tones like the rest of the picture, with a hard edge: bright where nothing
+// thicker stands above it towards the light, grey-blue in its folds and underneath.
+vec4 cloud(vec2 p) {
+	float here = puffs(p);
+	if (here < 0.0) {
+		return vec4(0.0);
+	}
+	float near = puffs(p + vec2(-0.008, 0.018));
+	float above = puffs(p + vec2(-0.02, 0.06));
+	float lit = clamp(0.78 + (here - near) * 7.0 + (here - above) * 2.2 - here * 1.1, 0.0, 1.0);
+	lit = floor(lit * 4.0 + 0.5) / 4.0;
+	return vec4(mix(cloud_shade, cloud_light * 1.3, lit), here < 0.012 ? 0.6 : 1.0);
 }
 
 bool bright_star(vec2 cell) {
@@ -159,9 +189,17 @@ void sky() {
 		COLOR = color;
 	} else {
 		float height = 1.0 - SCREEN_UV.y;
-		vec3 color = mix(horizon_color, top_color, smoothstep(0.05, 0.95, height));
+		vec3 color = mix(horizon_color, top_color, smoothstep(horizon_at, horizon_at + mix(0.9, 0.62, cloud_cover), height));
+		vec2 size = FRAGCOORD.xy / max(SCREEN_UV, vec2(0.0001));
 		if (clear > 0.0) {
-			color += night_on_screen(FRAGCOORD.xy, FRAGCOORD.xy / max(SCREEN_UV, vec2(0.0001)), height) * clear;
+			color += night_on_screen(FRAGCOORD.xy, size, height) * clear;
+		}
+		if (cloud_cover > 0.0) {
+			// in cells of two render pixels at full resolution, one when the picture is already coarse
+			float cell = size.y > 600.0 ? 2.0 : 1.0;
+			vec2 at = (floor(FRAGCOORD.xy / cell) + 0.5) * cell / size.y;
+			vec4 puff = cloud(vec2(at.x, 1.0 - at.y - horizon_at));
+			color = mix(color, puff.rgb, puff.a * cloud_cover * (1.0 - 0.85 * overcast) * smoothstep(0.0, 0.06, height - horizon_at));
 		}
 		COLOR = color;
 	}

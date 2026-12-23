@@ -188,6 +188,10 @@ func set_hour(value: float, is_night: bool, preset := {}) -> void:
 	}
 	_place_shafts()
 
+## Other values for the hour where the light differs from place to place (aps.gd _light_here).
+func relight(values: Dictionary) -> void:
+	_base.merge(values, true)
+
 func _weather(delta: float) -> void:
 	if auto_weather and _clock >= _next_change:
 		set_weather(_pick_weather())
