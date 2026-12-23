@@ -1839,7 +1839,9 @@ func _cluster_mesh(size: float) -> ArrayMesh:
 	_cluster_meshes[size] = commit(tool)
 	return _cluster_meshes[size]
 
-## Clusters at `spots` (each [place, scale, its plant's middle]) as one MultiMesh.
+## Clusters at `spots` (each [place, scale, its plant's middle]) as one MultiMesh. They cast no shadow
+## themselves (hundreds of small cards in the sun's 8192 map cost more than drawing the tree): the
+## plant adds a few large casters instead (`_shade_layers`, or a plain round body for a bush).
 func _clusters(spots: Array, size: float, made: ShaderMaterial, random: RandomNumberGenerator) -> void:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -1855,8 +1857,37 @@ func _clusters(spots: Array, size: float, made: ShaderMaterial, random: RandomNu
 	var plant := MultiMeshInstance3D.new()
 	plant.multimesh = multi
 	plant.material_override = made
-	plant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	plant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(plant)
+
+const SHADE_CARD := 2.7
+
+## What a spreading tree's crown casts: for every leaf layer (`pads`: [middle, reach]) one level card of
+## many leaves and one upright, seen only by the sun, so the shade on the ground stays dappled.
+func _shade_layers(pads: Array, colors: Array[Color], random: RandomNumberGenerator) -> void:
+	var made := _sprig_material(colors, SHADE_CARD, 10, 5, 250, 0)
+	for pad in pads:
+		var size: float = pad[1] * 2.5 / SHADE_CARD
+		var turn := random.randf() * TAU
+		for tilt in [-PI / 2.0 + 0.25, 0.0]:
+			var card := MeshInstance3D.new()
+			card.mesh = _shade_mesh()
+			card.material_override = made
+			card.transform = Transform3D((Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tilt)).scaled(Vector3.ONE * size), pad[0])
+			card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			root.add_child(card)
+
+## One upright card with the first of its material's four pictures.
+func _shade_mesh() -> ArrayMesh:
+	if not _cluster_meshes.has("shade"):
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tool.set_normal(Vector3.BACK)
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			tool.set_uv(Vector2(0.25 + corner.x * 0.25, 0.25 - corner.y * 0.25))
+			tool.add_vertex(Vector3(corner.x, corner.y, 0.0) * SHADE_CARD / 2.0)
+		_cluster_meshes["shade"] = commit(tool)
+	return _cluster_meshes["shade"]
 
 ## A tapering limb through the points, added to a surface.
 static func _limb(tool: SurfaceTool, points: Array[Vector3], radii: Array[float], sides := 8) -> void:
@@ -1925,6 +1956,7 @@ func _spreading_tree(at: Vector3, height: float, seed_value: int, colors: Array[
 			var lift: float = pad[1] * (0.42 - 0.55 * r / pad[1]) + random.randf_range(-0.12, 0.12)
 			spots.append([pad[0] + Vector3(cos(a * 2.4) * r, lift, sin(a * 2.4) * r), random.randf_range(0.8, 1.12), middle - Vector3(0, height * 0.08, 0)])
 	_clusters(spots, 1.3, _sprig_material(colors, 1.3, 10, 4, 62, seed_value % 3), random)
+	_shade_layers(pads, colors, random)
 
 ## A bush or a run of wild hedge: small-leaved clusters over a rounded body `size` (width, height, depth).
 func _bush(at: Vector3, size: Vector3, seed_value: int, colors: Array[Color] = BUSH_GREENS) -> void:
@@ -1942,6 +1974,14 @@ func _bush(at: Vector3, size: Vector3, seed_value: int, colors: Array[Color] = B
 		var grown := random.randf_range(0.82, 1.06)
 		spots.append([middle + Vector3(out.x * (size.x / 2.0 - 0.18), out.y * (size.y * 0.62 - 0.15), out.z * (size.z / 2.0 - 0.18)) * grown, random.randf_range(0.8, 1.15), middle - Vector3(0, size.y * 0.3, 0)])
 	_clusters(spots, 0.62, _sprig_material(colors, 0.62, 5, 3, 46, seed_value % 2), random)
+	var body := SphereMesh.new()
+	body.radius = 0.5
+	body.height = 1.0
+	body.radial_segments = 10
+	body.rings = 5
+	var shade := _mesh(body, middle, material("plain", colors[1]))
+	shade.scale = size * Vector3(0.88, 1.05, 0.88)
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 ## A bed of strap-leaved plants (heliconias, birds of paradise): `places` of [foot, scale], one
 ## MultiMesh, three drawn plants shared between them.
@@ -1969,7 +2009,7 @@ func _strap_bed(places: Array, width: float, height: float, seed_value: int, col
 		var bed := MultiMeshInstance3D.new()
 		bed.multimesh = multi
 		bed.material_override = made
-		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(bed)
 
 ## Fallen leaves lying about: `places` as one MultiMesh of small curled cards in yellows and browns.

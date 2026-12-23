@@ -40,6 +40,13 @@ void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	clump = MODEL_MATRIX[3].xyz;
 	middle = INSTANCE_CUSTOM.w > 0.5 ? clump + INSTANCE_CUSTOM.xyz : center;
+	// A card so far edge-on that fragment() would fade every leaf on it under the scissor (0.4 is
+	// reached 43 % of the way up the fade) is folded to a point here, so it costs nothing to draw.
+	// (Orthographic views only: the game's and the sun's. The free cam sees each corner differently.)
+	vec3 facing = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	if (PROJECTION_MATRIX[3][3] > 0.5 && abs(dot(facing, INV_VIEW_MATRIX[2].xyz)) < mix(edge_fade.y, edge_fade.x, 0.42)) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {
