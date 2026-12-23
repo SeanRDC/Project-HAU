@@ -126,7 +126,7 @@ const GROUND_SHADER := preload("res://shaders/ground_wear.gdshader")
 const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile": "d6d1c3",
 	"brick": "a7957b", "wood": "8b6b4e", "glass": "455965", "metal": "8c9b9e", "grass": "7c8a5f",
 	"dirt": "9a8566", "pavers": "a69b8d", "floor": "d9bfa9", "ledge": "8a7d6a",
-	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "9a5a41", "stripes": "e9e1cc",
+	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "925f49", "stripes": "e9e1cc",
 	"octagon": "9f5a45", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
 	"diamond": "ebe3d3", "herringbone": "5f5c55"}
 
@@ -949,9 +949,9 @@ func _texture(kind: String) -> Texture2D:
 			# burn, some gone dark with moss.
 			for row in 8:
 				for column in 16:
-					var tone: Color = [Color("a4614a"), Color("965440"), Color("8c4d3a"), Color("ab6d52")][random.randi_range(0, 3)]
+					var tone: Color = [Color("9d6852"), Color("8f5b46"), Color("83523f"), Color("a5765c")][random.randi_range(0, 3)]
 					if random.randf() < 0.1:
-						tone = Color("6f4335")
+						tone = Color("6a4638")
 					var x := column * 8
 					var y := row * 16
 					_rect(image, x, y, 8, 16, tone)
@@ -1790,6 +1790,7 @@ const STRAP_GREENS: Array[Color] = [Color("1a2f1f"), Color("254228"), Color("345
 
 var _sprigs := {} # colours, size and leaf -> its material
 var _cluster_meshes := {}
+var _frond_picture: Image # (campus_kit.gd royal_palms)
 
 ## Four sprigs of drawn leaves in one picture (2 x 2), each `metres` across at the sprites' density:
 ## every leaf `long` x `wide` px, pointing out from the sprig's middle and drooping, the dark ones

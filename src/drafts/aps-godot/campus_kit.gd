@@ -78,6 +78,34 @@ func rod(from: Vector3, to: Vector3, radius: float, color: Color) -> void:
 func taper(at: Vector2, y0: float, y1: float, low: float, high: float, made: Material) -> void:
 	cylinder(low * sqrt(2.0), y1 - y0, Vector3(at.x, (y0 + y1) / 2.0, at.y), made, 4, high * sqrt(2.0), Basis(Vector3.UP, PI / 4.0))
 
+## A solid of one outline (x along, y up) `width` thick across z at `at`, turned by `spin`: a stair's
+## cheek, a sloped coping.
+func prism(outline: PackedVector2Array, width: float, at: Vector3, made: Material, spin := 0.0) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var put := func(a: Vector3, b: Vector3, c: Vector3, normal: Vector3) -> void:
+		tool.set_normal(normal)
+		for p in ([a, b, c] if (b - a).cross(c - a).dot(normal) < 0.0 else [a, c, b]):
+			tool.add_vertex(p)
+	var half := Vector3(0, 0, width / 2.0)
+	var flat := Geometry2D.triangulate_polygon(outline)
+	for i in range(0, flat.size(), 3):
+		var tri := []
+		for k in 3:
+			var p := outline[flat[i + k]]
+			tri.append(Vector3(p.x, p.y, 0))
+		put.call(tri[0] + half, tri[1] + half, tri[2] + half, Vector3.BACK)
+		put.call(tri[0] - half, tri[1] - half, tri[2] - half, Vector3.FORWARD)
+	var turning := 1.0 if Geometry2D.is_polygon_clockwise(outline) else -1.0
+	for i in outline.size():
+		var a := Vector3(outline[i].x, outline[i].y, 0)
+		var next := outline[(i + 1) % outline.size()]
+		var b := Vector3(next.x, next.y, 0)
+		var out := Vector3(-(b.y - a.y), b.x - a.x, 0).normalized() * turning
+		put.call(a - half, b - half, b + half, out)
+		put.call(a - half, b + half, a + half, out)
+	mesh(w.commit(tool), at, made, Basis(Vector3.UP, spin))
+
 ## A turned shape: rings of (height, radius) from the foot up, `flutes` shallow grooves round it where
 ## the ring says so (its third value, 0..1).
 func turned(at: Vector3, rings: Array[Vector3], made: Material, flutes := 0, sides := 24) -> MeshInstance3D:
@@ -380,6 +408,15 @@ func pier(at: Vector2, half: float, foot: float, height: float, plinth := 0.37) 
 	block(at.x - half, at.x + half, plinth, height - 0.35, at.y - half, at.y + half, stone)
 	block(at.x - half - 0.07, at.x + half + 0.07, height - 0.35, height - 0.2, at.y - half - 0.07, at.y + half + 0.07, trim)
 	block(at.x - half - 0.12, at.x + half + 0.12, height - 0.2, height, at.y - half - 0.12, at.y + half + 0.12, stone)
+
+## A hanging chain from a to b, sagging `sag` in the middle, its links in two rusty tones.
+func chain(a: Vector3, b: Vector3, sag: float) -> void:
+	var before := a
+	for k in range(1, 11):
+		var t := k / 10.0
+		var next := a.lerp(b, t) + Vector3(0, -sag * 4.0 * t * (1.0 - t), 0)
+		rod(before, next, 0.013, Color("6f5645") if k % 2 else Color("4b3d35"))
+		before = next
 
 # --- Covered walks ----------------------------------------------------------------------------
 
@@ -694,11 +731,11 @@ func royal_palms(places: Array, seed_value: int, rope := true) -> void:
 		var lean := Vector3(random.randf_range(-0.16, 0.16), 0, random.randf_range(-0.16, 0.16))
 		var axis := func(y: float) -> Vector3: return at + lean * pow(y / height, 2.0) + Vector3(0, y, 0)
 		var thick := func(y: float) -> float:
-			return 0.2 + 0.13 * exp(-y * 2.2) + 0.025 * sin(PI * clampf(y / height, 0.0, 1.0)) - 0.05 * smoothstep(0.75, 1.0, y / height)
+			return 0.175 + 0.13 * exp(-y * 2.2) + 0.025 * sin(PI * clampf(y / height, 0.0, 1.0)) - 0.05 * smoothstep(0.75, 1.0, y / height)
 		var y := -0.1
 		var shade := 0.0
 		while y < height:
-			var next := minf(y + random.randf_range(0.2, 0.36), height)
+			var next := minf(y + random.randf_range(0.28, 0.5), height)
 			shade = random.randf_range(-0.05, 0.05)
 			var tone := Color("5b5146").lerp(Color("aaa295"), smoothstep(1.0, height * 0.62, y))
 			_tube(tool, axis.call(y), axis.call(next), float(thick.call(y)) + 0.012, thick.call(next), tone.lightened(shade) if shade > 0.0 else tone.darkened(-shade), tone)
@@ -740,26 +777,26 @@ func royal_palms(places: Array, seed_value: int, rope := true) -> void:
 
 ## A tapering ring of eight faces between two points, coloured from foot to top.
 static func _tube(tool: SurfaceTool, a: Vector3, b: Vector3, low: float, high: float, foot: Color, top: Color) -> void:
-	for k in 10:
-		var p := Vector3(cos(TAU * k / 10.0), 0, sin(TAU * k / 10.0))
-		var q := Vector3(cos(TAU * (k + 1) / 10.0), 0, sin(TAU * (k + 1) / 10.0))
-		for corner in [[a + p * low, p, foot], [b + q * high, q, top], [a + q * low, q, foot], [a + p * low, p, foot], [b + p * high, p, top], [b + q * high, q, top]]:
+	for k in 8:
+		var p := Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0))
+		var q := Vector3(cos(TAU * (k + 1) / 8.0), 0, sin(TAU * (k + 1) / 8.0))
+		for corner in [[a + p * low, p, foot], [a + q * low, q, foot], [b + q * high, q, top], [a + p * low, p, foot], [b + q * high, q, top], [b + p * high, p, top]]:
 			tool.set_normal(corner[1])
 			tool.set_color(corner[2])
 			tool.add_vertex(corner[0])
 
 ## The white rope (its little lights) wound up a trunk from y0 to y1, `pitch` apart.
 static func _rope(tool: SurfaceTool, axis: Callable, thick: Callable, y0: float, y1: float, pitch: float) -> void:
-	var steps := ceili((y1 - y0) / pitch * 10.0)
+	var steps := ceili((y1 - y0) / pitch * 8.0)
 	tool.set_color(Color("f1eee6"))
 	for k in steps:
 		var corners := []
 		for end in 2:
-			var y := y0 + (k + end) * pitch / 10.0
-			var out := Vector3(cos(TAU * (k + end) / 10.0), 0, sin(TAU * (k + end) / 10.0))
+			var y := y0 + (k + end) * pitch / 8.0
+			var out := Vector3(cos(TAU * (k + end) / 8.0), 0, sin(TAU * (k + end) / 8.0))
 			for lift in [0.0, 0.038]:
 				corners.append([axis.call(y + lift) + out * (float(thick.call(y)) + 0.022), out])
-		for i in [0, 3, 2, 0, 1, 3]:
+		for i in [0, 2, 3, 0, 3, 1]:
 			tool.set_normal(corners[i][1])
 			tool.add_vertex(corners[i][0])
 
@@ -772,6 +809,19 @@ func _frond_mesh() -> ArrayMesh:
 		var line: Array = [] # [point, up]
 		var at := Vector3.ZERO
 		var pieces := 8
+		# The card is cut to the leaf: how far the leaflets reach at each cross line (0..1).
+		_frond_material()
+		var picture: Image = w._frond_picture
+		var reach: Array[float] = []
+		reach.resize(pieces + 1)
+		reach.fill(0.06)
+		for y in picture.get_height():
+			for x in picture.get_width():
+				if picture.get_pixel(x, y).a > 0.1:
+					var off := absf((x + 0.5) / picture.get_width() - 0.5) * 2.0 + 0.03
+					var j := (1.0 - (y + 0.5) / picture.get_height()) * pieces
+					reach[floori(j)] = minf(maxf(reach[floori(j)], off), 1.0)
+					reach[ceili(j)] = minf(maxf(reach[ceili(j)], off), 1.0)
 		for i in pieces + 1:
 			var t := float(i) / pieces
 			var angle := lerpf(0.42, -1.35, t * t * 0.55 + t * 0.45)
@@ -781,8 +831,8 @@ func _frond_mesh() -> ArrayMesh:
 			for side in [-1.0, 1.0]:
 				var corner := func(j: int, outer: bool) -> Array:
 					var up: Vector3 = line[j][1]
-					var out: Vector3 = (Vector3(side, 0, 0) - up * 0.55).normalized() * FROND.x / 2.0
-					return [line[j][0] + (out if outer else Vector3.ZERO), Vector2(0.5 + side * (0.5 if outer else 0.0), 1.0 - float(j) / pieces), (up + Vector3(side * 0.5, 0, 0)).normalized()]
+					var out: Vector3 = (Vector3(side, 0, 0) - up * 0.55).normalized() * FROND.x / 2.0 * reach[j]
+					return [line[j][0] + (out if outer else Vector3.ZERO), Vector2(0.5 + side * (0.5 * reach[j] if outer else 0.0), 1.0 - float(j) / pieces), (up + Vector3(side * 0.5, 0, 0)).normalized()]
 				var quad := [corner.call(i, false), corner.call(i, true), corner.call(i + 1, true), corner.call(i + 1, false)]
 				for k in [0, 1, 2, 0, 2, 3]:
 					tool.set_normal(quad[k][2])
@@ -821,6 +871,7 @@ func _frond_material() -> ShaderMaterial:
 	for row in tall - 4:
 		for dx in (2 if row < tall * 0.6 else 1):
 			image.set_pixel(wide / 2 - dx, tall - 1 - row, Color("a8b56a") if row > 6 else Color("7f9a52"))
+	w._frond_picture = image.duplicate()
 	image.generate_mipmaps()
 	var made: ShaderMaterial = w._foliage(image, 3, Vector3.ZERO)
 	made.set_shader_parameter("roundness", 0.6)
