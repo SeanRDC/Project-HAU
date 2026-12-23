@@ -1200,6 +1200,7 @@ static func travel_places() -> Array:
 		["Corner garden", Vector2(-52.0, 10.0), 30.0],
 		["Canteen patio", CANTEEN_SPOT, 28.0],
 		["Nonox, canteen patio", Critters.NONOX.home + Vector2(0.0, -1.5), 22.0],
+		["Lenox, canteen patio", Critters.LENOX.home + Vector2(0.0, -1.5), 22.0],
 		["Canteen hall", World.canteen_world(51.0, 0.0), 22.0],
 		["Lane beside APS", Vector2(45.5, 10.0), 26.0],
 		["Pergola beside APS", Vector2(43.6, 31.0), 24.0],
@@ -2882,7 +2883,7 @@ func _verify_and_capture() -> void:
 				faced[nonox.facing] = nonox.sprite.texture == nonox.sheets.walk[0]
 		var mingming: Dictionary = critters.cats[0]
 		var size: float = (23.0 * nonox.sprite.pixel_size) / (31.0 * mingming.sprite.pixel_size)
-		var alone: bool = critters.cats.all(func(c: Dictionary) -> bool: return c.has("nonox") or (c.home as Vector2).distance_to(nonox.home) > 15.0)
+		var alone: bool = critters.cats.all(func(c: Dictionary) -> bool: return c.has("nonox") or c.has("lounger") or (c.home as Vector2).distance_to(nonox.home) > 15.0)
 		var at_home: bool = nonox.name == "Nonox" and not World.blocked(start_at.x, start_at.y) and alone and size > 0.65 and size < 0.7
 		checks.nonox_home = at_home and stayed_in and faced.size() == 2 and faced.values().all(func(v: bool) -> bool: return v) \
 			and nonox.walked > 4.0
@@ -2943,6 +2944,7 @@ func _verify_and_capture() -> void:
 		checks.nonox_petted = first_pet and spam_ignored and twice and lingered and blepped and nonox.state not in ["petted", "linger"]
 		if not checks.nonox_petted:
 			print("nonox: petted %s spam ignored %s twice %s lingered %s blepped %s state %s" % [first_pet, spam_ignored, twice, lingered, blepped, nonox.state])
+		_check_lenox(checks, critters, nonox, side)
 		checks.npc_looks_and_says_hello = looks_right and ben.sprite.flip_h and not ben.noticed and greeted 			and not npcs.hello_for(bea).is_empty()
 		# in the rain, umbrellas open outside, and not under the canteen roof
 		npcs.rain = 1.0
@@ -3065,3 +3067,158 @@ func _verify_and_capture() -> void:
 		print("Capture: ", path, " result=", result)
 		okay = okay and result == OK
 	get_tree().quit(0 if okay else 1)
+
+## Lenox, the grey Persian lounger beside Nonox on the canteen patio (critters.gd, "Loungers").
+func _check_lenox(checks: Dictionary, critters: Node, nonox: Dictionary, side: Vector2) -> void:
+	var lenox: Dictionary = critters.cat_named("Lenox")
+	var cfg: Dictionary = Critters.LENOX
+	var mingming: Dictionary = critters.cats[0]
+	var dt := 1.0 / 30.0
+	var far := Vector2(0.0, 0.0)
+	critters._rng.seed = 2112
+	student.position = Vector3(far.x, World.floor_height(far.x, far.y), far.y)
+	var feet := func() -> bool: # the sprite's bottom row on the ground, breathing or not
+		var s: Sprite3D = lenox.sprite
+		return absf(s.position.y - s.texture.get_height() * s.pixel_size * 0.5 * s.scale.y) < 0.001
+	# Home: on the patio by Nonox, ~Mingming's height (1.05 of the density, the sheet's own
+	# shade), wandering a few metres from home and back, never within the gap of Nonox.
+	var home: Vector2 = cfg.home
+	var size: float = (30.0 * lenox.sprite.pixel_size) / (31.0 * mingming.sprite.pixel_size)
+	var by_nonox: float = home.distance_to(nonox.home)
+	var at_home: bool = not lenox.is_empty() and not World.blocked(home.x, home.y) and lenox.sprite.modulate == Color.WHITE \
+		and absf(World.floor_height(home.x, home.y) - World.floor_height(nonox.home.x, nonox.home.y)) < 0.05 \
+		and by_nonox > cfg.min_gap_to_other_cats and by_nonox < 5.0 and size > 0.98 and size < 1.08
+	nonox.at = nonox.home
+	critters._place(nonox.node, nonox.at, 0.0)
+	lenox.at = home
+	critters._lounge(lenox)
+	lenox.visit_t = 9999.0
+	lenox.lonely = 9999.0
+	var stayed := true
+	var planted := true
+	var faced := {}
+	var looked := false
+	for i in 30 * 120:
+		var walked: float = lenox.walked
+		critters._update_lounger(lenox, dt, far, side)
+		stayed = stayed and (lenox.at as Vector2).distance_to(home) <= cfg.wander_radius[1] + 0.1 \
+			and (lenox.at as Vector2).distance_to(nonox.at) >= cfg.min_gap_to_other_cats - 0.01
+		planted = planted and feet.call()
+		looked = looked or lenox.anim == "look_around"
+		if lenox.walked > walked:
+			faced[lenox.facing] = lenox.sprite.texture == lenox.sheets.walk[0]
+	checks.lenox_home = at_home and stayed and planted and looked and lenox.walked > 4.0 and faced.size() == 2 \
+		and faced.values().all(func(v: bool) -> bool: return v)
+	if not checks.lenox_home:
+		print("lenox: at home %s (size %.2f, %.1f m from Nonox) stayed %s planted %s looked %s walked %.1f faced %s" \
+			% [at_home, size, by_nonox, stayed, planted, looked, lenox.walked, faced])
+	# Visits: every hangout's legs are clear both ways, and he goes there, stays and comes home.
+	var legs_clear := true
+	for hangout in cfg.hangouts:
+		var points: Array = [home] + hangout
+		for i in points.size() - 1:
+			if not (Critters._leg_clear(points[i], points[i + 1]) and Critters._leg_clear(points[i + 1], points[i])):
+				legs_clear = false
+				print("lenox: blocked leg %s - %s" % [points[i], points[i + 1]])
+	var visited := true
+	for hangout in cfg.hangouts:
+		critters._lounge(lenox)
+		lenox.visit_t = 0.0
+		lenox.timer = 9999.0
+		var tries := 0
+		while lenox.state == "idle" and tries < 200:
+			lenox.visit_t = 0.0
+			critters._update_lounger(lenox, dt, far, side)
+			tries += 1
+		lenox.visit = hangout # whichever he rolled, walk each in turn
+		lenox.route = hangout.duplicate()
+		for i in 30 * 40:
+			critters._update_lounger(lenox, dt, far, side)
+			if lenox.state == "stay":
+				break
+		var there: bool = lenox.state == "stay" and (lenox.at as Vector2).distance_to(hangout[-1]) < 0.1
+		lenox.timer = 0.0
+		for i in 30 * 40:
+			critters._update_lounger(lenox, dt, far, side)
+			if lenox.state == "idle":
+				break
+		visited = visited and tries < 200 and there and (lenox.at as Vector2).distance_to(home) < 0.1
+	checks.lenox_visits = legs_clear and visited
+	if not checks.lenox_visits:
+		print("lenox: legs clear %s visited %s state %s at %s" % [legs_clear, visited, lenox.state, lenox.at])
+	# Notice: walk up and he turns, meows with a bubble, then watches facing the camera; not again
+	# for the cooldown.
+	lenox.at = home
+	critters._place(lenox.node, home, 0.0)
+	critters._lounge(lenox)
+	lenox.greet_cd = 0.0
+	var up: Vector2 = home + Vector2(2.0, 0.0)
+	critters._bubble_label.text = ""
+	critters._update_lounger(lenox, dt, up, side)
+	var meowed: bool = lenox.state == "meow" and lenox.anim == "meow" and critters._bubble_label.text in cfg.meows \
+		and lenox.facing == signf((up - home).dot(side))
+	for i in 30 * 2:
+		critters._update_lounger(lenox, dt, up, side)
+	var watching: bool = lenox.state == "idle" and lenox.anim == "idle_front"
+	critters._bubble_label.text = ""
+	for i in 30 * 10:
+		critters._update_lounger(lenox, dt, up, side)
+	checks.lenox_greets = meowed and watching and critters._bubble_label.text == "" and lenox.state == "idle"
+	if not checks.lenox_greets:
+		print("lenox: meowed %s watching %s quiet after %s state %s" % [meowed, watching, critters._bubble_label.text == "", lenox.state])
+	# Petting: E plays petted with a line, spam is ignored, then side-on and back to idle; the 5th
+	# pet in a row yawns "...".
+	var by_him: Vector2 = home + Vector2(0.8, 0.0)
+	student.position = Vector3(by_him.x, World.floor_height(by_him.x, by_him.y), by_him.y)
+	var pets_before: int = critters.pets
+	var first: bool = critters.cat_in_reach().name == "Lenox" and critters.pet() and lenox.state == "petted" \
+		and lenox.anim == "petted" and critters._bubble_label.text in cfg.lines
+	var spam_ignored: bool = critters.pet() and critters.pets == pets_before + 1
+	for i in 30 * 3:
+		critters._update_lounger(lenox, dt, by_him, side)
+	var content: bool = lenox.state == "content" and lenox.anim == "idle_side"
+	for i in 30 * 3:
+		critters._update_lounger(lenox, dt, by_him, side)
+	var back_idle: bool = lenox.state == "idle"
+	for k in 3: # pets 2..4, each after the cooldown
+		critters.pet()
+		for i in int(30 * (cfg.pet_cooldown + 0.1)):
+			critters._update_lounger(lenox, dt, by_him, side)
+	critters._lounge(lenox)
+	lenox.pet_cd = 0.0
+	critters.pet()
+	var tired: bool = lenox.streak % int(cfg.enough_pets) == 0 and lenox.state == "tired" and lenox.anim == "yawn" \
+		and critters._bubble_label.text == "..."
+	checks.lenox_petted = first and spam_ignored and content and back_idle and tired
+	if not checks.lenox_petted:
+		print("lenox: first %s spam ignored %s content %s idle %s tired %s (streak %d)" % [first, spam_ignored, content, back_idle, tired, lenox.streak])
+	# Naps: alone long enough he may yawn and sleep, breathing with his feet planted; the student
+	# walking up does not wake him, E does (a stretch, then the pet).
+	student.position = Vector3(far.x, World.floor_height(far.x, far.y), far.y)
+	critters._lounge(lenox)
+	var tries := 0
+	while lenox.state != "yawn" and tries < 50:
+		lenox.lonely = 0.0
+		critters._update_lounger(lenox, dt, far, side)
+		tries += 1
+	for i in 30 * 2:
+		critters._update_lounger(lenox, dt, far, side)
+	var scales := {}
+	var breathing_planted := true
+	for i in 30 * 4:
+		critters._update_lounger(lenox, dt, by_him, side) # the student close by: he sleeps on
+		scales[snappedf(lenox.sprite.scale.y, 0.005)] = true
+		breathing_planted = breathing_planted and feet.call()
+	var slept: bool = lenox.state == "sleep" and lenox.anim == "sleep" and scales.size() >= 3 and breathing_planted
+	student.position = Vector3(by_him.x, World.floor_height(by_him.x, by_him.y), by_him.y)
+	lenox.pet_cd = 0.0
+	critters.pet()
+	var stretched: bool = lenox.state == "stretch" and lenox.anim == "stretch"
+	for i in int(30 * (cfg.stretch_hold + 0.1)):
+		critters._update_lounger(lenox, dt, by_him, side)
+	checks.lenox_naps = tries < 50 and slept and stretched and lenox.state == "petted" and lenox.sprite.scale.y == 1.0
+	if not checks.lenox_naps:
+		print("lenox: tries %d slept %s (scales %d planted %s) stretched %s state %s" % [tries, slept, scales.size(), breathing_planted, stretched, lenox.state])
+	critters._lounge(lenox)
+	lenox.at = home
+	critters._place(lenox.node, home, 0.0)
