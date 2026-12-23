@@ -528,7 +528,7 @@ to `_open_ends()`; when something is built behind an area, move its lines out.
 
 Cloud shadows (in `edges.gdshader`): `clouds` 0.5 at noon (a clear day), 0.85 morning and afternoon,
 0 at night. Each pixel follows the ray towards the sun (`sun_dir`, set by `_aim_sun()`)
-up to a cloud deck at 70 m, samples a 3-octave noise 48 m across drifting with `wind`
+up to a cloud deck at 70 m, samples a 3-octave noise 48 m across (`_cloud_cover`, drawn once at the start) drifting with `wind`
 (1.1, 0.45) m/s, and darkens in two hard steps (0.1 past 0.55 cover, 0.09 more past
 0.62), so the shadows read as pixel shapes and slide across roofs and roads.
 
@@ -625,7 +625,8 @@ anything is wet or has specular other than glass.
 
 - Tonemap **Filmic**, white 6.0. Adjustments: contrast 1.04, saturation 1.05.
 - **SSAO:** radius 0.9, intensity 1.6, power 1.3, detail 0.6, light affect 0.15, worked out at
-  half resolution (project setting; it looks the same and saves 2 to 3 ms a frame on a Vega 8).
+  half resolution and medium quality (project settings; both look the same as full and high: the
+  first saves 2 to 3 ms a frame on a Vega 8, the second about half of one).
 - **Glow:** normalized, **soft light** blend, strength 1.0, bloom 0.0.
 - **Fog:** depth fog, density 0.6, curve 1.4, sky affect 0. Begin/end follow
   the camera (`distance + 14` / `distance + 170`) so wide views are not hazy.

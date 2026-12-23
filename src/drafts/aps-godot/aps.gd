@@ -436,6 +436,7 @@ func _build_lighting() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
 	edges.shader = preload("res://shaders/edges.gdshader")
+	edges.set_shader_parameter("cloud_cover", _cloud_cover())
 	edges.render_priority = 127
 	var overlay := MeshInstance3D.new()
 	overlay.name = "PixelEdges"
@@ -1124,6 +1125,37 @@ func _cloud_noise(lumps: bool) -> NoiseTexture2D:
 	picture.seamless = true
 	picture.noise = noise
 	return picture
+
+## The cover of the clouds whose shadows cross the campus (edges.gdshader): three octaves of soft value
+## noise over 16 x 16 cells that repeat, drawn once.
+static func _cloud_cover() -> ImageTexture:
+	const CELLS := 16
+	const SIZE := 256
+	var random := RandomNumberGenerator.new()
+	random.seed = 4801
+	var total := PackedFloat32Array()
+	total.resize(SIZE * SIZE)
+	for octave in [[1, 0.55], [2, 0.3], [4, 0.15]]:
+		var cells: int = CELLS * int(octave[0])
+		var values := PackedFloat32Array()
+		for i in cells * cells:
+			values.append(random.randf() * float(octave[1]))
+		var step := float(cells) / SIZE
+		for y in SIZE:
+			var fy := y * step
+			var y0 := int(fy)
+			var ty := fy - y0
+			ty = ty * ty * (3.0 - 2.0 * ty)
+			var low := y0 * cells
+			var high := (y0 + 1) % cells * cells
+			for x in SIZE:
+				var fx := x * step
+				var x0 := int(fx)
+				var x1 := (x0 + 1) % cells
+				var tx := fx - x0
+				tx = tx * tx * (3.0 - 2.0 * tx)
+				total[y * SIZE + x] += lerpf(lerpf(values[low + x0], values[low + x1], tx), lerpf(values[high + x0], values[high + x1], tx), ty)
+	return ImageTexture.create_from_image(Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RF, total.to_byte_array()))
 
 ## Thickens the hour's fog by `weight` (0..1) until it is full at the haze's far end, where the ground
 ## stops (_open_ends).

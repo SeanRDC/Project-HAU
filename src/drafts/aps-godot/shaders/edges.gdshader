@@ -18,6 +18,9 @@ uniform float depth_gap = 0.45;
 uniform float clouds = 0.0;
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform vec2 wind = vec2(1.1, 0.45);
+// The clouds' cover, three octaves of soft noise drawn once over CLOUD_TILE decks (aps.gd _cloud_cover).
+uniform sampler2D cloud_cover : filter_linear, repeat_enable;
+const float CLOUD_TILE = 16.0;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -29,27 +32,14 @@ vec3 view_position(vec2 uv, mat4 inv_projection) {
 	return view.xyz / view.w;
 }
 
+// (Only the depth: neither x nor y counts towards it, so it needs four of the matrix's numbers.)
 float view_depth(vec2 uv, mat4 inv_projection) {
-	return -view_position(uv, inv_projection).z;
+	float raw = texture(depth_tex, uv).r;
+	return -(inv_projection[2][2] * raw + inv_projection[3][2]) / (inv_projection[2][3] * raw + inv_projection[3][3]);
 }
 
 vec3 view_normal(vec2 uv) {
 	return normalize(texture(normal_tex, uv).xyz * 2.0 - 1.0);
-}
-
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-
-float fbm(vec2 p) {
-	return noise(p) * 0.55 + noise(p * 2.03 + 17.0) * 0.3 + noise(p * 4.1 + 41.0) * 0.15;
 }
 
 void fragment() {
@@ -87,7 +77,7 @@ void fragment() {
 		if (clouds > 0.0) {
 			float rise = (70.0 - world.y) / max(sun_dir.y, 0.25);
 			vec2 deck = (world.xz + sun_dir.xz * rise + wind * TIME) / 48.0;
-			float cover = fbm(deck);
+			float cover = textureLod(cloud_cover, deck / CLOUD_TILE, 0.0).r;
 			factor *= 1.0 - clouds * (0.1 * step(0.55, cover) + 0.09 * step(0.62, cover));
 		}
 	}
