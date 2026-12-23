@@ -14,6 +14,9 @@ const CampusPlan := preload("res://campus_plan.gd")
 const DASH := 1.2
 const GAP := 0.8
 const LINE := 0.24
+## The node the outlines stand under. They, the painted names ("Ground <id>") and the tags
+## ("Plot <id>") are hidden in play and shown with F3 (aps.gd _show_plots).
+const OUTLINES := "PlotOutlines"
 
 static var _shapes := {}
 
@@ -63,6 +66,11 @@ func build(w: RefCounted) -> void:
 		"gate": w.material("pavers", Color("f1ebdc")), "ground": w.material("pavers", Color("e9eedb"))}
 	var paint: Material = w.material("plain", Color("f4f3ee"))
 	var shapes := shapes()
+	w._flush()
+	var saved: Node3D = w.root
+	var outlines := Node3D.new()
+	outlines.name = OUTLINES
+	saved.add_child(outlines)
 	for id in shapes:
 		var shape: PackedVector2Array = shapes[id]
 		var plot: Dictionary = CampusPlan.PLOTS[id]
@@ -71,6 +79,7 @@ func build(w: RefCounted) -> void:
 			triangles.append(shape[i])
 		w._ground(triangles, -0.17, pads.get(plot["kind"], pads["building"]))
 		# The dashed white outline, a dash and a gap at a time along every edge.
+		w.root = outlines
 		for i in shape.size():
 			var a := shape[i]
 			var b := shape[(i + 1) % shape.size()]
@@ -82,6 +91,8 @@ func build(w: RefCounted) -> void:
 				var middle := a.lerp(b, (s + dash / 2.0) / length)
 				w.box(Vector3(snappedf(dash, 0.05) + 0.001, 0.03, LINE), Vector3(middle.x, -0.155, middle.y), paint, turn)
 				s += DASH + GAP
+		w._flush()
+		w.root = saved
 		var at := label_point(id)
 		_paint_name(w, id, plot["short"], shape, at)
 		# A small tag standing over the plot with its full name (it turns to the camera; a

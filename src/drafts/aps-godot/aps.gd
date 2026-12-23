@@ -166,6 +166,10 @@ var _interior_lights: Node3D
 ## The reserved plots' floating labels, hidden while the student is inside the gym
 ## (the annex's would hang in front of the side views).
 var _plot_labels: Array[Node] = []
+## The reserved plots' painted names and dashed outlines; they and the tags show only with F3 (a dev
+## tool), so a plot not built yet is plain ground in play.
+var _plot_marks: Array[Node] = []
+var show_plots := false
 var _was_inside := false
 var _zoom_before := -1.0
 ## 0..1: how far the camera has turned right round to face St. Joseph Hall from the parking.
@@ -1122,7 +1126,7 @@ func _build_interface() -> void:
 	controls.text = "A/D  Walk    W/S  Depth    Shift  Run    T  Time    G  Weather    C  Character    M  Mute\n" + \
 		"E/Space  Talk (near someone)\n" + \
 		"Wheel or +/-  Zoom    1-9, 0  Framings    Q/E or right-drag  Angle    P  Pixels\n" + \
-		"R  Reset    F11  Fullscreen    F1  Fast travel (dev)    F2  Free cam (dev)    Tab  Hide controls    Esc  Close"
+		"R  Reset    F11  Fullscreen    F1  Fast travel (dev)    F2  Free cam (dev)    F3  Plots (dev)    Tab  Hide controls    Esc  Close"
 	controls.add_theme_font_size_override("font_size", 14)
 	controls.add_theme_color_override("font_color", Color("e7e2d6"))
 	stack.add_child(controls)
@@ -1315,7 +1319,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_leave_free_cam()
 				sound.select()
 				return
-			KEY_T, KEY_G, KEY_M, KEY_P, KEY_TAB, KEY_F11:
+			KEY_T, KEY_G, KEY_M, KEY_P, KEY_TAB, KEY_F3, KEY_F11:
 				pass
 			_:
 				return
@@ -1463,6 +1467,9 @@ func _process(delta: float) -> void:
 	# like the browser game, the student stands still while someone is talking
 	if npcs.talking_to != null:
 		direction = Vector2.ZERO
+		KEY_F3:
+			_show_plots(not show_plots)
+			sound.select()
 	student.move(right * direction.x - away * direction.y, _held([KEY_SHIFT]), delta, direction.x)
 	sound.indoor = World.floor_height(student.position.x, student.position.z, student.level()) >= 0.45 or hall > 0.5 or walkway > 0.5
 	_listen()
@@ -1631,8 +1638,19 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 			if cut["name"] == Djdn.ROOMS_GROUP:
 				for item in cut["items"]:
 					(item[0] as GeometryInstance3D).material_override = _section_fill if sectioned else null
-	# The plots' labels hide inside the gym and on the middle road (PGN's would hang in front).
+	# The plots' tags hide inside the gym and on the middle road (PGN's would hang in front).
 	for label in _plot_labels:
+		(label as Label3D).visible = show_plots and not _interior_lights.visible and not on_middle
+
+## Shows or hides the reserved plots' names and outlines (F3).
+func _show_plots(on: bool) -> void:
+	show_plots = on
+	for mark in _plot_marks:
+		(mark as Node3D).visible = on
+	for label in _plot_labels:
+	_plot_marks = scene.find_children("Ground *", "Label3D", false, false)
+	_plot_marks.append(scene.get_node(Plots.OUTLINES))
+	_show_plots(false)
 		(label as Label3D).visible = not _interior_lights.visible and not on_middle
 
 func _cut_alpha(group: String) -> float:

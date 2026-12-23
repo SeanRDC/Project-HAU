@@ -37,7 +37,7 @@ Files:
 | `campus_plan.gd` | **Generated, do not edit.** Every building's real outline and the named places from the team's plan, in Godot metres |
 | `roads.gd` | The campus loop road (centre line as straights and turns) and `across()`, the distance across the road at any point |
 | `areas/chapel.gd` | The chapel, its plaza, oval parking, banners, lawn paths, trees and palms |
-| `areas/plots.gd` | Reserved plots for everything on the layout not built yet: dashed white outlines, painted names |
+| `areas/plots.gd` | Reserved plots for everything on the layout not built yet: dashed white outlines, painted names and tags, all hidden in play and shown with **F3** (dev) |
 | `areas/gym.gd` | The Immaculate Heart Gymnasium from outside, under its own pivot, with its walk, steps, props, apron and lane; its doorways are open. The lane by the north gable is flat past the side entrance, then rises east (`LANE_RISE` x 86..97) to `LANE_TOP` 0.55 m at the back, a low retaining wall along its court side |
 | `areas/gym_interior.gd` | Inside the gym: the court, stands, balcony, lobby, rooms, stage and roof structure, its storeys and collision, and which groups the camera cuts away |
 | `areas/hallway.gd` | The APS ground-floor hallway, the bust and the campus map, and its cutaway zone |
@@ -218,7 +218,8 @@ Everyone builds on the same grid, so buildings line up when they are merged.
   its footprint (pale ground for a building, pale paving for the rest), a **dashed
   white outline** (1.2 m dashes, 0.8 m gaps, 0.24 m wide) and its short name
   **painted on the pad** in white, as big as fits (along z on a long, thin plot),
-  with a small tag of its full name standing over it. No two plots overlap each
+  with a small tag of its full name standing over it. In play the outline, the name and
+  the tag are hidden, so an empty plot is plain ground; **F3** (dev) shows them. No two plots overlap each
   other or a built building, and none covers walkable ground (the `plots_clear`
   check). The student cannot walk into a plot.
 - **To merge your building:**
