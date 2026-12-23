@@ -341,81 +341,200 @@ func _rect(x0: float, x1: float, z0: float, z1: float, y: float, made: Material)
 func _ground() -> void:
 	_rect(WEST, EAST, 64.5, FENCE_Z, ROAD_Y - 0.03, w.material("lawn", Color("6f8a4b")))
 
-## The road: dark octagon pavers on a bed, from the gate to the road by Rotonda 2, the band each
-## side darker; and the road by Rotonda 2, plain concrete with its joints, out to the fence.
+## The road ("epiphany end going to gate"): dark octagon pavers down the middle between thin concrete
+## strips, a smooth dark band each side out to the kerb; and the road by Rotonda 2, worn brushed
+## concrete with its joints, cracks and patches (153054, 153055, 153057), out to the fence.
 func _road() -> void:
-	var pavers: Material = w.material("octagon_grey")
-	var band: Material = w.material("octagon_grey", Color("c8c8c8"))
-	_block(WEST, EAST, ROAD_Y - 0.3, ROAD_Y, AXIS - PAVERS_HALF, AXIS + PAVERS_HALF, pavers)
+	_block(WEST, EAST, ROAD_Y - 0.3, ROAD_Y, AXIS - PAVERS_HALF, AXIS + PAVERS_HALF, w.worn("octagon_grey"))
+	var band: Material = w.worn("road", Color("7b7a78"))
+	var strip: Material = w.worn("broomed", Color("b9b5ac"))
 	for side in [-1.0, 1.0]:
 		var z0: float = AXIS + side * PAVERS_HALF
 		var z1: float = AXIS + side * ROAD_HALF
 		_block(WEST, EAST, ROAD_Y - 0.3, ROAD_Y + 0.002, minf(z0, z1), maxf(z0, z1), band)
-	var concrete: Material = w.material("concrete", Color("a9a69e"))
-	var joint: Material = w.material("plain", Color("77746d"))
+		_block(WEST, EAST, ROAD_Y, ROAD_Y + 0.006, z0 - 0.07, z0 + 0.07, strip)
+	var concrete: Material = w.worn("broomed")
+	var joint: Material = w.material("plain", Color("5f5b54"))
 	_block(EAST, NS_EAST, ROAD_Y - 0.3, ROAD_Y, NS_NORTH, FENCE_Z, concrete)
-	var z := NS_NORTH + 3.0
+	var z := NS_NORTH + 3.4
 	while z < FENCE_Z - 1.0:
-		_block(EAST, NS_EAST, ROAD_Y, ROAD_Y + 0.004, z - 0.02, z + 0.02, joint)
-		z += 3.0
-	_block((EAST + NS_EAST) / 2.0 - 0.02, (EAST + NS_EAST) / 2.0 + 0.02, ROAD_Y, ROAD_Y + 0.004, NS_NORTH, FENCE_Z - 0.6, joint)
+		_block(EAST, NS_EAST, ROAD_Y, ROAD_Y + 0.004, z - 0.015, z + 0.015, joint)
+		z += 4.6
+	_block((EAST + NS_EAST) / 2.0 - 0.025, (EAST + NS_EAST) / 2.0 + 0.025, ROAD_Y, ROAD_Y + 0.004, NS_NORTH, FENCE_Z - 0.6, joint)
 	# The east kerb, open where Rotonda 2's apron joins the road.
-	_block(NS_EAST, NS_EAST + 0.2, ROAD_Y - 0.2, 0.0, NS_NORTH, 76.0, w.material("concrete", Color("c3beb3")))
-	_block(NS_EAST, NS_EAST + 0.2, ROAD_Y - 0.2, 0.0, 92.6, 98.6, w.material("concrete", Color("c3beb3")))
+	_block(NS_EAST, NS_EAST + 0.2, ROAD_Y - 0.2, 0.0, NS_NORTH, 76.0, w.material("concrete", Color("e6dfd0")))
+	_block(NS_EAST, NS_EAST + 0.2, ROAD_Y - 0.2, 0.0, 92.6, 98.6, w.material("concrete", Color("e6dfd0")))
+	# Cracks wandering across the slabs, and two square patches of newer concrete.
+	for crack in [[Vector2(-213.1, 90.6), 0.6, 9, 7601], [Vector2(-209.6, 95.4), 2.3, 8, 7602], [Vector2(-212.4, 83.0), -0.5, 7, 7603],
+			[Vector2(-208.2, 80.2), 2.0, 8, 7604], [Vector2(-212.8, 97.2), 0.2, 6, 7605]]:
+		_crack(crack[0], crack[1], crack[2], crack[3])
+	for patch in [Rect2(-210.1, 87.9, 0.5, 0.42), Rect2(-211.9, 93.1, 0.36, 0.36)]:
+		_block(patch.position.x, patch.end.x, ROAD_Y, ROAD_Y + 0.005, patch.position.y, patch.end.y, w.material("broomed", Color("d8d4ca")))
 
-## The white diamonds along both bands every three metres, and the row of white and dark
-## diamonds across the road's east end.
+## A hairline crack over the road from `at` heading `way` (radians from east towards south), turning
+## a little at each of its steps.
+func _crack(at: Vector2, way: float, steps: int, seed_value: int) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var dark: Material = w.material("plain", Color("5a564f"))
+	for k in steps:
+		way += random.randf_range(-0.7, 0.7)
+		var length := random.randf_range(0.22, 0.5)
+		var to := at + Vector2(cos(way), sin(way)) * length
+		if to.x < EAST + 0.05 or to.x > NS_EAST - 0.05:
+			return
+		w.box(Vector3(length + 0.02, 0.004, 0.022 if k % 3 else 0.034), Vector3((at.x + to.x) / 2.0, ROAD_Y + 0.003, (at.y + to.y) / 2.0), dark, -way)
+		at = to
+
+## The white diamonds: along both side bands in pairs ("epiphany begin, facing the campus"), and tip to
+## tip on a pale strip across each end of the road (153055, 153057, and the strip inside the gate).
 func _diamonds() -> void:
-	var white: Material = w.material("plain", Color("eeebe3"))
-	var dark: Material = w.material("plain", Color("34322f"))
+	var white: Material = w.worn("washed", Color("fffdf6"))
+	var pale: Material = w.worn("broomed", Color("d9d5cb"))
 	for side in [-1.0, 1.0]:
 		var z: float = AXIS + side * (PAVERS_HALF + ROAD_HALF) / 2.0
-		var x := WEST + 2.0
-		while x < EAST - 1.5:
-			w.box(Vector3(0.5, 0.01, 0.5), Vector3(x, ROAD_Y + 0.006, z), white, PI / 4.0)
-			x += 3.0
-	var count := 9
-	for i in count:
-		var z := AXIS - ROAD_HALF + (i + 0.5) * ROAD_HALF * 2.0 / count
-		w.box(Vector3(0.52, 0.01, 0.52), Vector3(EAST - 0.75, ROAD_Y + 0.006, z), white if i % 2 == 0 else dark, PI / 4.0)
+		var x := WEST + 3.4
+		while x < EAST - 3.0:
+			for dx in [0.0, 1.55]:
+				w.box(Vector3(0.52, 0.01, 0.52), Vector3(x + dx, ROAD_Y + 0.006, z), white, PI / 4.0)
+			x += 4.0
+	for end in [[WEST + 0.15, WEST + 2.15, 2], [EAST - 1.3, EAST - 0.05, 1]]:
+		_block(end[0], end[1], ROAD_Y, ROAD_Y + 0.008, AXIS - ROAD_HALF, AXIS + ROAD_HALF, pale)
+		var count := 7
+		for row in int(end[2]):
+			for i in count + row:
+				var z := AXIS + (i - (count + row - 1) / 2.0) * ROAD_HALF * 2.0 / count
+				var x: float = lerpf(end[0], end[1], (row + 0.5) / float(end[2]))
+				if absf(z - AXIS) < ROAD_HALF - 0.2:
+					w.box(Vector3(0.68, 0.008, 0.68), Vector3(x, ROAD_Y + 0.009, z), white, PI / 4.0)
 
-## The seal set into the road near the gate: a red ring with LAUS DEO SEMPER over it and HOLY
-## ANGEL UNIVERSITY under it in gold, round a yellow field; on it the white winged shield, red with
-## H A U and the white cross. It reads upright from the south (the side the camera looks from).
+## The seal laid in tiles in the road near the gate ("epiphany begin, facing the campus"): a maroon ring
+## with a white line in it, a yellow ring with LAUS DEO SEMPER over and HOLY ANGEL UNIVERSITY under in
+## maroon, a thin maroon ring, and on the yellow inside it the angel over the shield, its white wings
+## spread. The real one faces people coming in from the street; here its top is to the gate, so it
+## reads upright where the camera faces the gate.
 func _seal() -> void:
-	var at := Vector3(SEAL.x, ROAD_Y, SEAL.y)
-	var r := SEAL_R
-	_cylinder(r + 0.08, 0.02, at + Vector3(0, 0.005, 0), w.material("plain", Color("f1eee6")), 48)
-	_cylinder(r, 0.022, at + Vector3(0, 0.007, 0), w.material("plain", Color("a8262b")), 48)
-	_cylinder(r - 0.5, 0.024, at + Vector3(0, 0.009, 0), w.material("plain", Color("f1eee6")), 48)
-	_cylinder(r - 0.56, 0.026, at + Vector3(0, 0.011, 0), w.material("plain", Color("e5b52c")), 48)
-	_ring_words("LAUS DEO SEMPER", at, r - 0.25, PI * 1.2, PI * 1.8, true)
-	_ring_words("HOLY ANGEL UNIVERSITY", at, r - 0.25, PI * 0.88, PI * 0.12, false)
-	var top := at.y + 0.026
-	var white: Material = w.material("plain", Color("f6f4ee"))
-	# The wings: fans of white feathers out either side from the shield's head, lifted north.
+	var made := StandardMaterial3D.new()
+	made.albedo_texture = _seal_texture()
+	made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	made.alpha_scissor_threshold = 0.5
+	# (smoothed: the camera sees it nearly edge on, where nearest texels break up)
+	made.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	made.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	made.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var disc := QuadMesh.new()
+	disc.size = Vector2.ONE * SEAL_R * 2.0
+	var laid: MeshInstance3D = w._mesh(disc, Vector3(SEAL.x, ROAD_Y + 0.012, SEAL.y), made)
+	laid.basis = Basis(Vector3.UP, PI / 2.0) * Basis(Vector3.RIGHT, -PI / 2.0)
+	laid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var at := Vector3(SEAL.x, ROAD_Y - 0.02, SEAL.y)
+	_ring_words("LAUS DEO SEMPER", at, SEAL_R * 0.745, PI * 0.72, PI * 1.28, true)
+	_ring_words("HOLY ANGEL UNIVERSITY", at, SEAL_R * 0.745, PI * 0.42, -PI * 0.42, false)
+
+## The seal's picture, SEAL_PX across (the sprites' density), its middle at 0, 0 and its rim at 1, y up.
+const SEAL_PX := 216
+func _seal_texture() -> ImageTexture:
+	var maroon := Color("9c2227")
+	var yellow := Color("f0c92e")
+	var white := Color("f7f4ec")
+	var image := Image.create(SEAL_PX, SEAL_PX, false, Image.FORMAT_RGBA8)
+	var half := SEAL_PX / 2.0
+	for y in SEAL_PX:
+		for x in SEAL_PX:
+			var r := Vector2(x + 0.5 - half, y + 0.5 - half).length() / half
+			if r > 1.0:
+				continue
+			var tone := yellow
+			if r > 0.85:
+				tone = white if r > 0.98 or (r > 0.91 and r < 0.928) else maroon
+			elif r > 0.58 and r < 0.62:
+				tone = maroon
+			image.set_pixel(x, y, tone)
+	var paint := func(points: PackedVector2Array, tone: Color) -> void:
+		var low := Vector2(INF, INF)
+		var high := -low
+		for p in points:
+			low = low.min(p)
+			high = high.max(p)
+		for y in range(maxi(0, floori((1.0 - high.y) * half)), mini(SEAL_PX, ceili((1.0 - low.y) * half) + 1)):
+			for x in range(maxi(0, floori((low.x + 1.0) * half)), mini(SEAL_PX, ceili((high.x + 1.0) * half) + 1)):
+				if Geometry2D.is_point_in_polygon(Vector2((x + 0.5) / half - 1.0, 1.0 - (y + 0.5) / half), points):
+					image.set_pixel(x, y, tone)
+	var oval := func(at: Vector2, size: Vector2, turn := 0.0) -> PackedVector2Array:
+		var points := PackedVector2Array()
+		for k in 20:
+			points.append(at + (Vector2(cos(TAU * k / 20.0), sin(TAU * k / 20.0)) * size).rotated(turn))
+		return points
+	# The robe's folds under the shield.
+	for x in [-0.13, -0.06, 0.01, 0.08, 0.15]:
+		paint.call(PackedVector2Array([Vector2(x * 0.7 - 0.008, -0.25), Vector2(x * 0.7 + 0.008, -0.25), Vector2(x + 0.01, -0.56), Vector2(x - 0.01, -0.56)]), maroon)
+	# The wings: long feathers fanned from the shoulders, the lowest first, each outlined; the curl on top.
 	for side in [-1.0, 1.0]:
-		var root := Vector2(at.x + side * 0.3, at.z - 0.15)
-		for k in 6:
-			var t := 0.08 + k * 0.17
-			var length := 1.25 - k * 0.07
-			var dir := Vector2(side * cos(t), -sin(t))
-			var mid := root + dir * length / 2.0
-			w.box(Vector3(0.13, 0.006, length), Vector3(mid.x, top + 0.002 + k * 0.0005, mid.y), white, atan2(dir.x, dir.y))
-	# The shield: red with its point to the south, the white cross, H and A over it and U under.
-	var red: Material = w.material("plain", Color("b02a2e"))
-	w.box(Vector3(0.82, 0.008, 0.7), Vector3(at.x, top + 0.004, at.z - 0.05), red)
-	w.box(Vector3(0.58, 0.008, 0.58), Vector3(at.x, top + 0.004, at.z + 0.3), red, PI / 4.0)
-	w.box(Vector3(0.64, 0.01, 0.08), Vector3(at.x, top + 0.007, at.z + 0.02), white)
-	w.box(Vector3(0.08, 0.01, 0.78), Vector3(at.x, top + 0.007, at.z + 0.1), white)
-	for i in 3:
-		var spot: Vector2 = [Vector2(-0.2, -0.2), Vector2(0.2, -0.2), Vector2(0.0, 0.42)][i]
-		_flat_letter(["H", "A", "U"][i], Vector3(at.x + spot.x, top + 0.012, at.z + spot.y), 0.0, 0.0042, Color("f6f4ee"))
+		for k in range(8, -1, -1):
+			var fall := deg_to_rad(-4.0 - k * 9.5)
+			var reach := 0.52 - k * 0.022
+			var along := Vector2(cos(fall), sin(fall))
+			var root := Vector2(0.1, 0.23 - k * 0.02)
+			for skin in [[0.036, maroon, 0.012], [0.026, white, 0.0]]:
+				var points: PackedVector2Array = oval.call(root + along * reach * 0.5, Vector2(reach * 0.5 + skin[2], skin[0]), fall)
+				for i in points.size():
+					points[i].x *= side
+				paint.call(points, skin[1])
+		for skin in [[0.012, maroon], [0.0, white]]:
+			paint.call(oval.call(Vector2(side * 0.2, 0.275), Vector2(0.14 + skin[0], 0.062 + skin[0]), side * 0.12), skin[1])
+		paint.call(oval.call(Vector2(side * 0.13, 0.285), Vector2(0.045, 0.034)), maroon)
+		paint.call(oval.call(Vector2(side * 0.13, 0.285), Vector2(0.03, 0.02)), white)
+	# The head and its hair.
+	paint.call(oval.call(Vector2(0, 0.36), Vector2(0.105, 0.105)), maroon)
+	paint.call(oval.call(Vector2(0, 0.345), Vector2(0.066, 0.08)), white)
+	for eye in [-0.028, 0.028]:
+		paint.call(oval.call(Vector2(eye, 0.355), Vector2(0.012, 0.009)), maroon)
+	paint.call(oval.call(Vector2(0, 0.305), Vector2(0.02, 0.007)), maroon)
+	# The shield: maroon in a white edge, the white bend across it with H A U, the cross over it and
+	# the lamp under it.
+	var shield := func(grow: float) -> PackedVector2Array:
+		return PackedVector2Array([Vector2(-0.23 - grow, 0.24 + grow), Vector2(0.23 + grow, 0.24 + grow), Vector2(0.23 + grow, 0.0), Vector2(0.19 + grow * 0.8, -0.14 - grow * 0.4),
+			Vector2(0.1 + grow * 0.5, -0.24 - grow * 0.8), Vector2(0, -0.3 - grow * 1.3), Vector2(-0.1 - grow * 0.5, -0.24 - grow * 0.8), Vector2(-0.19 - grow * 0.8, -0.14 - grow * 0.4), Vector2(-0.23 - grow, 0.0)])
+	paint.call(shield.call(0.03), maroon)
+	paint.call(shield.call(0.018), white)
+	paint.call(shield.call(0.0), maroon)
+	paint.call(PackedVector2Array([Vector2(-0.23, 0.24), Vector2(-0.07, 0.24), Vector2(0.23, 0.0), Vector2(0.19, -0.14), Vector2(0.175, -0.15), Vector2(-0.23, 0.1)]), white)
+	var letters := {"H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"], "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"], "U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"]}
+	var spots := {"H": Vector2(-0.15, 0.165), "A": Vector2(-0.02, 0.075), "U": Vector2(0.125, -0.035)}
+	for letter in letters:
+		var spot: Vector2 = spots[letter]
+		for row in 7:
+			for column in 5:
+				if letters[letter][row][column] == "1":
+					_fill(image, roundi((spot.x + 1.0) * half) + (column - 2) * 2 - 1, roundi((1.0 - spot.y) * half) + (row - 3) * 2 - 1, 2, 2, maroon)
+	for k in 4:
+		var turn := k * PI / 2.0
+		var arm := PackedVector2Array([Vector2(0.004, 0.012), Vector2(0.03, 0.058), Vector2(-0.03, 0.058), Vector2(-0.004, 0.012)])
+		for i in arm.size():
+			arm[i] = arm[i].rotated(turn) + Vector2(0.15, 0.165)
+		paint.call(arm, white)
+	paint.call(oval.call(Vector2(-0.09, -0.07), Vector2(0.07, 0.026)), white)
+	paint.call(PackedVector2Array([Vector2(-0.1, -0.09), Vector2(-0.07, -0.09), Vector2(-0.05, -0.14), Vector2(-0.12, -0.14)]), white)
+	paint.call(oval.call(Vector2(-0.165, -0.045), Vector2(0.014, 0.026)), white)
+	# The tiles' joints.
+	for line in range(8, SEAL_PX, 18):
+		for k in SEAL_PX:
+			for p in [Vector2i(line, k), Vector2i(k, line)]:
+				var under := image.get_pixelv(p)
+				if under.a > 0.0:
+					image.set_pixelv(p, under.darkened(0.14))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+## A filled rectangle of an image.
+static func _fill(image: Image, x: int, y: int, wide: int, high: int, tone: Color) -> void:
+	image.fill_rect(Rect2i(x, y, wide, high), tone)
 
 ## One letter lying flat on the ground, its top turned to `up` (the turn of north about the vertical).
 func _flat_letter(text: String, at: Vector3, up: float, size: float, ink: Color) -> void:
 	var letter := Label3D.new()
 	letter.text = text
+	letter.font = _bold()
 	letter.font_size = 64
 	letter.pixel_size = size
 	letter.outline_size = 0
@@ -423,9 +542,18 @@ func _flat_letter(text: String, at: Vector3, up: float, size: float, ink: Color)
 	letter.shaded = true
 	letter.double_sided = false
 	letter.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	letter.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	letter.position = at
 	letter.rotation = Vector3(-PI / 2.0, up, 0)
 	w.root.add_child(letter)
+
+var _bold_font: FontVariation
+func _bold() -> FontVariation:
+	if _bold_font == null:
+		_bold_font = FontVariation.new()
+		_bold_font.base_font = ThemeDB.fallback_font
+		_bold_font.variation_embolden = 1.1
+	return _bold_font
 
 ## Letters round a ring on the ground from angle a0 to a1 (atan2 of z, x about the middle), read
 ## west to east: the top words' feet towards the middle, the bottom words' heads.
@@ -437,34 +565,44 @@ func _ring_words(text: String, at: Vector3, radius: float, a0: float, a1: float,
 		var a := lerpf(a0, a1, (i + 0.5) / n)
 		var spot := Vector2(cos(a), sin(a)) * radius
 		var up := atan2(-cos(a), -sin(a)) if top else atan2(cos(a), sin(a))
-		_flat_letter(text[i], Vector3(at.x + spot.x, at.y + 0.04, at.z + spot.y), up, 0.0042, Color("f2d377"))
+		_flat_letter(text[i], Vector3(at.x + spot.x, at.y + 0.04, at.z + spot.y), up, 0.0058, Color("8c1d22"))
 
-## The curb walks: a sloped kerb up from the road's band, pale slabs with ochre panels every
-## 2.4 m (from the gate's photos), the two steps down at the east end.
+## The curb walks (both gate photos): big slabs of pebble wash with dark joints between them, a mottled
+## ochre panel in every third; along the road a pale kerb with a lip and a thin strip at its foot,
+## stained; the two steps down at the east end.
 func _curb_walks() -> void:
-	var slab: Material = w.material("slab", Color("cdc6b6"))
-	var ochre: Material = w.material("plain", Color("c9b67a"))
-	var kerb: Material = w.material("concrete", Color("bdb8ad"))
-	var edge: Material = w.material("concrete", Color("b1ab9f"))
+	var slab: Material = w.worn("washed", Color("f4ece4"))
+	var ochre: Material = w.worn("washed", Color("eee0ae"))
+	var kerb: Material = w.material("stucco", Color("e6dcc8"))
+	var lip: Material = w.worn("washed", Color("fff7ea"))
+	var joint: Material = w.material("plain", Color("6f6860"))
+	var dirt: Material = w.material("plain", Color("8b8374"))
 	for side in [-1.0, 1.0]:
 		var inner: float = AXIS + side * ROAD_HALF
 		var outer: float = AXIS + side * CURB_OUT
 		_block(WEST, CURB_EAST, ROAD_Y - 0.2, CURB_Y, minf(inner, outer), maxf(inner, outer), slab)
-		# The kerb: a sloped face of plain concrete along the road (a box leaned over it).
-		w.box(Vector3(CURB_EAST - WEST, 0.34, 0.2), Vector3((WEST + CURB_EAST) / 2.0, (ROAD_Y + CURB_Y) / 2.0, inner + side * 0.05), kerb, 0.0, side * 0.45)
-		# The ochre panels, two to a slab, and the slabs' joints.
-		var x := WEST + 1.2
-		while x < CURB_EAST - 1.0:
-			var mid: float = AXIS + side * (ROAD_HALF + CURB_OUT) / 2.0
-			_block(x - 0.55, x + 0.55, CURB_Y, CURB_Y + 0.004, mid - 0.55, mid + 0.55, ochre)
-			_block(x + 1.18, x + 1.22, CURB_Y, CURB_Y + 0.004, minf(inner, outer) + 0.2, maxf(inner, outer) - 0.1, w.material("plain", Color("9d978a")))
-			x += 2.4
-		# The outer edge, a plain concrete strip a little higher (the lawn's kerb).
-		_block(WEST, CURB_EAST, ROAD_Y - 0.2, CURB_Y + 0.06, outer - 0.12, outer + 0.12, edge)
+		_block(WEST, CURB_EAST, ROAD_Y - 0.1, CURB_Y - 0.03, inner - side * 0.02, inner + side * 0.05, kerb)
+		_block(WEST, CURB_EAST + 0.03, CURB_Y - 0.05, CURB_Y + 0.006, inner - side * 0.05, inner + side * 0.24, lip)
+		_block(WEST, CURB_EAST, ROAD_Y, ROAD_Y + 0.012, inner - side * 0.2, inner, lip)
+		_block(WEST, CURB_EAST, ROAD_Y, ROAD_Y + 0.014, inner - side * 0.045, inner - side * 0.015, dirt)
+		var x := WEST + 1.3
+		var k := 0
+		while x < CURB_EAST - 0.3:
+			_block(x - 0.022, x + 0.022, CURB_Y, CURB_Y + 0.004, inner + side * 0.24, outer - side * 0.12, joint)
+			if k % 3 == 1 and x < CURB_EAST - 1.6:
+				var mid: float = (inner + outer) / 2.0 + side * 0.06
+				_block(x + 0.2, x + 1.1, CURB_Y, CURB_Y + 0.004, mid - 0.55, mid + 0.55, ochre)
+			x += 1.3
+			k += 1
+		_block(WEST, CURB_EAST, CURB_Y, CURB_Y + 0.004, inner + side * 0.24, inner + side * 0.27, joint)
+		# The outer edge, a pale strip a little higher (the lawn's kerb).
+		_block(WEST, CURB_EAST, ROAD_Y - 0.2, CURB_Y + 0.07, outer - 0.12, outer + 0.12, kerb)
+		_block(WEST, CURB_EAST, CURB_Y + 0.05, CURB_Y + 0.075, outer - 0.13, outer + 0.13, lip)
 		# The two steps down to the road by Rotonda 2 at the east end.
 		var mid_y := (CURB_Y + ROAD_Y) / 2.0
 		_block(CURB_EAST, EAST, ROAD_Y - 0.2, mid_y, minf(inner, outer), maxf(inner, outer), slab)
-		_block(CURB_EAST - 0.02, CURB_EAST + 0.02, mid_y, CURB_Y + 0.003, minf(inner, outer), maxf(inner, outer), w.material("plain", Color("e3b733")))
+		_block(EAST - 0.1, EAST + 0.02, ROAD_Y - 0.1, mid_y + 0.005, minf(inner, outer), maxf(inner, outer), lip)
+		_block(CURB_EAST - 0.1, CURB_EAST + 0.02, mid_y, CURB_Y + 0.007, minf(inner, outer), maxf(inner, outer), lip)
 
 ## The lawns either side, a low kerb round their outer and east edges, rounded at the corner by
 ## the road by Rotonda 2 (as in 153055).
