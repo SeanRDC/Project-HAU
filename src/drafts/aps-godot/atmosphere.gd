@@ -214,18 +214,22 @@ func _weather(delta: float) -> void:
 	environment.ambient_light_energy = _base.ambient_energy * (1.0 + 0.5 * gloom) + flash * 2.2
 	environment.adjustment_contrast = _base.contrast - 0.06 * gloom
 	# fog thickens the haze and pales it; the dawn mist and the fog also lie low on the ground
-	environment.fog_density = _base.fog + 0.9 * rain + 1.6 * fog
-	environment.fog_light_color = (_base.fog_color as Color).lerp(grey, 0.6 * gloom).lerp(pale, 0.7 * fog)
+	var top := (_base.top as Color).lerp(grey.darkened(0.25), 0.88 * gloom).lerp(pale, 0.5 * fog).lerp(Color("e8ecff"), flash * 0.7)
+	var horizon := (_base.horizon as Color).lerp(grey, 0.7 * gloom).lerp(pale, 0.8 * fog).lerp(Color("f2f4ff"), flash * 0.7)
+	# (where the ground ends in the haze, aps.gd _open_ends, the haze is exactly the sky's own colour there
+	# in every weather, and never more than full: past that it would draw a bright band)
+	var haze: float = _base.get("haze", 0.0)
+	var thick: float = _base.fog + 0.9 * rain + 1.6 * fog
+	environment.fog_density = lerpf(thick, minf(thick, 1.0), haze)
+	environment.fog_light_color = (_base.fog_color as Color).lerp(grey, 0.6 * gloom).lerp(pale, 0.7 * fog).lerp(horizon, haze)
 	# (the camera is orthographic, so distance fog is nearly even over the view; the fog's
 	# body is height fog, thick at the ground and thinning upwards)
 	var low := maxf(mist * 0.45, fog)
 	environment.fog_height = lerpf(0.6, 1.4, fog)
 	environment.fog_height_density = (0.32 * low) if not indoor else 0.0
-	var top := (_base.top as Color).lerp(grey.darkened(0.25), 0.7 * gloom).lerp(pale, 0.5 * fog)
-	var horizon := (_base.horizon as Color).lerp(grey, 0.7 * gloom).lerp(pale, 0.8 * fog)
-	sky.set_shader_parameter("top_color", top.lerp(Color("e8ecff"), flash * 0.7))
-	sky.set_shader_parameter("horizon_color", horizon.lerp(Color("f2f4ff"), flash * 0.7))
-	sky.set_shader_parameter("overcast", maxf(gloom, fog)) # the clouds hide the stars and the moon
+	sky.set_shader_parameter("top_color", top)
+	sky.set_shader_parameter("horizon_color", horizon)
+	sky.set_shader_parameter("overcast", maxf(gloom, fog)) # grey clouds close over, hiding the stars and the moon
 	_wet(rain)
 	# the streaks and splashes follow the view; denser as the shower builds
 	rain_fx.emitting = rain > 0.02

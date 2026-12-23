@@ -567,7 +567,7 @@ camera's far plane stands just past the second, and the sky's gradient starts at
 screen (`horizon_at`): bare ground turns into sky. Lines and cloud shadows fade over the same range
 (`haze` in `edges.gdshader`). Not zoomed out past 60 to 100 m. Used by the Epiphany (north and west),
 Rotonda 2 (north) and the side gate (over the fence). A new area at the campus's edge adds its row
-to `_open_ends()`; when something is built behind an area, move its lines out.
+to `_open_ends()`; when something is built behind an area, move its lines out. (Look at it in rain too.)
 
 Cloud shadows (in `edges.gdshader`): `clouds` 0.5 at noon (a clear day), 0.85 morning and afternoon,
 0 at night. Each pixel follows the ray towards the sun (`sun_dir`, set by `_aim_sun()`)
@@ -621,7 +621,8 @@ anything is wet or has specular other than glass.
   follow the student.
 - **Wet ground** only while it rains, on `road`, `stone`, `brick`, `pavers`,
   `concrete` and `slate`: albedo down to 70%, roughness 0.18, Schlick-GGX
-  specular, `metallic_specular` 0.6. The sun dims, ambient and sky go grey,
+  specular, `metallic_specular` 0.6. The sun dims, ambient and sky go grey, the clouds close over in greys near the sky's own, and where
+  the ground ends in the haze the fog is exactly the sky's horizon colour and never denser than 1,
   fog comes closer. Everything returns to the preset when it dries.
 - **Puddles:** 120 soft oval decals on open ground, shown once the rain is past
   a quarter, tinted from the horizon colour (`#4d5779`-ish at night).

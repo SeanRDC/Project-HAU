@@ -1164,7 +1164,7 @@ func _haze_here(weight: float) -> void:
 	if weight == _haze_weight or atmosphere == null:
 		return
 	_haze_weight = weight
-	atmosphere.relight({"fog": lerpf(PRESETS[hour].fog, 1.0, weight)})
+	atmosphere.relight({"fog": lerpf(PRESETS[hour].fog, 1.0, weight), "haze": weight})
 
 func _set_hour(value: float) -> void:
 	_haze_weight = -1.0

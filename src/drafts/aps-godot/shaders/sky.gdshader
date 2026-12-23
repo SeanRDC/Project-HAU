@@ -64,12 +64,13 @@ float clouds(vec3 p) {
 // over the horizon, single clouds higher up.
 float puffs(vec2 p) {
 	vec2 q = vec2(p.x * 0.29 - TIME * 0.00075, p.y * 0.55 + 0.13);
-	return texture(cloud_heaps, q).r * 0.7 + texture(cloud_lumps, q * 1.6).r * 0.3 - mix(0.56, 0.7, smoothstep(0.0, 0.75, p.y));
+	return texture(cloud_heaps, q).r * 0.7 + texture(cloud_lumps, q * 1.6).r * 0.3 - mix(mix(0.56, 0.7, smoothstep(0.0, 0.75, p.y)), 0.44, overcast);
 }
 
 // A cloud drawn in flat tones like the rest of the picture, with a hard edge: bright where nothing
-// thicker stands above it towards the light, grey-blue in its folds and underneath.
-vec4 cloud(vec2 p) {
+// thicker stands above it towards the light, grey-blue in its folds and underneath. Under rain the
+// clouds close over in greys a little off the sky's own colour.
+vec4 cloud(vec2 p, vec3 sky_here) {
 	float here = puffs(p);
 	if (here < 0.0) {
 		return vec4(0.0);
@@ -78,7 +79,8 @@ vec4 cloud(vec2 p) {
 	float above = puffs(p + vec2(-0.02, 0.06));
 	float lit = clamp(0.78 + (here - near) * 7.0 + (here - above) * 2.2 - here * 1.1, 0.0, 1.0);
 	lit = floor(lit * 4.0 + 0.5) / 4.0;
-	return vec4(mix(cloud_shade, cloud_light * 1.3, lit), here < 0.012 ? 0.6 : 1.0);
+	vec3 fair = mix(cloud_shade, cloud_light * 1.3, lit);
+	return vec4(mix(fair, sky_here * mix(0.84, 1.1, lit), min(overcast * 1.15, 1.0)), here < 0.012 ? 0.6 : 1.0);
 }
 
 bool bright_star(vec2 cell) {
@@ -198,8 +200,8 @@ void sky() {
 			// in cells of two render pixels at full resolution, one when the picture is already coarse
 			float cell = size.y > 600.0 ? 2.0 : 1.0;
 			vec2 at = (floor(FRAGCOORD.xy / cell) + 0.5) * cell / size.y;
-			vec4 puff = cloud(vec2(at.x, 1.0 - at.y - horizon_at));
-			color = mix(color, puff.rgb, puff.a * cloud_cover * (1.0 - 0.85 * overcast) * smoothstep(0.0, 0.06, height - horizon_at));
+			vec4 puff = cloud(vec2(at.x, 1.0 - at.y - horizon_at), color);
+			color = mix(color, puff.rgb, puff.a * cloud_cover * smoothstep(0.0, mix(0.06, 0.3, overcast), height - horizon_at));
 		}
 		COLOR = color;
 	}
