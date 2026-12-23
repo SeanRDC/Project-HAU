@@ -11,7 +11,10 @@ Change the scripts and run them again rather than editing these by hand.
 - `angel_fountain.blend`: the sandstone group on the boulevard's angel fountain (the guardian
   angel, the girl, the boy, the book, their rock; `tools/blender/angel_fountain.py`, from metaballs
   and the close-ups in `assets/images/other references/`). The game loads its export,
-  `src/drafts/aps-godot/models/angel_fountain.glb`, in `areas/middle_road.gd` (a trial: the
+  `src/drafts/aps-godot/models/angel_fountain.glb`, in `areas/middle_road.gd` (the
   first statue from Blender in the world).
+- `epiphany_angels.blend`: the Epiphany's eight stone angels (`tools/blender/epiphany_angels.py`,
+  from the photos in `assets/epiphany of angels/` and `assets/images/other references/`). The game
+  loads its export, `src/drafts/aps-godot/models/epiphany_angels.glb`, in `areas/epiphany.gd`.
 
 See "Cutscene characters (3D)" in `docs/godot-art-style.md`.
