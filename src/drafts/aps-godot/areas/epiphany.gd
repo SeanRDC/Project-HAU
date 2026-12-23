@@ -339,7 +339,7 @@ func _rect(x0: float, x1: float, z0: float, z1: float, y: float, made: Material)
 ## The grass under it all, from the north covered walk to the fence, so nothing shows the plots'
 ## old pads.
 func _ground() -> void:
-	_rect(WEST, EAST, 64.5, FENCE_Z, ROAD_Y - 0.03, w.material("lawn", Color("6f8a4b")))
+	_rect(WEST, EAST, 64.5, FENCE_Z, ROAD_Y - 0.03, w.material("lawn", Color("dcebb4")))
 
 ## The road ("epiphany end going to gate"): dark octagon pavers down the middle between thin concrete
 ## strips, a smooth dark band each side out to the kerb; and the road by Rotonda 2, worn brushed
@@ -607,7 +607,7 @@ func _curb_walks() -> void:
 ## The lawns either side, a low kerb round their outer and east edges, rounded at the corner by
 ## the road by Rotonda 2 (as in 153055).
 func _lawns() -> void:
-	var lawn: Material = w.material("lawn", Color("6f8a4b"))
+	var lawn: Material = w.worn("lawn", Color("dcebb4"))
 	var kerb: Material = w.material("concrete", Color("c3beb3"))
 	for side in [-1.0, 1.0]:
 		var inner: float = AXIS + side * CURB_OUT
@@ -1253,40 +1253,114 @@ func _north_garden() -> void:
 	_rect(NORTH_WEST, PAVILION.position.x - 0.4, NORTH_GARDEN, AXIS - LAWN_OUT, LAWN_Y + 0.01, earth)
 	var kerb: Material = w.material("concrete", Color("c3beb3"))
 	_block(NORTH_WEST, PAVILION.position.x - 0.4, LAWN_Y - 0.1, LAWN_Y + 0.14, NORTH_GARDEN - 0.06, NORTH_GARDEN + 0.06, kerb)
-	var dark: Array[Color] = [Color("1f3a22"), Color("2b4a2a"), Color("3a5f33"), Color("4f7a3e"), Color("6b8f45")]
 	var random := RandomNumberGenerator.new()
 	random.seed = 7710
-	var x := NORTH_WEST + 0.8
-	while x < PAVILION.position.x - 1.0:
-		if absf(x - NORTH_PATH.get_center().x) > 1.8:
-			var z := random.randf_range(NORTH_GARDEN + 0.9, AXIS - LAWN_OUT - 1.0)
-			w._shrub(Vector3(x, LAWN_Y, z), random.randf_range(1.0, 1.5), 7711 + int(x * 10.0), dark)
-		x += random.randf_range(1.1, 1.8)
-	# The low shrubs in a line along the walk's edge.
-	x = NORTH_WEST + 0.5
-	while x < PAVILION.position.x - 0.8:
-		if absf(x - NORTH_PATH.get_center().x) > 1.4:
-			w._shrub(Vector3(x, LAWN_Y, NORTH_GARDEN + 0.45), 0.6, 7800 + int(x * 10.0))
-		x += 0.9
+	# Three staggered rows of strap leaves, the tallest at the back, open where the path crosses.
+	var places := []
+	for row in 3:
+		var x := NORTH_WEST + 0.7 + row * 0.35
+		while x < PAVILION.position.x - 0.7:
+			if absf(x - NORTH_PATH.get_center().x) > 1.7:
+				places.append([Vector3(x, LAWN_Y, NORTH_GARDEN + 0.75 + row * 0.95 + random.randf_range(-0.25, 0.25)), random.randf_range(0.8, 1.1) * (1.08 - row * 0.12)])
+			x += random.randf_range(0.55, 0.85)
+	w._strap_bed(places, 1.9, 1.35, 7711)
+	# Low flowering bushes here and there along the front of the bed (153055).
+	var flowers: Array[Color] = [Color("35502a"), Color("4f7434"), Color("7b9a3e"), Color("d08a2c"), Color("e6c24a")]
+	var x := NORTH_WEST + 2.2
+	var k := 0
+	while x < PAVILION.position.x - 1.2:
+		if absf(x - NORTH_PATH.get_center().x) > 2.0:
+			w._bush(Vector3(x, LAWN_Y, AXIS - LAWN_OUT - 0.55), Vector3(random.randf_range(0.9, 1.5), random.randf_range(0.5, 0.7), 0.8), 7800 + k, flowers if k % 3 == 1 else w.BUSH_GREENS)
+		x += random.randf_range(2.4, 4.2)
+		k += 1
 
 # --- Trees and the things on the lawns ---------------------------------------------------------
 
-## The big shade trees in the south garden (153045, 153052, 153054) and along the north garden, the
-## shrubs under them on the south side.
+## The big shade trees in the south garden (153045, 153052, 153054) and along the north garden; under
+## the south ones wild bushes and strap leaves; the leaves fallen from them all.
 func _trees() -> void:
 	for i in SOUTH_TREES.size():
 		var t: Vector3 = SOUTH_TREES[i]
-		w._tree(Vector3(t.x, LAWN_Y, t.y), t.z, 7900 + i)
+		w._spreading_tree(Vector3(t.x, LAWN_Y, t.y), t.z, 7900 + i, w.SUNNY_GREENS)
 	for i in NORTH_TREES.size():
 		var t: Vector3 = NORTH_TREES[i]
-		w._tree(Vector3(t.x, LAWN_Y, t.y), t.z, 7950 + i)
+		w._spreading_tree(Vector3(t.x, LAWN_Y, t.y), t.z, 7950 + i, w.SHADE_GREENS)
 	var random := RandomNumberGenerator.new()
 	random.seed = 7990
+	var straps := []
 	var x := WEST + 4.0
-	while x < EAST - 1.5:
-		if absf(x - TRUNK.x) > 3.2:
-			w._shrub(Vector3(x, LAWN_Y, random.randf_range(SOUTH_GARDEN + 0.5, PATH_N - 0.6)), random.randf_range(0.9, 1.4), 7991 + int(x * 10.0))
-		x += random.randf_range(1.6, 3.0)
+	var k := 0
+	while x < EAST - 1.8:
+		if absf(x - TRUNK.x) > 3.4 and absf(x - MEMORARE.x) > 1.3 and absf(x - BIRDBATH.x) > 0.9:
+			var z := random.randf_range(SOUTH_GARDEN + 0.7, PATH_N - 0.8)
+			if k % 4 == 3:
+				for n in 3:
+					straps.append([Vector3(x + (n - 1) * 0.55, LAWN_Y, z + (n % 2) * 0.4), random.randf_range(0.65, 0.85)])
+			else:
+				w._bush(Vector3(x, LAWN_Y, z), Vector3(random.randf_range(1.3, 2.3), random.randf_range(0.8, 1.2), random.randf_range(1.0, 1.4)), 7991 + k)
+		x += random.randf_range(2.0, 3.2)
+		k += 1
+	w._strap_bed(straps, 1.5, 1.2, 7721)
+	_fallen()
+	_tufts()
+
+## Fallen leaves: round the feet of the trees, gathered along the kerbs and in the planted gutter by
+## the road, a few blown over the paving (153052, 153054).
+func _fallen() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 7650
+	var places: Array[Vector3] = []
+	var lie := func(x: float, z: float) -> void:
+		if x < WEST + 0.6 or x > NS_EAST - 0.1 or z > FENCE_Z - 0.4 or in_north_walk(x, z) or in_south_walk(x, z):
+			return
+		var y := floor_height(x, z)
+		places.append(Vector3(x, (LAWN_Y + 0.035 if is_nan(y) else y + 0.014), z))
+	for trees in [SOUTH_TREES, NORTH_TREES]:
+		for t: Vector3 in trees:
+			for i in 34:
+				var a := random.randf() * TAU
+				var r := pow(random.randf(), 0.7) * t.z * 0.42
+				lie.call(t.x + cos(a) * r, t.y + sin(a) * r)
+	for i in 150:
+		lie.call(EAST - 0.45 + random.randf_range(-0.22, 0.22) if i % 3 else EAST + absf(random.randfn(0.0, 0.5)), random.randf_range(AXIS + CURB_OUT + 0.8, PATH_N + 0.4))
+	for side in [-1.0, 1.0]:
+		for i in 60:
+			lie.call(random.randf_range(WEST + 2.0, EAST - 1.0), AXIS + side * (ROAD_HALF - absf(random.randfn(0.0, 0.25)) - 0.03))
+		for i in 36:
+			lie.call(random.randf_range(WEST + 2.0, EAST - 1.0), AXIS + side * (CURB_OUT - 0.2 - absf(random.randfn(0.0, 0.35))))
+	w._litter(places, 7651)
+
+## Short grass standing out of the lawns, thickest along their kerbs and round the pedestals.
+func _tufts() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 7670
+	var spots: Array[Transform3D] = []
+	for i in 620:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x := random.randf_range(WEST + 0.8, CURB_EAST - 1.9)
+		var out := random.randf_range(CURB_OUT + 0.2, LAWN_OUT - 0.25)
+		if i % 3 == 0:
+			out = CURB_OUT + 0.22 if i % 2 == 0 else LAWN_OUT - 0.28
+		var clear := true
+		for px in ANGELS_X:
+			clear = clear and not (absf(x - px) < 1.0 and absf(out - PEDESTAL_OUT) < 1.0)
+		for bx in BENCHES_X:
+			clear = clear and not (absf(x - bx) < 1.4 and absf(out - BENCH_OUT) < 0.75)
+		if clear:
+			var size := random.randf_range(0.35, 0.62)
+			spots.append(Transform3D(Basis(Vector3.UP, random.randf() * PI).scaled(Vector3(size, size * random.randf_range(0.7, 1.1), size)), Vector3(x, LAWN_Y + 0.02, AXIS + side * out)))
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	var card: Vector2 = w.TUFT_CARDS[w.Tuft.CLUMP]
+	multi.mesh = w._cards(card.x, card.y, 0.0, 2)
+	multi.instance_count = spots.size()
+	for i in spots.size():
+		multi.set_instance_transform(i, spots[i])
+	var tufts := MultiMeshInstance3D.new()
+	tufts.multimesh = multi
+	tufts.material_override = w._grass_material(w.Tuft.CLUMP)
+	tufts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.root.add_child(tufts)
 
 ## The old fallen trunk on the south lawn by the east end, its roots at one end (153052, 153054).
 func _fallen_trunk() -> void:
