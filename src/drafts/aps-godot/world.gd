@@ -115,7 +115,7 @@ const SacredHeart := preload("res://areas/sh.gd")
 const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
 	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
-	"octagon": 1.2, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
+	"octagon": 1.2, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
 const WEATHERED := ["stucco", "concrete", "brick", "stone", "ledge"]
@@ -127,7 +127,7 @@ const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile
 	"brick": "a7957b", "wood": "8b6b4e", "glass": "455965", "metal": "8c9b9e", "grass": "7c8a5f",
 	"dirt": "9a8566", "pavers": "a69b8d", "floor": "d9bfa9", "ledge": "8a7d6a",
 	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "stripes": "e9e1cc",
-	"octagon": "9f5a45", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
+	"octagon": "9f5a45", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
 	"diamond": "ebe3d3", "herringbone": "5f5c55"}
 
 var root: Node3D
@@ -735,6 +735,13 @@ func _texture(kind: String) -> Texture2D:
 						tone = tone.darkened(0.16)
 					var noise := random.randf_range(-0.5, 0.5) * 9.0 / 255.0
 					image.set_pixel(x, y, Color(tone.r + noise, tone.g + noise, tone.b + noise))
+		"bark":
+			# Rough grey-brown bark: broken upright ridges, dark cracks between them, a few pale scales.
+			for i in 520:
+				var tone: Color = [Color("5a4c40"), Color("8b7a69"), Color("66574a"), Color("9a8874"), Color("4c4037")][i % 5]
+				_rect(image, random.randi_range(0, 127), random.randi_range(-8, 127), random.randi_range(1, 3), random.randi_range(4, 18), tone)
+			for i in 60:
+				_rect(image, random.randi_range(0, 125), random.randi_range(0, 125), random.randi_range(2, 4), random.randi_range(1, 3), Color("a8917a"))
 		"washed":
 			# Pebble wash: small stones showing in pale pinkish grey concrete (the Epiphany's curb walks).
 			var stones: Array[Color] = [Color("d6cdc2"), Color("a89c91"), Color("b8a79a"), Color("ddd6cc"), Color("978c84"), Color("cbb9aa")]
@@ -1740,10 +1747,256 @@ func _shrub(at: Vector3, size: float, seed_value: int, colors: Array[Color] = SH
 		var leaf := _mesh(cluster, middle + spot * Vector3(size * 0.45, size * 0.3, size * 0.45), leaves, random.randf() * PI)
 		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
+## Greens for the spreading trees and bushes, darkest first: a deep green shade tree, a sunlit
+## yellower one, clipped or wild bushes, and strap leaves.
+const SHADE_GREENS: Array[Color] = [Color("22361f"), Color("324d29"), Color("486836"), Color("658546"), Color("8ea662")]
+const SUNNY_GREENS: Array[Color] = [Color("2c4020"), Color("43602b"), Color("607e39"), Color("849a4a"), Color("aeb868")]
+const BUSH_GREENS: Array[Color] = [Color("22361e"), Color("33502a"), Color("496c35"), Color("658743"), Color("8aa457")]
+const STRAP_GREENS: Array[Color] = [Color("1a2f1f"), Color("254228"), Color("345a32"), Color("4a7340"), Color("6c9054")]
+
+var _sprigs := {} # colours, size and leaf -> its material
+var _cluster_meshes := {}
+
+## Four sprigs of drawn leaves in one picture (2 x 2), each `metres` across at the sprites' density:
+## every leaf `long` x `wide` px, pointing out from the sprig's middle and drooping, the dark ones
+## behind and the sunlit ones in front.
+func _sprig_material(colors: Array[Color], metres: float, long: int, wide: int, leaves: int, variant := 0) -> ShaderMaterial:
+	var key := [colors[2].to_html(), metres, long, wide, leaves, variant]
+	if _sprigs.has(key):
+		return _sprigs[key]
+	var cell := roundi(metres * SPRITE_TEXELS)
+	var image := Image.create(cell * 2, cell * 2, false, Image.FORMAT_RGBA8)
+	var random := RandomNumberGenerator.new()
+	random.seed = 8800 + variant * 31 + long
+	for sprig in 4:
+		var corner := Vector2(sprig % 2, sprig / 2) * cell
+		for i in leaves:
+			var front := float(i) / leaves # drawn later: nearer and lighter
+			var a := random.randf() * TAU
+			var r := sqrt(random.randf()) * (cell * 0.5 - long * 0.75)
+			var foot := Vector2(cos(a), sin(a)) * r
+			var way := (Vector2(cos(a), sin(a)) * (0.35 + r / cell) + Vector2(random.randf_range(-0.6, 0.6), random.randf_range(-0.15, 0.75))).normalized()
+			var height := 0.5 - foot.y / cell
+			var tone := clampi(floori(front * 2.6 + height * 1.5 + random.randf() * 0.9 - 0.3), 0, 4)
+			var across := way.orthogonal()
+			for step in range(0, long * 2):
+				var s := step / (long * 2.0 - 1.0)
+				var half := wide * 0.5 * pow(sin(PI * minf(0.12 + s * 0.88, 1.0)), 0.8)
+				for side in range(-wide, wide + 1):
+					var d := side * 0.5
+					if absf(d) > half:
+						continue
+					var p := Vector2i(corner + Vector2(cell, cell) * 0.5 + foot + way * (s * long - long * 0.35) + across * d)
+					if p.x < corner.x + 1 or p.y < corner.y + 1 or p.x >= corner.x + cell - 1 or p.y >= corner.y + cell - 1:
+						continue
+					var shade: Color = colors[tone]
+					if absf(d) < 0.3 and s < 0.8 and wide > 2:
+						shade = colors[mini(tone + 1, 4)].lerp(shade, 0.4)
+					elif across.y * d > 0.4:
+						shade = colors[maxi(tone - 1, 0)].lerp(shade, 0.5)
+					image.set_pixelv(p, shade)
+	image.generate_mipmaps()
+	var made := _foliage(image, variant * 5, Vector3.ZERO)
+	made.set_shader_parameter("lumps", 1.0)
+	made.set_shader_parameter("edge_fade", Vector2(0.62, 0.34))
+	made.set_shader_parameter("sway", 0.03)
+	_sprigs[key] = made
+	return made
+
+## One leaf cluster: four cards facing the corners of a tetrahedron, a different sprig on each, so
+## some of them face the camera from anywhere.
+func _cluster_mesh(size: float) -> ArrayMesh:
+	if _cluster_meshes.has(size):
+		return _cluster_meshes[size]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faces := [Vector3(1, 1, 1), Vector3(-1, -1, 1), Vector3(-1, 1, -1), Vector3(1, -1, -1)]
+	for i in 4:
+		var normal: Vector3 = faces[i].normalized()
+		var up := (Vector3.UP - normal * normal.y).normalized()
+		var side := up.cross(normal)
+		var uv := Vector2(i % 2, i / 2) * 0.5
+		var corners := [[-1, -1, Vector2(0, 0.5)], [1, -1, Vector2(0.5, 0.5)], [1, 1, Vector2(0.5, 0)], [-1, 1, Vector2(0, 0)]]
+		for k in [0, 2, 1, 0, 3, 2]:
+			tool.set_normal(normal)
+			tool.set_uv(uv + corners[k][2])
+			tool.add_vertex((side * corners[k][0] + up * corners[k][1]) * size / 2.0)
+	_cluster_meshes[size] = commit(tool)
+	return _cluster_meshes[size]
+
+## Clusters at `spots` (each [place, scale, its plant's middle]) as one MultiMesh.
+func _clusters(spots: Array, size: float, made: ShaderMaterial, random: RandomNumberGenerator) -> void:
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_custom_data = true
+	multi.mesh = _cluster_mesh(size)
+	multi.instance_count = spots.size()
+	for i in spots.size():
+		var at: Vector3 = spots[i][0]
+		var turn := Basis(Vector3.UP, random.randf() * TAU) * Basis(Vector3.RIGHT, random.randf_range(-0.35, 0.35))
+		multi.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * float(spots[i][1])), at))
+		var to: Vector3 = spots[i][2] - at
+		multi.set_instance_custom_data(i, Color(to.x, to.y, to.z, 1.0))
+	var plant := MultiMeshInstance3D.new()
+	plant.multimesh = multi
+	plant.material_override = made
+	plant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	root.add_child(plant)
+
+## A tapering limb through the points, added to a surface.
+static func _limb(tool: SurfaceTool, points: Array[Vector3], radii: Array[float], sides := 8) -> void:
+	var rings := []
+	for i in points.size():
+		var along := (points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]).normalized()
+		var side := along.cross(Vector3.FORWARD if absf(along.z) < 0.8 else Vector3.RIGHT).normalized()
+		var other := along.cross(side)
+		var ring := []
+		for k in sides:
+			var out := side * cos(TAU * k / sides) + other * sin(TAU * k / sides)
+			ring.append([points[i] + out * radii[i], out])
+		rings.append(ring)
+	for i in rings.size() - 1:
+		for k in sides:
+			var n := (k + 1) % sides
+			for corner in [rings[i][k], rings[i + 1][n], rings[i][n], rings[i][k], rings[i + 1][k], rings[i + 1][n]]:
+				tool.set_normal(corner[1])
+				tool.add_vertex(corner[0])
+
+## A spreading shade tree like the campus's real ones: a stout trunk that forks low into bending limbs,
+## each carrying flat layers of leaf clusters with gaps between them, so the limbs and the light show
+## through. `colors` from SHADE_GREENS or SUNNY_GREENS.
+func _spreading_tree(at: Vector3, height: float, seed_value: int, colors: Array[Color] = SHADE_GREENS) -> void:
+	trees.append(Vector4(at.x, at.y, at.z, height))
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var thick := 0.045 + height * 0.0175
+	var lean := Vector3(random.randf_range(-0.05, 0.05), 0, random.randf_range(-0.03, 0.03)) * height
+	var fork := at + lean * 0.5 + Vector3(0, height * random.randf_range(0.27, 0.33), 0)
+	_limb(tool, [at + Vector3(0, -0.1, 0), at + Vector3(0, 0.18, 0), at + lean * 0.3 + Vector3(0, height * 0.16, 0), fork], [thick * 1.75, thick * 1.12, thick * 0.95, thick * 0.88], 10)
+	var middle := at + lean + Vector3(0, height * 0.64, 0)
+	var pads: Array = [] # [middle, reach]
+	var limbs := 4
+	var first := random.randf() * TAU
+	for i in limbs:
+		var a := first + TAU * i / limbs + random.randf_range(-0.3, 0.3)
+		var out := Vector3(cos(a), 0, sin(a))
+		var knee := fork + out * height * random.randf_range(0.07, 0.1) + Vector3(0, height * random.randf_range(0.12, 0.17), 0)
+		var elbow := knee + out * height * random.randf_range(0.05, 0.09) + Vector3(0, height * random.randf_range(0.09, 0.15), 0)
+		_limb(tool, [fork - Vector3(0, 0.1, 0), knee, elbow], [thick * 0.62, thick * 0.46, thick * 0.34], 7)
+		for k in 3:
+			var b := a + (k - 1) * random.randf_range(0.55, 0.85)
+			var reach := height * random.randf_range(0.09, 0.16)
+			var end := elbow + Vector3(cos(b), 0, sin(b)) * reach + Vector3(0, height * (random.randf_range(-0.02, 0.06) if k != 1 else random.randf_range(0.1, 0.18)), 0)
+			_limb(tool, [elbow, elbow.lerp(end, 0.5) + Vector3(0, 0.12, 0), end], [thick * 0.3, thick * 0.2, thick * 0.1], 5)
+			pads.append([end, random.randf_range(0.105, 0.135) * height])
+	# The leader: one more limb up the middle to the top layers, close over the others.
+	var top := at + lean * 1.2 + Vector3(random.randf_range(-0.05, 0.05) * height, height * random.randf_range(0.8, 0.85), random.randf_range(-0.03, 0.03) * height)
+	_limb(tool, [fork, fork.lerp(top, 0.5) + Vector3(0.15, 0, 0.1), top], [thick * 0.55, thick * 0.32, thick * 0.1], 6)
+	pads.append([top, height * 0.12])
+	for k in 4:
+		var a := first + 0.6 + TAU * k / 4.0
+		var reach := height * random.randf_range(0.1, 0.16)
+		pads.append([Vector3(top.x + cos(a) * reach, at.y + height * random.randf_range(0.68, 0.77), top.z + sin(a) * reach), height * random.randf_range(0.1, 0.125)])
+	_mesh(commit(tool), Vector3.ZERO, material("bark"))
+	var spots := []
+	for pad in pads:
+		var count := 8
+		for i in count:
+			var a := TAU * i / count + random.randf_range(-0.4, 0.4)
+			var r: float = pad[1] * sqrt((i + 0.6) / count)
+			# Flat layers, domed: their middles stand higher than their rims.
+			var lift: float = pad[1] * (0.42 - 0.55 * r / pad[1]) + random.randf_range(-0.12, 0.12)
+			spots.append([pad[0] + Vector3(cos(a * 2.4) * r, lift, sin(a * 2.4) * r), random.randf_range(0.8, 1.12), middle - Vector3(0, height * 0.08, 0)])
+	_clusters(spots, 1.3, _sprig_material(colors, 1.3, 10, 4, 62, seed_value % 3), random)
+
+## A bush or a run of wild hedge: small-leaved clusters over a rounded body `size` (width, height, depth).
+func _bush(at: Vector3, size: Vector3, seed_value: int, colors: Array[Color] = BUSH_GREENS) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var middle := at + Vector3(0, size.y * 0.35, 0)
+	var spots := []
+	var count := clampi(roundi((size.x * size.z + (size.x + size.z) * size.y) * 7.0), 10, 160)
+	for i in count:
+		# Even over the upper half of the body, a little ragged.
+		var z := 1.0 - 1.25 * (i + 0.5) / count
+		var a := i * 2.39996 + random.randf_range(-0.3, 0.3)
+		var ring := sqrt(maxf(0.0, 1.0 - z * z))
+		var out := Vector3(cos(a) * ring, z, sin(a) * ring)
+		var grown := random.randf_range(0.82, 1.06)
+		spots.append([middle + Vector3(out.x * (size.x / 2.0 - 0.18), out.y * (size.y * 0.62 - 0.15), out.z * (size.z / 2.0 - 0.18)) * grown, random.randf_range(0.8, 1.15), middle - Vector3(0, size.y * 0.3, 0)])
+	_clusters(spots, 0.62, _sprig_material(colors, 0.62, 5, 3, 46, seed_value % 2), random)
+
+## A bed of strap-leaved plants (heliconias, birds of paradise): `places` of [foot, scale], one
+## MultiMesh, three drawn plants shared between them.
+func _strap_bed(places: Array, width: float, height: float, seed_value: int, colors: Array[Color] = STRAP_GREENS) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	for variant in 3:
+		var here := []
+		for i in places.size():
+			if i % 3 == variant:
+				here.append(places[i])
+		if here.is_empty():
+			continue
+		var made := _blade_material(width, height, seed_value + variant, colors, 15, 7, 0.5)
+		made.set_shader_parameter("lumps", 0.8)
+		made.set_shader_parameter("edge_fade", Vector2(0.5, 0.25))
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_custom_data = true
+		multi.mesh = _cards(width, height, 0.0, 3)
+		multi.instance_count = here.size()
+		for i in here.size():
+			multi.set_instance_transform(i, Transform3D(Basis(Vector3.UP, random.randf() * PI).scaled(Vector3.ONE * float(here[i][1])), here[i][0]))
+			multi.set_instance_custom_data(i, Color(0.0, -0.3, 0.0, 1.0))
+		var bed := MultiMeshInstance3D.new()
+		bed.multimesh = multi
+		bed.material_override = made
+		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		root.add_child(bed)
+
+## Fallen leaves lying about: `places` as one MultiMesh of small curled cards in yellows and browns.
+func _litter(places: Array[Vector3], seed_value: int) -> void:
+	var tones: Array[Color] = [Color("d6a233"), Color("c4862f"), Color("a96d2f"), Color("85602f"), Color("d9bd5c"), Color("6f5330"), Color("9c9a3e")]
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.UP)
+	var rim := [Vector3(-0.085, 0.004, 0), Vector3(-0.03, 0.022, 0.035), Vector3(0.05, 0.016, 0.028), Vector3(0.09, 0.03, 0), Vector3(0.05, 0.01, -0.03), Vector3(-0.03, 0.006, -0.035)]
+	for k in range(1, 5):
+		for p in [rim[0], rim[k + 1], rim[k]]:
+			tool.add_vertex(p)
+	var made := material("plain", Color.WHITE).duplicate() as StandardMaterial3D
+	made.vertex_color_use_as_albedo = true
+	made.vertex_color_is_srgb = true
+	made.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = commit(tool)
+	multi.instance_count = places.size()
+	for i in places.size():
+		multi.set_instance_transform(i, Transform3D(Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3.ONE * random.randf_range(0.7, 1.25)), places[i]))
+		multi.set_instance_color(i, tones[random.randi_range(0, tones.size() - 1)])
+	var fallen := MultiMeshInstance3D.new()
+	fallen.multimesh = multi
+	fallen.material_override = made
+	fallen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(fallen)
+
 ## A plant of long leaves rising from one foot and arching over (heliconias, birds of paradise, the
 ## spiky plants in urns): crossed upright cards with `count` blades drawn on them, `thick` px wide at
 ## their middle, `arch` how far they bend outwards. Lit like a low round volume.
 func _blades(at: Vector3, width: float, height: float, seed_value: int, colors: Array[Color], count := 14, thick := 4, arch := 0.55) -> void:
+	var leaves := _blade_material(width, height, seed_value, colors, count, thick, arch)
+	leaves.set_shader_parameter("center", at + Vector3(0, height * 0.15, 0))
+	var plant := _mesh(_cards(width, height, 0.0, 3), at, leaves, float(seed_value % 7) * 0.45)
+	plant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+
+func _blade_material(width: float, height: float, seed_value: int, colors: Array[Color], count: int, thick: int, arch: float) -> ShaderMaterial:
 	var wide := roundi(width * SPRITE_TEXELS)
 	var tall := roundi(height * SPRITE_TEXELS)
 	var image := Image.create(wide, tall, false, Image.FORMAT_RGBA8)
@@ -1753,12 +2006,13 @@ func _blades(at: Vector3, width: float, height: float, seed_value: int, colors: 
 		# The outer leaves first and darker, the upright ones in front of them.
 		var t := 1.0 - float(i) / count
 		var lean := (1.0 if i % 2 == 0 else -1.0) * t * random.randf_range(0.65, 1.0)
+		var foot := lean * wide * 0.07
 		var reach := (tall - 2) * random.randf_range(0.72, 1.0) * (1.0 - 0.28 * absf(lean))
 		var tone := clampi(roundi((1.0 - t) * 2.6 + random.randf() * 1.3), 0, 3)
 		var steps := roundi(reach * 1.6)
 		for step in steps:
 			var s := float(step) / steps
-			var x := wide / 2.0 + lean * wide * 0.5 * (s * (1.0 - arch) + s * s * arch) * 0.94
+			var x := wide / 2.0 + foot + lean * wide * 0.5 * (s * (1.0 - arch) + s * s * arch) * 0.94
 			var y := tall - 1.0 - reach * (s - absf(lean) * arch * 0.75 * s * s * s)
 			var half := thick * 0.5 * clampf(sin(PI * minf(0.18 + s * 0.86, 1.0)) * 1.15, 0.0, 1.0)
 			for dx in range(-ceili(half), ceili(half) + 1):
@@ -1772,9 +2026,7 @@ func _blades(at: Vector3, width: float, height: float, seed_value: int, colors: 
 				if p.x >= 0 and p.x < wide and p.y >= 0 and p.y < tall:
 					image.set_pixelv(p, shade)
 	image.generate_mipmaps()
-	var leaves := _foliage(image, seed_value, at + Vector3(0, height * 0.15, 0))
-	var plant := _mesh(_cards(width, height, 0.0, 3), at, leaves, random.randf() * PI)
-	plant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	return _foliage(image, seed_value, Vector3.ZERO)
 
 # --- Grass -------------------------------------------------------------------------
 

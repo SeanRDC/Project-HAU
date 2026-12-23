@@ -304,6 +304,7 @@ fixed seed (`61015 + kind.hash()`), so every machine gets identical pixels.
 | octagon_grey | 2.4 | `#55524e` | the Epiphany's dark grey octagon pavers 30 cm across, 16 px each (about the sprites' density), a thin dark joint, a small square where four meet, the top edge lit |
 | washed | 2.8 | `#c3b8ac` | pebble wash: small pale and brown stones in pinkish grey concrete (curb walks, kerb lips, bench tops) |
 | broomed | 2.8 | `#a39f95` | worn road concrete brushed across: fine lines, stones coming through, scuffs |
+| bark | 1.4 | `#77685a` | broken upright ridges of grey-brown bark, dark cracks, a few pale scales (spreading trees) |
 | herringbone | 1.6 | `#5f5c55` | dark grey concrete pavers 20 x 10 cm in a herringbone (16 x 8 px, turned alternately along the diagonals), five weathered tones, mossy joints (Sacred Heart's square) |
 | circles | 1.8 | `#a4523b` | small terracotta tiles in rows of overlapping circles 0.9 m across (each three bands, dark, light, dark, every row half a circle over the last), grout every 11 cm (the Student Center's floor) |
 
@@ -357,6 +358,7 @@ Helpers in `world.gd`:
 | `_ground(triangles, y, material)` | Flat curved ground (lawn inside a bend, patio, sidewalk rings). It does not cast shadows |
 | `_ring(inner, outer)`, `_along_bend(radius, size, y, material, steps, piece)`, `bend_point()` | Surfaces, kerbs and road paint that follow the bend |
 | `_tree(at, height, seed)` | A 2.5D tree: trunk, fork, limbs and a round crown of 15 leaf clusters (see below) |
+| `_spreading_tree(at, height, seed, colors)`, `_bush(at, size, seed, colors)`, `_strap_bed(places, width, height, seed, colors)`, `_blades(...)`, `_litter(places, seed)` | The newer plants (see "Spreading trees and beds" below): open branching shade trees, wild bushes, beds of strap leaves, a single spiky plant, fallen leaves |
 | `_cards(width, height, lift, cross, cap)` | Crossed alpha-cut quads with UVs: leaf clusters, grass tufts, vine roofs. Cached by shape |
 | `_umbrella(x, z, color)`, `_chair(at, facing)`, `pot(x, z)`, `_lantern(x, z)`, `_street_light(x, z)` | Patio and street props: umbrella sets with four armchairs, the ornate double lantern, the tall LED street light |
 | `_yard()`, `_shed(x, z)` | Past the canteen: vine pergola, green picnic sheds, dirt yard. More sheds stand on the lawn opposite the entrance (`LAWN_SHEDS`), west of x 0, out of the canteen camera's sightline |
@@ -414,6 +416,20 @@ for plants.
   darker underneath, with no seams where cards cross. Cards that turn edge-on to
   the view fade out (`smoothstep(0.1, 0.3, |card · view|)`), so no straight lines
   of leaves cut through the crown.
+- **Spreading trees and beds** (used at the Epiphany of Angels first; `_tree` still stands
+  everywhere else). `_spreading_tree`: a stout `bark` trunk that forks at 27 to 33 % of the
+  height into four bending limbs of three branches each and a leader, one mesh of tapered
+  limbs (`_limb`); on every branch end a flat domed layer of 8 leaf clusters, so the limbs and
+  the light show between the layers. A cluster (`_cluster_mesh`) is **four cards facing the
+  corners of a tetrahedron**, a different drawn sprig on each, so some face the camera from
+  anywhere; all of a tree's clusters are one `MultiMesh` (`_clusters`). Sprigs
+  (`_sprig_material`) are drawn at the sprites' density (`SPRITE_TEXELS` 46.4 a metre): single
+  pointed leaves with a midrib and a darker lower edge, dark ones behind, sunlit ones in front,
+  in `SHADE_GREENS` (`#22361f` to `#8ea662`) or `SUNNY_GREENS` (`#2c4020` to `#aeb868`).
+  `_bush` covers a rounded body with 0.62 m clusters of small leaves (`BUSH_GREENS`);
+  `_strap_bed` is a bed of heliconias drawn as long arching leaves on three crossed cards
+  (`STRAP_GREENS`), one `MultiMesh` for each of its three drawings; `_litter` scatters fallen
+  leaves as small curled cards in yellows and browns, one `MultiMesh`, no shadows.
 - **Grass** (`_grasses`): three tuft kinds (`Tuft`), each one `MultiMesh` of two
   crossed cards (`TUFT_CARDS`) with its own `_grass_material(kind)`, a 48 × 32 px
   pixel image:
@@ -600,7 +616,7 @@ anything is wet or has specular other than glass.
 | --- | --- | --- | --- |
 | `edges.gdshader` | A full-screen quad on the camera (render priority 127) reads depth and normals. It draws a dark line where something sits in front of a farther surface and lightens convex creases by one pixel, and lays the drifting cloud shadows (see Lighting). It is **multiplied** over the image, so lighting, fog and glow stay intact | `line_dark 0.32`, `crease_light 0.16`, `depth_gap 0.45`, `strength` 1.0 when the pixel scale > 1, 0.7 at native resolution; `clouds`, `sun_dir`, `wind` | The sky gets no lines. Don't add per-object outlines; this handles everything (the one exception: the 3D cutscene characters' black line, `outline.gdshader`) |
 | `weathering.gdshader` | A multiplied second pass (`next_pass`) on the `WEATHERED` wall materials: a stepped grime band at the foot of vertical faces and faint paint patches, in world space | `grime 0.22`, `grime_height 1.15`, `patches 0.06` | Don't paint dirt into the wall colours; this keeps every wall consistent |
-| `leaves.gdshader` | Alpha-cut foliage cards (leaves, grass, vines) that sway (shadows follow), are lit as a round volume and glow when backlit; edge-on cards fade out | `sway 0.045` (grass 0.03), `phase` per tree, `center` (crown middle; far below for grass), `roundness` (1.0 trees, 0.9 grass), scissor 0.4, backlight 0.45 × leaf colour | Leaf images are procedural (`_leaf_material(seed, center)`), five greens from `#3a5650` to `#a8ab70`. Round normals are per pixel |
+| `leaves.gdshader` | Alpha-cut foliage cards (leaves, grass, vines) that sway (shadows follow), are lit as a round volume and glow when backlit; edge-on cards fade out | `sway 0.045` (grass 0.03), `phase` per tree, `center` (crown middle; far below for grass), `roundness` (1.0 trees, 0.9 grass), `lumps` 0 (1.0 for clusters in a `MultiMesh`, 0.8 strap beds: each cluster also lights as its own clump, +12 % on top, -24 % and -40 % underneath in steps; its plant's middle comes from the instance's custom data), `edge_fade` (0.3, 0.1) (clusters (0.62, 0.34), strap beds (0.5, 0.25)), scissor 0.4, backlight 0.45 × leaf colour | Leaf images are procedural (`_leaf_material(seed, center)`), five greens from `#3a5650` to `#a8ab70`. Round normals are per pixel |
 | `sky.gdshader` | An orthographic camera sees one direction, so the sky grades over the screen instead. Lighting probes use a direction-based gradient. At night: stars in three tints and a range of brightnesses, the brightest (1 in ~1400) with a one-cell pixel cross, about half twinkling slowly (each at its own pace); a faint patchy Milky Way band with more stars in it; the moon (drawn ~4x real size) with a soft glow, dark patches and a darker limb, where the night light comes from; stars thin out near it and fade at the horizon. In the F2 free cam (`free_look`) it is laid out by direction on a cube of 512 cells a face, so it stays put as the camera turns; in the game views over the screen (2-px cells, the moon high on the right). Hashes avoid `sin()`, which streaks at large cell numbers on the GPU | `top_color`, `horizon_color`, `ground_color`, `stars` (set by `_set_hour`), `overcast` (the rain, from atmosphere.gd: hides the night sky), `free_look` (F2), `moon_dir` (set with the sun in `_aim_sun`) | |
 | `shaft.gdshader` | Light shafts under trees and the lamp reflections on wet ground: an additive card, brightest in the middle, fading at its edges and ends | `color`, `strength` (0.08) | Unshaded, no fog, never writes depth |
 | `display.gdshader` | Final grade on the enlarged image: shade towards `shade_tint`, light towards `light_tint`, soft vignette | `warmth 0.06`, `vignette 0.22`, tints from `_set_hour` | Keep this the only colour grade |

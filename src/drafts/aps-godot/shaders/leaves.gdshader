@@ -12,12 +12,20 @@ uniform float phase = 0.0;
 // The volume's middle. Grass puts it far below, so its normals point up like the lawn.
 uniform vec3 center = vec3(0.0, -1000.0, 0.0);
 uniform float roundness = 0.75;
+// Plants made of many small clusters in one MultiMesh (world.gd _clusters): how far each cluster
+// shades as its own round clump inside the crown (0: the crown only), lit on top and dark
+// underneath in steps; their crown's middle is an offset in the instance's custom data (w 1).
+uniform float lumps = 0.0;
+// A card turned this far edge-on (|card . view|) starts to fade, and is gone.
+uniform vec2 edge_fade = vec2(0.3, 0.1);
 // The wind (atmosphere.gd): 1 on a still day, up to about 3.6 on a windy one.
 global uniform float wind;
 
 // World position per pixel: the round normal must be worked out per pixel, or
 // crossing cards interpolate different normals and meet with a visible seam.
 varying vec3 world_position;
+varying vec3 clump;
+varying vec3 middle;
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -30,6 +38,8 @@ void vertex() {
 	VERTEX += along * (sin(t) + 0.6 * (gust - 1.0)) * sway * gust * reach;
 	VERTEX.y += cos(t * 0.73) * sway * 0.35 * reach;
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	clump = MODEL_MATRIX[3].xyz;
+	middle = INSTANCE_CUSTOM.w > 0.5 ? clump + INSTANCE_CUSTOM.xyz : center;
 }
 
 void fragment() {
@@ -38,9 +48,15 @@ void fragment() {
 	vec3 card = FRONT_FACING ? NORMAL : -NORMAL;
 	// A card seen edge-on would draw as a thin straight line of leaves through the
 	// crown; the crossed cards around it already fill that view, so it fades out.
-	ALPHA = leaf.a * smoothstep(0.1, 0.3, abs(dot(card, VIEW)));
+	ALPHA = leaf.a * smoothstep(edge_fade.y, edge_fade.x, abs(dot(card, VIEW)));
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
-	vec3 round_normal = (VIEW_MATRIX * vec4(normalize(world_position - center), 0.0)).xyz;
+	vec3 crown = normalize(world_position - middle);
+	if (lumps > 0.0) {
+		vec3 own = normalize(world_position - clump + vec3(0.0, 0.001, 0.0));
+		ALBEDO *= 1.0 + lumps * (0.12 * step(0.3, own.y) - 0.24 * step(own.y, -0.15) - 0.16 * step(own.y, -0.55));
+		crown = normalize(crown + own * lumps * 0.9);
+	}
+	vec3 round_normal = (VIEW_MATRIX * vec4(crown, 0.0)).xyz;
 	NORMAL = normalize(mix(card, round_normal, roundness));
 	BACKLIGHT = leaf.rgb * 0.45;
 }
