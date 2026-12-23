@@ -806,6 +806,11 @@ func _update_camera(delta: float) -> void:
 		ceiling = SideGate.COL_CEILING
 		band_back = SideGate.COL_BAND
 	focus = focus.lerp(corridor, inside)
+	# (Close views of the side gate step back past the circle's palms: orthographic, it looks the same.)
+	if gate_view > 0.0 and distance < SideGate.GATE_BACK:
+		var step_back := lerpf(1.0, SideGate.GATE_BACK / distance, gate_view * (1.0 - inside))
+		distance *= step_back
+		lift *= step_back
 	distance = lerpf(distance, 20.0, inside)
 	lift = lerpf(lift, 5.0, inside)
 	var toward := Vector3(sin(yaw), 0.0, cos(yaw))
@@ -1651,10 +1656,9 @@ func _collect_cutaways() -> void:
 	_arcade_lights = scene.find_child(StudentCenter.LIGHTS_GROUP, false, false)
 	_djdn_lights = scene.find_child(Djdn.LIGHTS_GROUP, false, false)
 	for group in [MiddleRoad.NORTH_GROUP, MiddleRoad.SOUTH_GROUP, StudentCenter.ROOF_GROUP, CoveredCourt.ROOF_GROUP, SacredHeart.WALK_ROOF,
-			Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S,
-			Epiphany.SOUTH_ROOF, Epiphany.SOUTH_FENCE, Epiphany.NORTH_ROOF, Epiphany.NORTH_GREEN]:
+			Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S] + Epiphany.FADES + SideGate.FADES:
 		var items := []
-		var stack: Array[Node] = [scene.find_child(group, group.begins_with("Djdn") or group.begins_with("Epiphany"), false)]
+		var stack: Array[Node] = [scene.find_child(group, group.begins_with("Djdn") or group in Epiphany.FADES or group in SideGate.FADES, false)]
 		while not stack.is_empty():
 			var node: Node = stack.pop_back()
 			if node is GeometryInstance3D:
@@ -1682,8 +1686,10 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 			hidden = CoveredCourt.under_roof(student.position.x, student.position.z)
 		elif cut["name"] == SacredHeart.WALK_ROOF:
 			hidden = SacredHeart.in_walk(student.position.x, student.position.z)
-		elif cut["name"] in [Epiphany.SOUTH_ROOF, Epiphany.SOUTH_FENCE, Epiphany.NORTH_ROOF, Epiphany.NORTH_GREEN]:
+		elif cut["name"] in Epiphany.FADES:
 			hidden = Epiphany.roof_hidden(cut["name"], student.position.x, student.position.z)
+		elif cut["name"] in SideGate.FADES:
+			hidden = SideGate.roof_hidden(cut["name"], student.position.x, student.position.z, djdn_front > 0.5)
 		elif cut["name"] in [Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S]:
 			hidden = Djdn.hidden(cut["name"], student.position.x, student.position.z, student.level())
 		else:

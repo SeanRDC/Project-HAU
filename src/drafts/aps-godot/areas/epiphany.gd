@@ -83,6 +83,7 @@ const NORTH_ROOF := "EpiphanyNorthRoof"
 ## The north garden's plants and trees, which stand between the camera and the north covered walk:
 ## they hide with its roof (sliced by the cut, their leaves would hang in the air).
 const NORTH_GREEN := "EpiphanyNorthGreen"
+const FADES: Array[String] = [SOUTH_ROOF, SOUTH_FENCE, NORTH_ROOF, NORTH_GREEN]
 ## The trees (x, z, height): big shade trees in the south garden, smaller ones in the north
 ## garden; the fallen trunk, the Memorare stone, the birdbath, the galvanised box over the gutter.
 const SOUTH_TREES: Array[Vector3] = [Vector3(-253.5, 96.3, 9.5), Vector3(-243.0, 96.0, 11.0), Vector3(-231.5, 96.4, 10.0),
