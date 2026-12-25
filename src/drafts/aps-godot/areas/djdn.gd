@@ -1377,7 +1377,7 @@ func _garden() -> void:
 	kit.balls(reds, 7403, Kit.RED_TIPS)
 	kit.ground_cover(covers, 7404, Kit.COVER_GREENS, 0.36)
 	kit.tufts(tufts, 7405, 0, Vector2(0.3, 0.55))
-	var copper: Array[Color] = [Color("341a1a"), Color("54262a"), Color("773534"), Color("98493f"), Color("b86a55")]
+	var copper: Array[Color] = [Color("341a1a"), Color("54262a"), Color("773534"), Color("8a3f38"), Color("9c4f44")]
 	w._strap_bed(ti, 1.0, 1.15, 7406, copper)
 	w._strap_bed(lilies, 1.15, 0.95, 7407)
 	w._strap_bed(spikes, 1.2, 1.1, 7408)
