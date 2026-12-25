@@ -108,7 +108,7 @@ const PAVED_TO := 82.4
 const LAMP_EAST := -72.1
 const LAMP_STEP := 12.8
 ## The bins (in the shrub strips at the walk's edge) and the urns on the walks.
-const BINS: Array[Vector2] = [Vector2(-73.4, 54.3), Vector2(-118.6, 54.3), Vector2(-89.4, 74.9), Vector2(-137.4, 74.9)]
+const BINS: Array[Vector2] = [Vector2(-73.4, 55.2), Vector2(-118.6, 55.2), Vector2(-92.2, 74.0), Vector2(-137.4, 74.0)]
 const URNS: Array[Vector2] = [Vector2(-108.2, 56.15), Vector2(-132.2, 56.15), Vector2(-108.2, 73.05), Vector2(-147.2, 73.05)]
 ## Big terracotta pots with palms on the mouth's plazas.
 const POTS: Array[Vector2] = [Vector2(-64.6, 55.0), Vector2(-68.2, 54.6), Vector2(-64.6, 74.2), Vector2(-68.2, 74.6)]
@@ -274,9 +274,8 @@ func build(world_builder: RefCounted) -> void:
 	_paint()
 	_walks()
 	_kerbs()
+	_beds()
 	_hedges()
-	_median()
-	_shrub_beds()
 	_planters()
 	_benches()
 	_props()
@@ -284,7 +283,8 @@ func build(world_builder: RefCounted) -> void:
 	_fountain()
 	w._flush()
 	_median_planting()
-	_bed_planting()
+	_open_planting()
+	_fallen()
 	w._flush()
 	# Each side above the ground in its own node, for the camera's fade.
 	for north in [true, false]:
@@ -298,6 +298,7 @@ func build(world_builder: RefCounted) -> void:
 		_poles(north)
 		w._flush()
 		_trees(north)
+		_pots(north)
 		_planter_planting(north)
 		w._flush()
 		w.root = saved
@@ -608,66 +609,94 @@ func _kerbs() -> void:
 
 # --- Hedge strips, the median, the shrub strips and the planters -----------------------------
 
-## The hedge strips along the lanes: a kerb at the lane, soil, a low kerb at the walk and a
-## clipped hedge, broken at each crossing (its kerb ends painted yellow).
-func _hedges() -> void:
-	var kerb: Material = w.material("stucco", Color("bfc4bc"))
-	var yellow: Material = w.material("plain", Color("e3c13b"))
-	var soil: Material = w.material("dirt", Color("c4b294"))
-	var hedge: Material = w.material("grass", Color("8fb06a"))
+func _soil() -> Material:
+	return w.worn("dirt", Color("a08c6e"))
+
+## The strips' beds: earth between low concrete edgings, the ends by the crossings closed off with a
+## painted kerb.
+func _beds() -> void:
+	var soil := _soil()
+	var edging: Material = w.worn("washed", Color("d6d1c5"))
+	var paint: Material = w.material("paint", YELLOW)
 	for strip in [HEDGE_N, HEDGE_S]:
 		var north: bool = strip == HEDGE_N
 		var walk_side: float = strip.x if north else strip.y
 		var inner: Vector2 = Vector2(strip.x, strip.y - 2.0 * KERB) if north else Vector2(strip.x + 2.0 * KERB, strip.y)
 		for run in _runs(PLAZA_X, END_X):
-			var x0: float = run[0]
-			var x1: float = run[1]
-			_slab(x0, x1, inner.x, inner.y, 0.06, 0.26, soil)
-			_kerb(x0, x1, walk_side + (KERB if north else -KERB), kerb)
-			for end in [x0, x1]:
-				w.box(Vector3(0.27, 0.22, inner.y - inner.x), Vector3(end, -0.1, (inner.x + inner.y) / 2.0), yellow if in_crossing(end + 0.5) or in_crossing(end - 0.5) else kerb)
-			var hedge_z: float = (inner.x + inner.y) / 2.0
-			w.box(Vector3(x0 - x1 - 0.7, 0.5, 0.95), Vector3((x0 + x1) / 2.0, 0.31, hedge_z), hedge)
-			w.box(Vector3(x0 - x1 - 0.9, 0.1, 0.8), Vector3((x0 + x1) / 2.0, 0.6, hedge_z), w.material("grass", Color("a3c27a")))
-
-## The grass median: kerbs round it, a low groundcover, paved gaps at the crossings and
-## yellow noses.
-func _median() -> void:
-	var kerb: Material = w.material("stucco", Color("bfc4bc"))
-	var yellow: Material = w.material("plain", Color("e3c13b"))
-	var soil: Material = w.material("dirt", Color("b9a587"))
-	var cover: Material = w.material("grass", Color("b6d48e"))
-	var middle := (MEDIAN.x + MEDIAN.y) / 2.0
-	var width := MEDIAN.y - MEDIAN.x
-	for run in _runs(NOSE_E, NOSE_W):
-		var x0: float = run[0]
-		var x1: float = run[1]
-		_slab(x0, x1, MEDIAN.x + 2.0 * KERB, MEDIAN.y - 2.0 * KERB, 0.04, 0.24, soil)
-		_slab(x0 - 0.15, x1 + 0.15, MEDIAN.x + 2.0 * KERB, MEDIAN.y - 2.0 * KERB, 0.1, 0.06, cover)
-
-## The shrub strips between each covered walkway and its open walk: soil in a grey
-## edging, a red-tipped shrub hedge, broken at the crossings.
-func _shrub_beds() -> void:
-	var soil: Material = w.material("dirt", Color("b29d7c"))
-	var kerb: Material = w.material("concrete", Color("b9b8b0"))
-	var body: Material = w.material("grass", Color("9fbf88"))
-	var tips: Material = w.material("plain", Color("c47a43"))
+			_slab(run[0], run[1], inner.x, inner.y, 0.0, 0.2, soil)
+			kit.block(run[1], run[0], -0.2, 0.024, minf(walk_side, walk_side + (0.13 if north else -0.13)), maxf(walk_side, walk_side + (0.13 if north else -0.13)), edging)
+			for end in [run[0], run[1]]:
+				var out := 1.0 if end == run[0] else -1.0
+				kit.block(end - out * 0.16, end, -0.2, 0.026, inner.x, inner.y, edging)
+				if in_crossing(end + out * 0.5):
+					kit.block(end - out * 0.165, end + out * 0.004, -0.2, 0.031, inner.x + 0.62 if north else inner.x, inner.y if north else inner.y - 0.62, paint)
 	for strip in [SHRUB_N, SHRUB_S]:
-		var middle: float = (strip.x + strip.y) / 2.0
 		for run in _runs(PLAZA_X, SHRUB_WEST):
-			var x0: float = run[0]
-			var x1: float = run[1]
-			_slab(x0, x1, strip.x, strip.y, 0.04, 0.2, soil)
+			_slab(run[0], run[1], strip.x, strip.y, 0.0, 0.2, soil)
 			for z in [strip.x + 0.06, strip.y - 0.06]:
-				w.box(Vector3(x0 - x1, 0.18, 0.12), Vector3((x0 + x1) / 2.0, 0.03, z), kerb)
-			for end in [x0, x1]:
-				w.box(Vector3(0.12, 0.18, strip.y - strip.x), Vector3(end, 0.03, middle), kerb)
-			w.box(Vector3(x0 - x1 - 0.5, 0.82, 1.15), Vector3((x0 + x1) / 2.0, 0.49, middle), body)
-			w.box(Vector3(x0 - x1 - 0.7, 0.1, 1.0), Vector3((x0 + x1) / 2.0, 0.93, middle), tips)
+				kit.block(run[1], run[0], -0.2, 0.024, z - 0.06, z + 0.06, edging)
+			for end in [run[0], run[1]]:
+				var out := 1.0 if end == run[0] else -1.0
+				kit.block(end - out * 0.12, end, -0.2, 0.026, strip.x, strip.y, edging)
+	for run in _runs(NOSE_E, NOSE_W):
+		_slab(run[0] - 0.25, run[1] + 0.25, MEDIAN.x + 2.0 * KERB - 0.02, MEDIAN.y - 2.0 * KERB + 0.02, -0.02, 0.2, soil)
+
+## Where the lane strips are open ground with palms and ti plants, not hedge: PGN's side by the mouth
+## ("crossroads pgn side before the church.jpg") and both sides by the fountain ("front view for the
+## background.jpg"), as [east, west].
+const OPEN_N: Array[Vector2] = [Vector2(-69.0, -73.8), Vector2(-146.5, -157.5)]
+const OPEN_S: Array[Vector2] = [Vector2(-146.5, -157.5)]
+## The hedges' middle lines: towards the walk, clear of the poles at the lane's kerb.
+const HEDGE_LINE_N := 59.24
+const HEDGE_LINE_S := 69.96
+const SHRUB_LINE_N := 54.72
+const SHRUB_LINE_S := 74.48
+
+## The clipped hedges: green along the lanes, low enough to see over; along the covered walks a taller one
+## in lengths, most red at the tips, some plain green, open where the bins stand.
+func _hedges() -> void:
+	for north in [true, false]:
+		var line := HEDGE_LINE_N if north else HEDGE_LINE_S
+		var n := 0
+		for run in _runs(PLAZA_X, END_X):
+			var east: float = run[0]
+			var skip := false
+			for gap in (OPEN_N if north else OPEN_S):
+				if absf(gap.x - east) < 0.1:
+					skip = gap.y < run[1] + 0.1
+					east = gap.y
+			if not skip:
+				kit.hedges([[Vector2(east - 0.62, line), Vector2(run[1] + 0.62, line), 0.82, 0.64, 0.0]], 1700 + n + (20 if north else 0))
+			n += 1
+		var random := RandomNumberGenerator.new()
+		random.seed = 1740 if north else 1741
+		var shrub := SHRUB_LINE_N if north else SHRUB_LINE_S
+		for run in _runs(PLAZA_X, SHRUB_WEST):
+			var red := []
+			var green := []
+			var x: float = run[0] - (3.4 if run[0] == PLAZA_X else 0.8)
+			while x > run[1] + 1.6:
+				var to := maxf(x - random.randf_range(4.2, 8.4), run[1] + 0.8)
+				if to - run[1] < 2.6:
+					to = run[1] + 0.8
+				var from := x
+				for bin in BINS: # (cut back either side of the bins)
+					if absf(bin.y - shrub) < 2.0 and from > bin.x - 1.4 and to < bin.x + 1.4:
+						if from > bin.x + 2.4:
+							to = bin.x + 1.7
+						else:
+							from = bin.x - 1.7
+							to = minf(to, from - 2.0)
+				if from - to > 0.6:
+					(green if random.randf() < 0.3 else red).append([Vector2(from, shrub), Vector2(to, shrub), 1.08, random.randf_range(0.82, 0.95), 0.0])
+				x = to - 1.35
+			for rows in [[red, Kit.RED_TIPS], [green, Kit.HEDGE_GREENS]]:
+				if not rows[0].is_empty():
+					kit.hedges(rows[0], random.randi_range(1750, 1790), rows[1])
 
 ## The narrow planters at both buildings' faces, behind the covered walkways.
 func _planters() -> void:
-	var soil: Material = w.material("dirt", Color("a8926f"))
+	var soil: Material = w.worn("dirt", Color("7d6c54"))
 	var kerb: Material = w.material("concrete", Color("c9c8c0"))
 	# The north planter stops at PGN's lane, tiled through like the walkway.
 	for run in [[EAST_X, PGN_LANE.y], [PGN_LANE.x, END_X]]:
@@ -875,9 +904,6 @@ func _props() -> void:
 	var urn: Material = w.material("concrete", Color("d7d3c9"))
 	for at in URNS:
 		_urn(Vector3(at.x, -0.04, at.y), urn, false)
-	for at in POTS:
-		_cylinder(0.5, 0.36, 0.75, Vector3(at.x, 0.33, at.y), w.material("plain", Color("a7674b")), 10)
-		_cylinder(0.53, 0.53, 0.07, Vector3(at.x, 0.72, at.y), w.material("plain", Color("8f5640")), 10)
 
 ## A concrete urn on a pedestal; `pink` plants a bougainvillea in it, else an agave.
 func _urn(at: Vector3, made: Material, pink: bool) -> void:
@@ -960,71 +986,191 @@ func _fountain() -> void:
 
 # --- Planting -----------------------------------------------------------------------------
 
-## The median's urns with bougainvillea, round topiary between them.
+## Pinkish carved stone and the grey of the urns on the walks.
+func _rose_stone() -> Material:
+	return w.material("stucco", Color("e8c3a6"))
+
+## The median: a low mat of bright leaves from kerb to kerb, and along it wide stone urns of bougainvillea
+## on square slabs, cloud-pruned trees between them, a clipped ball at each nose ("much view of the aisle
+## of cars.jpg", "the aisle of the cars ...jpg").
 func _median_planting() -> void:
-	var urn: Material = w.material("concrete", Color("d7d3c9"))
-	var pinks: Array[Color] = [Color("4c7a3c"), Color("6c9445"), Color("c2457e"), Color("d9609a"), Color("e98bb7")]
+	var bright: Array[Color] = [Color("2f5a1f"), Color("437a28"), Color("5f9a35"), Color("82b545"), Color("abd062")]
+	var urns := []
+	var clouds := []
+	var stone := _rose_stone()
+	var slab: Material = w.worn("washed", Color("ded8cb"))
 	var x := NOSE_E - 3.0
 	var k := 0
 	while x > NOSE_W + 1.5:
 		if not in_crossing(x) and not in_crossing(x + 1.2) and not in_crossing(x - 1.2):
 			if k % 2 == 0:
-				w.box(Vector3(0.75, 0.16, 0.75), Vector3(x, 0.15, CENTRE), w.material("concrete", Color("e1ddd3")))
-				_urn(Vector3(x, 0.23, CENTRE), urn, true)
-				w._shrub(Vector3(x, 0.95, CENTRE), 0.85, 1800 + k, pinks)
+				kit.block(x - 0.42, x + 0.42, -0.05, 0.13, CENTRE - 0.42, CENTRE + 0.42, slab)
+				kit.bowl_urn(Vector3(x, 0.13, CENTRE), 1.08, stone)
+				urns.append([Vector3(x, 0.13 + 0.55, CENTRE), 1.05 + 0.2 * sin(k * 1.9)])
 			else:
-				w.rod(Vector3(x, 0.1, CENTRE), Vector3(x, 0.45, CENTRE), 0.06, Color("5f5546"))
-				w._shrub(Vector3(x, 0.3, CENTRE), 1.15, 1800 + k, w.HEDGE_COLORS)
+				kit.cloud_tree(Vector3(x, 0.0, CENTRE), 1.32 + 0.16 * sin(k * 2.3), 1800 + k, clouds)
 		x -= 6.4
 		k += 1
-	# The noses' round bushes.
 	for nose in [NOSE_E - 2.1, NOSE_W + 2.1]:
-		w._shrub(Vector3(nose, 0.1, CENTRE), 0.9, 1790 + roundi(nose), w.HEDGE_COLORS)
-
-## Red-tipped shrubs along the shrub strips, leafy plants and small palms in the planters,
-## palms in the plazas' pots.
-func _bed_planting() -> void:
-	var palms := Chapel.new()
-	palms.w = w
-	var k := 0
-	for strip in [SHRUB_N, SHRUB_S]:
-		var middle: float = (strip.x + strip.y) / 2.0
-		for run in _runs(PLAZA_X, SHRUB_WEST):
-			var x: float = run[0] - 1.2
-			while x > run[1] + 0.8:
-				w._shrub(Vector3(x, 0.55, middle + fmod(k * 0.37, 0.5) - 0.25), 1.0, 1900 + k)
-				x -= 2.6
-				k += 1
-	for at in POTS:
-		palms._palm(Vector3(at.x, 0.7, at.y), 1.9, 2200 + roundi(at.x * 3.0 + at.y))
-
-## Small palms and leafy plants in one side's planter at its building (in the side's
-## group: from across the road they would stand along the bottom of the view).
-func _planter_planting(north: bool) -> void:
-	var palms := Chapel.new()
-	palms.w = w
-	var middle: float = (FACE_N + WALK_N.x) / 2.0 if north else (WALK_S.y + FACE_S) / 2.0
-	var x := EAST_X - 2.0
+		clouds.append([Vector3(nose, 0.36, CENTRE), 0.46])
+	kit.balls(clouds, 1810)
+	kit.bougainvilleas(urns, 1811)
 	var n := 0
-	while x > END_X + 1.0:
-		if not north and (StudentCenter.in_opening(x - 0.7) or StudentCenter.in_opening(x + 0.7)) 				or north and (in_pgn_lane(x - 0.7) or in_pgn_lane(x + 0.7)):
-			x -= 4.1
-			n += 1
-			continue
-		if n % 3 == 0:
-			palms._palm(Vector3(x, 0.1, middle), 2.4 + fmod(n * 0.7, 0.9), 2000 + n + roundi(middle))
-		else:
-			w._shrub(Vector3(x, 0.1, middle), 1.1, 2100 + n + roundi(middle), w.HEDGE_COLORS)
-		x -= 4.1
+	for run in _runs(NOSE_E, NOSE_W):
+		var area := Rect2(run[1] + 0.34, MEDIAN.x + 2.0 * KERB, run[0] - run[1] - 0.68, MEDIAN.y - MEDIAN.x - 4.0 * KERB)
+		kit.ground_cover(Kit.scatter(area, -0.03, 0.24, 1820 + n, func(p: Vector2) -> bool:
+			return area.grow_individual(0.0, -0.08, 0.0, -0.08).has_point(p)), 1830 + n, bright)
 		n += 1
 
-## The shade trees in one side's shrub strip, between the pillars every three bays.
+## Where the lane strips are open ground: ti plants, arecas and grass on PGN's side by the mouth; towards the
+## fountain bushes clipped to balls, wild ones between them, and a round brick planter of arecas at the end
+## of each ("closer view of the sidewalk 2.jpg").
+func _open_planting() -> void:
+	var ti := []
+	var balls := []
+	var spots: Array[Vector3] = []
+	var random := RandomNumberGenerator.new()
+	random.seed = 1850
+	for spot in [[-71.1, 59.0, 1.0], [-71.6, 59.4, 0.8], [-73.0, 59.2, 0.95], [-73.3, 58.95, 0.7]]:
+		ti.append([Vector3(spot[0], 0.0, spot[1]), spot[2]])
+	for north in [true, false]:
+		var line := HEDGE_LINE_N if north else HEDGE_LINE_S
+		var x := -147.5
+		var k := 0
+		while x > -154.6:
+			if k % 4 == 3:
+				w._bush(Vector3(x, 0.0, line), Vector3(1.25, 0.72, 0.85), 1860 + k + (10 if north else 0))
+			else:
+				balls.append([Vector3(x, 0.34, line + random.randf_range(-0.06, 0.06)), random.randf_range(0.38, 0.47)])
+			if k % 4 == 1:
+				ti.append([Vector3(x - 0.62, 0.0, line), 0.85])
+				x -= 0.35
+			x -= random.randf_range(0.95, 1.2)
+			k += 1
+		_ring_planter(Vector2(-156.35, line))
+	kit.balls(balls, 1870)
+	w._strap_bed(ti, 0.95, 1.15, 1871, Kit.TI_REDS)
+	# Grass and weeds: over the open strips, thin along the feet of the tall hedges, and creeping in the
+	# pavers' joints.
+	for north in [true, false]:
+		for gap in (OPEN_N if north else OPEN_S):
+			spots.append_array(Kit.scatter(Rect2(gap.y + 0.2, 58.85 if north else 69.42, gap.x - gap.y - 0.4, 0.95), 0.0, 0.42, 1880, func(_p: Vector2) -> bool: return true))
+	kit.tufts(spots, 1881)
+	var thin: Array[Vector3] = []
+	var weeds: Array[Vector3] = []
+	for i in 300:
+		var x := random.randf_range(SHRUB_WEST + 0.4, PLAZA_X - 0.4)
+		if not in_crossing(x) and not in_crossing(x + 0.4) and not in_crossing(x - 0.4):
+			thin.append(Vector3(x, 0.0, random.randf_range(55.32, 55.54) if i % 2 else random.randf_range(73.66, 73.88)))
+	for i in 420:
+		var x := random.randf_range(END_X + 0.4, EAST_X - 0.4)
+		var pave := PAVE_N if i % 2 else PAVE_S
+		var z := random.randf_range(pave.x + 0.15, pave.y - 0.15)
+		if i % 3: # thickest along the edgings
+			z = pave.x + 0.06 + absf(random.randfn(0.0, 0.22)) if i % 4 < 2 else pave.y - 0.06 - absf(random.randfn(0.0, 0.22))
+		weeds.append(Vector3(x, PAVE_Y, z))
+	kit.tufts(thin, 1882, 0, Vector2(0.3, 0.5))
+	kit.tufts(weeds, 1883, 2, Vector2(0.16, 0.34))
+
+## A round planter of weathered brick coping round a clump of arecas, grass in it.
+func _ring_planter(at: Vector2) -> void:
+	var wall: Material = w.material("stucco", Color("d98f6c"))
+	var rings: Array[Vector3] = [Vector3(-0.2, 0.55, 0), Vector3(0.26, 0.55, 0), Vector3(0.26, 0.4, 0), Vector3(0.05, 0.4, 0)]
+	kit.turned(Vector3(at.x, 0.0, at.y), rings, wall, 0, 28)
+	kit.rim_slabs(Vector3(at.x, 0.33, at.y), 0.38, 0.62, 11, 0.02, 0.075, w.worn("washed", Color("dd9674")))
+	kit.cylinder(0.41, 0.02, Vector3(at.x, 0.2, at.y), _soil(), 20)
+	kit.clump_palms([[Vector3(at.x, 0.2, at.y), 1.7]], 1890 + roundi(at.y))
+	var grass: Array[Vector3] = []
+	for i in 9:
+		var a := TAU * i / 9.0
+		grass.append(Vector3(at.x + cos(a) * 0.29, 0.2, at.y + sin(a) * 0.29))
+	kit.tufts(grass, 1892, 0, Vector2(0.3, 0.5))
+
+## Fallen leaves: under the trees, gathered along the kerbs and the edgings, a few on the tiles.
+func _fallen() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 1895
+	var places: Array[Vector3] = []
+	var lie := func(x: float, z: float) -> void:
+		var y := floor_height(x, z)
+		if not is_nan(y) and x > END_X - 6.0 and x < EAST_X and not blocked(x, z):
+			places.append(Vector3(x, y + 0.016, z))
+	for tree: float in TREES:
+		for i in 34:
+			var a := random.randf() * TAU
+			var r := pow(random.randf(), 0.7) * 3.6
+			for z in [SHRUB_LINE_N + 0.6, SHRUB_LINE_S - 0.6]:
+				lie.call(tree + cos(a) * r, z + sin(a) * r)
+	for i in 420:
+		var x := random.randf_range(END_X, EAST_X)
+		var edge: float = [LANE_N.x + KERB, LANE_N.y, LANE_S.x, LANE_S.y - KERB, PAVE_N.x, PAVE_N.y, PAVE_S.x, PAVE_S.y][i % 8]
+		var out: float = [1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0][i % 8]
+		lie.call(x, edge + out * (0.05 + absf(random.randfn(0.0, 0.2))))
+	w._litter(places, 1896)
+
+## The shade trees' places along each covered walk (x): in the middle of a bay, clear of the crossings and
+## of the lampposts.
+const TREES: Array[float] = [-76.1, -88.9, -95.3, -101.7, -114.5, -120.9, -133.7, -140.1, -150.4]
+
+## The spreading shade trees that rise out of one side's tall hedge, a clump of MacArthur palms by the
+## mouth with them ("closer view ofthe sidewalk main building side.jpg").
 func _trees(north: bool) -> void:
-	var z: float = (SHRUB_N.x + SHRUB_N.y) / 2.0 if north else (SHRUB_S.x + SHRUB_S.y) / 2.0
+	var line := SHRUB_LINE_N if north else SHRUB_LINE_S
 	var i := 0
-	for k in range(1, PILLARS - 1, 3):
-		var x := PILLAR_EAST - (k + 0.5) * BAY
-		if in_crossing(x) or in_crossing(x + 1.6) or in_crossing(x - 1.6) or x > PLAZA_X - 1.0:
-			continue
-		w._tree(Vector3(x, 0.04, z), 8.2 + fmod(i * 1.37, 1.9), (1600 if north else 1640) + i)
+	for x in TREES:
+		var height := 8.3 + fmod(i * 1.37 + (0.6 if north else 0.0), 1.7)
+		w._spreading_tree(Vector3(x, 0.0, line + (0.12 if i % 2 else -0.08)), height, (1600 if north else 1640) + i, w.SUNNY_GREENS if (i + int(north)) % 3 else w.SHADE_GREENS)
 		i += 1
+	var dark: Array[Color] = [Color("24401f"), Color("38602b"), Color("508038"), Color("74a348"), Color("a6c766")]
+	kit.clump_palms([[Vector3(-70.4, 0.0, line), 4.1], [Vector3(-71.3, 0.0, line + (0.35 if north else -0.35)), 2.6]], 1650 + int(north), dark, Color("8d9a72"), 6)
+	if north:
+		kit.clump_palms([[Vector3(-70.2, 0.0, 59.15), 2.3], [Vector3(-72.3, 0.0, 59.3), 1.7]], 1655)
+
+## The big pots on one side of the mouth's plaza: arecas in terracotta bowls, a tree clipped to a ball
+## ("floor view.jpg", "crossroads pgn side before the church.jpg").
+func _pots(north: bool) -> void:
+	var clay: Material = w.material("stucco", Color("c77d5b"))
+	var palms := []
+	for at in POTS:
+		if (at.y < CENTRE) != north:
+			continue
+		var foot := Vector3(at.x, PAVE_Y, at.y)
+		kit.bowl_pot(foot, 0.52, clay)
+		if at == POTS[1]:
+			rod_stem(foot + Vector3(0, 0.5, 0), 0.75)
+			kit.balls([[foot + Vector3(0, 1.5, 0), 0.52]], 2201)
+		else:
+			palms.append([foot + Vector3(0, 0.5, 0), 1.75 + 0.25 * sin(at.x)])
+	kit.clump_palms(palms, 2200 + int(north))
+
+func rod_stem(foot: Vector3, height: float) -> void:
+	kit.rod(foot, foot + Vector3(0.03, height, 0.0), 0.045, Color("6b5a49"))
+
+## What grows in one side's planter at its building, all of it low enough to stand under the walk's roof:
+## strap-leaved plants, dark bushes, a red ti plant here and there. (In the side's group: from across the
+## road they would stand along the bottom of the view.)
+func _planter_planting(north: bool) -> void:
+	var middle: float = (FACE_N + WALK_N.x) / 2.0 if north else (WALK_S.y + FACE_S) / 2.0
+	var random := RandomNumberGenerator.new()
+	random.seed = 2000 if north else 2001
+	var straps := []
+	var ti := []
+	var x := EAST_X - 1.0
+	var n := 0
+	while x > END_X + 0.8:
+		var clear := not (StudentCenter.in_opening(x - 0.7) or StudentCenter.in_opening(x + 0.7) or StudentCenter.in_opening(x))
+		if north:
+			clear = not (in_pgn_lane(x - 0.7) or in_pgn_lane(x + 0.7) or in_pgn_lane(x))
+		if clear:
+			var at := Vector3(x, 0.08, middle + random.randf_range(-0.06, 0.06))
+			if n % 5 == 2:
+				w._bush(at, Vector3(random.randf_range(1.0, 1.5), random.randf_range(0.7, 1.0), 0.72), 2100 + n + (400 if north else 0))
+				x -= 0.45
+			elif n % 9 == 6:
+				ti.append([at, random.randf_range(0.85, 1.1)])
+			else:
+				straps.append([at, random.randf_range(0.75, 1.1)])
+		x -= random.randf_range(0.75, 1.05)
+		n += 1
+	w._strap_bed(straps, 1.05, 1.15, 2300)
+	w._strap_bed(ti, 0.95, 1.2, 1871, Kit.TI_REDS)
