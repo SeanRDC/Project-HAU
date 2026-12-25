@@ -59,7 +59,7 @@ Files:
 | `shaders/edges.gdshader` | Pixel outlines, crease highlights and drifting cloud shadows over the 3D world |
 | `shaders/weathering.gdshader` | The grime band and paint patches on every wall material (a second pass) |
 | `shaders/leaves.gdshader` | Foliage cards |
-| `shaders/water.gdshader`, `spray.gdshader`, `flag.gdshader` | A pool's moving water, a fountain's foaming jets, a flag in the wind (all through the campus kit) |
+| `shaders/water.gdshader`, `spray.gdshader`, `stream.gdshader`, `flag.gdshader` | A pool's moving water, a fountain's foaming jets, its thin arcing streams, a flag in the wind (all through the campus kit) |
 | `shaders/sky.gdshader` | Screen-graded sky; at night the stars, the Milky Way and the moon |
 | `shaders/display.gdshader` | Final colour grade and vignette |
 
@@ -102,8 +102,8 @@ The look is **Until Then-inspired**: crisp pixel art in a real 3D space.
 
 ## The campus standard
 
-The Epiphany of Angels set the look (approved by Sean, 2026-12-24), Rotonda 2 and the side entrance
-follow it, and **every further area, change or repair does too**. A new area is built this way from the
+The Epiphany of Angels set the look (approved by Sean, 2026-12-24), Rotonda 2, the side entrance
+and HAU Boulevard follow it, and **every further area, change or repair does too**. A new area is built this way from the
 start; an older one is brought to it when it is next worked on.
 
 1. **Build from the campus kit** (`campus_kit.gd`): `const Kit := preload("res://campus_kit.gd")`, then
@@ -117,11 +117,11 @@ start; an older one is brought to it when it is next worked on.
    | Roads | `w.worn("broomed", ...)` with joints and a `long_crack` down each lane; `kerb` (cast, its road edge taken off, joints, a worn lip); markings laid flat in `w.material("paint", ...)` |
    | Covered walks | `walk_pillar` (waist moulding, dark carved panels), `hip_roof` and `slope` with `covering("clay")` or `covering("sheet")`, rafters' ends under the eaves |
    | Fences and gates | `pier`, `iron_line`, `curved_iron`, `chain` |
-   | Things standing about | `bowl_urn` (carved stone), `bowl_pot` (terracotta), `slab_bench`, `bollard`, `swan_lamp` (its light is in `world.lamps`), `flag` |
+   | Things standing about | `bowl_urn` (carved stone), `bowl_pot` (terracotta), `slab_bench`, `bollard`, `swan_lamp` and `scroll_lamp` (their lights are in `world.lamps`), `steel_pole`, `bins`, `flag` |
    | Clipped plants | `hedges` in the photos' colours (`HEDGE_GREENS`, `RED_TIPS`, `LIME`), `clipped_tree` (`WHITE_TOPS`), `balls` and `cloud_tree` (balls on one stem), `ground_cover` |
    | Trees and wild plants | `royal_palms`, `clump_palms` (arecas, MacArthur palms), `bougainvilleas`; `_strap_bed` in `TI_REDS` for ti plants; in `world.gd` `_spreading_tree`, `_bush`, `_strap_bed` |
    | Lawns | `w.worn("lawn", Color("dcebb4"))` with `tufts` at the edges and fallen leaves (`_litter`) |
-   | Water | `water` and `jets` |
+   | Water | `water`, `jets` (foaming columns) and `streams` (thin arcs) |
 
 2. **Nothing is brand new.** Ground, stone and roofs use `w.worn(...)`; borders have joints, edges
    have a lip or a kerb, leaves gather along them.
@@ -181,32 +181,40 @@ start; an older one is brought to it when it is next worked on.
   traffic runs west), the grass median 63.8..65.4, the south lane 65.4..69 (east),
   the hedge strip 69..70.5, the open walk 70.5..73.5, the shrub strip 73.5..75.3,
   edging, the south covered walkway 75.6..79.1, planter 79.1..79.9.
-  - **Covered walkways:** cream 60 cm tiles (`slab`, floor 0) under a white roof:
-    two rows of terracotta block pillars 3.0 m apart (front at z 53.35 / 75.85,
-    back at 50.35 / 78.85), a bay of 3.2 m from x −64.9 (28 pairs), each pillar
-    five stacked blocks to 2.47 m with a white post to the beams at 2.95, white
-    rafters, close slats across, a pale ribbed sheet with a rib per bay, granite
-    benches against the back row in every other bay, a mosaic every seven bays,
-    a downlight per bay. The roof runs x −64.4..−151.8.
-  - **Open walks:** red octagon pavers (`octagon`, −0.04) with the bronze
-    lampposts every 12.8 m, 0.75 m in from the hedge: fluted base, two scrolled
-    arms with lanterns, a banner under them. In the photos the arms and banners
-    face along the road; here they face across it, so they read in the side views.
-  - **Strips:** red-tipped shrubs and shade trees (every three bays) in the shrub
-    strips, the bins at their edges; a clipped hedge 0.6 m high in the hedge
-    strips (kept low so the camera sees the walk behind it) with tall white
-    poles between the lampposts; the median has concrete urns with bougainvillea,
-    round topiary and more poles, yellow noses at x −69.6 and −155.8 with the
-    round SLOW DOWN 10 KPH signs.
+  - **Covered walkways:** cream 60 cm tiles (`slab`, floor 0) between two strips of dark
+    pebble wash: two rows of terracotta pillars 3.0 m apart (front at z 53.35 / 75.85,
+    back at 50.35 / 78.85), a bay of 3.2 m from x −64.9 (28 pairs), each pillar six rough
+    blocks with a groove between to 2.34 m and a white steel post on it; the roof rises
+    towards the road (beams' undersides 2.74 at the back, 3.1 at the front), close white
+    joists every 36 cm with their ends out past both beams, corrugated `whitesheet` with
+    leaves on it; honey washed-stone benches against the back row in every other bay, a
+    mosaic every seven bays, a jar lamp per bay, tube lights and number plates on the back
+    pillars. The planters behind hold only low plants (under the roof). The roof runs
+    x −64.4..−151.8.
+  - **Lanes and walks:** brushed concrete with a joint every 4.5 m, a paler gutter and one
+    long crack wandering down each lane; cast kerbs, yellow only at the crossings and the
+    noses; `octagon` pavers (−0.04) on the open walks, with the bronze `scroll_lamp`s every
+    12.8 m, 0.75 m in from the hedge. In the photos their arms and banners face along the
+    road; here they face across it, so they read in the side views.
+  - **Strips:** a tall hedge along each covered walk in lengths, most of it red at the tips,
+    with shade trees (`TREES`, clear of the lampposts) and the bins; a clipped hedge 0.64 m
+    high along the lanes (low, so the camera sees the walk behind it) with steel poles
+    between the lampposts; open ground with palms, ti plants and clipped balls by the mouth
+    on PGN's side and at the west end; the median a bright low mat with stone urns of
+    bougainvillea, cloud-pruned trees and taller poles, yellow noses at x −69.6 and −155.8
+    with the round SLOW DOWN 10 KPH signs.
   - **Crossings** (yellow zebras, from the black marks on the aerial) at x −69..−66
     (the mouth), −107.5..−104.5 (the courtyard gate), −131.5..−128.5 and
     −146.5..−143.5, through paved gaps in every strip and the median, so each joins
     the two covered walkways. East of x −69 the open walks widen into paved plazas.
   - **The west end:** the walks end at x −157.5 with a kerb; the lanes run onto a
-    round apron (radius 11.5) round the angel fountain: a red-brick basin (radius
-    2.9) with water, a rock mound with jets, the tapered plinth with its plaque and
-    rams' heads, and the sandstone angel (wings raised, swept back) behind a girl
-    and a boy, facing east down the boulevard.
+    round apron (radius 11.5, kerbed where nothing joins it) round the angel fountain: a
+    wall of thin rosy bricks under a stone coping (radius 2.9), dark water, thirty thin
+    streams arching in from the wall, a dark stepped foot, the eight-sided sandstone plinth
+    with its plaque and a lamb's head at each corner, and the sandstone angel (wings raised,
+    swept back) behind a girl and a boy, facing east down the boulevard. A ROUNDABOUT board
+    stands by the basin (solid). Seen from the south the ground behind goes into the haze
+    (`HAZE_NORTH`).
 - **The Student Center** (`areas/student_center.gd`, from `assets/images/buildings/student
   center/`): the open arcade on its plot between the boulevard's south face (z 79.9) and
   the Main Building's (z 88.4), x −156.2..−89.6 (the last 5 m of the plot, to MGN, are a
@@ -652,7 +660,9 @@ anything is wet or has specular other than glass.
   directional shadow size, soft shadow filter quality 4 (project setting). A view that ends in the
   haze (`camera.far` under about 120 m) uses **4096** (`_shadow_map`): Godot spreads an orthographic
   view's shadows from its near plane to its far one, whatever the light's own distance says, so a
-  short view's texels are still finer (1.5 cm against 2.5) and it costs 5 ms less.
+  short view's texels are still finer (1.5 cm against 2.5) and it costs 5 ms less. The boulevard's views
+  take it too: they end just past where the top of the frame meets the ground (about 150 m; nothing
+  beyond can be seen), 3.7 cm a texel, and side by side the shadows look the same.
 - `shadow_bias 0.03`, `shadow_normal_bias 0.6`, **`shadow_blur 0.55`** (tight,
   crisp edges that do not grain or crawl while panning), `fade_start 1.0`.
 - `directional_shadow_max_distance = camera distance + 45` counts only in the free cam (perspective).
@@ -691,6 +701,7 @@ anything is wet or has specular other than glass.
 | `sky.gdshader` | An orthographic camera sees one direction, so the sky grades over the screen instead. Lighting probes use a direction-based gradient. At night: stars in three tints and a range of brightnesses, the brightest (1 in ~1400) with a one-cell pixel cross, about half twinkling slowly (each at its own pace); a faint patchy Milky Way band with more stars in it; the moon (drawn ~4x real size) with a soft glow, dark patches and a darker limb, where the night light comes from; stars thin out near it and fade at the horizon. In the F2 free cam (`free_look`) it is laid out by direction on a cube of 512 cells a face, so it stays put as the camera turns; in the game views over the screen (2-px cells, the moon high on the right). Hashes avoid `sin()`, which streaks at large cell numbers on the GPU | `top_color`, `horizon_color`, `ground_color`, `horizon_at` (0.05), `cloud_cover` (1: hard-edged fair-weather clouds in four tones, in 2-px cells, drifting slowly, their shapes from two seamless noise textures, `_cloud_noise`), `cloud_light`, `cloud_shade`, `stars` (set by `_set_hour`), `overcast` (the rain, from atmosphere.gd: hides the night sky), `free_look` (F2), `moon_dir` (set with the sun in `_aim_sun`) | |
 | `shaft.gdshader` | Light shafts under trees and the lamp reflections on wet ground: an additive card, brightest in the middle, fading at its edges and ends | `color`, `strength` (0.08) | Unshaded, no fog, never writes depth |
 | `water.gdshader` | A pool's water (`Kit.water`): ripples moving in a few flat tones, churned white round each jet | `deep`, `light`, the jets' places | Flat tones in pixel cells, no reflections or gloss |
+| `stream.gdshader` | Thin arcing streams of water (`Kit.streams`): white threads that break into beads as they fall | set by the kit | One draw for all of them; the angel fountain's ring |
 | `spray.gdshader` | A fountain's foaming jets (`Kit.jets`): lumpy strands climbing and falling back, single specks round them | set by the kit | Never a smooth cone: from afar it must read as water, not ice |
 | `flag.gdshader` | A flag on its pole (`Kit.flag`), waving with the global `wind` | the picture, at the sprites' density | |
 | `display.gdshader` | Final grade on the enlarged image: shade towards `shade_tint`, light towards `light_tint`, soft vignette | `warmth 0.06`, `vignette 0.22`, tints from `_set_hour` | Keep this the only colour grade |

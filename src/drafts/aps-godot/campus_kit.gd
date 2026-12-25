@@ -35,6 +35,7 @@ const BEFORE_STANDARD: Array[String] = ["aero", "beside_aps", "chapel", "chapel_
 const OLD_PARTS := {"_tree": "_spreading_tree or royal_palms", "_shrub": "_bush, hedges or clipped_tree", "_cards": "tufts or ground_cover"}
 
 const WATER_SHADER := preload("res://shaders/water.gdshader")
+const STREAM_SHADER := preload("res://shaders/stream.gdshader")
 const SPRAY_SHADER := preload("res://shaders/spray.gdshader")
 const FLAG_SHADER := preload("res://shaders/flag.gdshader")
 
@@ -616,9 +617,9 @@ func hip_roof(area: Rect2, eave: float, rise: float, made: Material, caps: Mater
 # --- Street furniture -------------------------------------------------------------------------
 
 ## A plain bench of washed stone at `at` (its floor), its length along x or z: a thick slab on two blocks.
-func slab_bench(at: Vector3, along_x := false, length := 1.9) -> void:
-	var slab: Material = w.worn("washed", Color("d9d3c8"))
-	var under: Material = w.material("concrete", Color("b3aea3"))
+func slab_bench(at: Vector3, along_x := false, length := 1.9, stone := Color("d9d3c8"), legs := Color("b3aea3")) -> void:
+	var slab: Material = w.worn("washed", stone)
+	var under: Material = w.material("concrete", legs)
 	var put := func(l0: float, l1: float, y0: float, y1: float, half: float, made: Material) -> void:
 		if along_x:
 			block(at.x + l0, at.x + l1, at.y + y0, at.y + y1, at.z - half, at.z + half, made)
@@ -649,6 +650,153 @@ func bowl_pot(at: Vector3, radius: float, made: Material) -> void:
 		rings.append(Vector3(ring.x * radius, ring.y * radius, 0))
 	turned(at, rings, made, 0, 28)
 	cylinder(0.87 * radius, 0.02, at + Vector3(0, radius * 0.97, 0), w.material("dirt", Color("8a7558")), 18)
+
+const BRONZE := Color("5a3a2c")
+
+## The boulevard's bronze lamppost: a stout fluted foot, a slim pole to a spear, two scrolled arms along
+## x with a hexagonal lantern hanging from each, and a banner (`picture`, a drawn texture) on both sides
+## of the pole. One light under it. `flame` is the lanterns' glow.
+func scroll_lamp(at: Vector3, picture: Material, flame: Material) -> void:
+	var bronze: Material = w.material("plain", BRONZE)
+	piece(Vector3(0.44, 0.05, 0.44), at + Vector3(0, 0.02, 0), w.material("concrete", Color("b9b3a6")))
+	var foot: Array[Vector3] = [Vector3(0.04, 0.19, 0), Vector3(0.1, 0.19, 0), Vector3(0.14, 0.15, 0), Vector3(0.2, 0.135, 0), Vector3(0.22, 0.13, 1.4), Vector3(1.08, 0.115, 1.4), Vector3(1.1, 0.12, 0),
+		Vector3(1.13, 0.145, 0), Vector3(1.17, 0.145, 0), Vector3(1.2, 0.1, 0), Vector3(1.25, 0.12, 0), Vector3(1.32, 0.1, 0), Vector3(1.37, 0.062, 0)]
+	turned(at, foot, bronze, 10, 30)
+	if not w._materials.has("scroll_iron"):
+		w._materials["scroll_iron"] = [_scroll_iron(), _lantern_glass()]
+	mesh(w._materials["scroll_iron"][0], at, bronze)
+	mesh(w._materials["scroll_iron"][1], at, flame)
+	var white: Material = w.material("plain", Color("f1ede1"))
+	for side in [-1.0, 1.0]:
+		piece(Vector3(0.72, 1.32, 0.016), at + Vector3(0, 3.2, side * 0.085), white)
+		var sheet := QuadMesh.new()
+		sheet.size = Vector2(0.7, 1.3)
+		mesh(sheet, at + Vector3(0, 3.2, side * 0.096), picture, Basis(Vector3.UP, 0.0 if side > 0.0 else PI))
+	var light := SpotLight3D.new()
+	light.light_color = Color("ffe2b0")
+	light.light_energy = 3.2
+	light.spot_range = 9.0
+	light.spot_angle = 62.0
+	light.spot_angle_attenuation = 0.8
+	light.rotation = Vector3(-PI / 2.0, 0, 0)
+	w._lamp(light, frame * (at + Vector3(0, 4.2, 0)))
+
+const LANTERN := Vector2(0.78, 4.06)
+
+## The lamppost's pole, spear, arms and lantern frames as one mesh, drawn once and used by them all.
+func _scroll_iron() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dark := BRONZE.darkened(0.25)
+	var part := func(a: Vector3, b: Vector3, low: float, high: float) -> void: _tube(tool, a, b, low, high, dark, BRONZE)
+	part.call(Vector3(0, 1.35, 0), Vector3(0, 4.62, 0), 0.058, 0.046)
+	for ring_at in [[1.75, 0.075], [2.5, 0.066], [3.9, 0.066], [4.6, 0.075]]:
+		part.call(Vector3(0, ring_at[0] - 0.035, 0), Vector3(0, ring_at[0] + 0.035, 0), ring_at[1], ring_at[1])
+	for step in [[4.64, 0.03, 4.72, 0.075], [4.72, 0.075, 4.8, 0.03], [4.8, 0.03, 4.86, 0.052], [4.86, 0.052, 5.08, 0.004]]: # the spear
+		part.call(Vector3(0, step[0], 0), Vector3(0, step[2], 0), step[1], step[3])
+	for y in [2.52, 3.88]: # the banner's rails
+		for z in [-0.085, 0.085]:
+			part.call(Vector3(-0.39, y, z), Vector3(0.39, y, z), 0.014, 0.014)
+	for side in [-1.0, 1.0]:
+		# The arm: a big curl up from the pole, over, and down to the hook; small curls inside it.
+		for curl in [[Vector2(0.4, 4.36), 0.39, PI, -0.12 * PI, 0.022, 0.024, 14], [Vector2(0.62, 4.3), 0.16, -0.1 * PI, -1.35 * PI, 0.016, 0.011, 10], [Vector2(0.22, 4.3), 0.13, 0.9 * PI, -0.7 * PI, 0.014, 0.009, 10], [Vector2(0.17, 4.62), 0.09, -0.6 * PI, 1.0 * PI, 0.013, 0.008, 8]]:
+			var middle: Vector2 = curl[0]
+			var before := Vector3.ZERO
+			for k in int(curl[6]) + 1:
+				var t: float = float(k) / float(curl[6])
+				var a: float = lerpf(curl[2], curl[3], t)
+				var r: float = curl[1] * (1.0 if curl[6] == 14 else 1.0 - 0.6 * t)
+				var next := Vector3(side * (middle.x + cos(a) * r), middle.y + sin(a) * r, 0)
+				if k > 0:
+					part.call(before, next, lerpf(curl[4], curl[5], t), lerpf(curl[4], curl[5], t))
+				before = next
+		var hang := Vector3(side * LANTERN.x, LANTERN.y, 0)
+		part.call(hang + Vector3(0, 0.18, 0), hang + Vector3(0, 0.02, 0), 0.012, 0.012)
+		for step in [[0.04, 0.02, 0.0, 0.045], [0.0, 0.045, -0.07, 0.12], [-0.07, 0.15, -0.09, 0.15], [-0.36, 0.085, -0.385, 0.085], [-0.385, 0.07, -0.44, 0.02], [-0.44, 0.02, -0.5, 0.006]]:
+			part.call(hang + Vector3(0, step[0], 0), hang + Vector3(0, step[2], 0), step[1], step[3])
+		for k in 6:
+			var way := Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0))
+			part.call(hang + way * 0.128 + Vector3(0, -0.08, 0), hang + way * 0.078 + Vector3(0, -0.37, 0), 0.011, 0.011)
+	return w.commit(tool)
+
+func _lantern_glass() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.0, 1.0]:
+		_tube(tool, Vector3(side * LANTERN.x, LANTERN.y - 0.36, 0), Vector3(side * LANTERN.x, LANTERN.y - 0.085, 0), 0.07, 0.116, Color.WHITE, Color.WHITE)
+	return w.commit(tool)
+
+## A tall steel flagpole on a tapered concrete foot, a cap ball and a cleat with its rope.
+func steel_pole(at: Vector3, height: float) -> void:
+	var steel: Material = w.material("plain", Color("cfd1cc"))
+	taper(Vector2(at.x, at.z), at.y - 0.05, at.y + 0.46, 0.19, 0.12, w.material("concrete", Color("cfcabd")))
+	cylinder(0.062, height * 0.5, at + Vector3(0, 0.44 + height * 0.25, 0), steel, 10, 0.055)
+	cylinder(0.048, height * 0.5 - 0.44, at + Vector3(0, height * 0.75 + 0.22, 0), steel, 10, 0.034)
+	cylinder(0.068, 0.07, at + Vector3(0, 0.44 + height * 0.5, 0), w.material("plain", Color("a9aca8")), 10)
+	var cap := SphereMesh.new()
+	cap.radius = 0.06
+	cap.height = 0.12
+	cap.radial_segments = 8
+	cap.rings = 4
+	mesh(cap, at + Vector3(0, height + 0.05, 0), w.material("plain", Color("b9bbb6")))
+	piece(Vector3(0.03, 0.14, 0.04), at + Vector3(0.07, 1.35, 0), w.material("plain", Color("8b8e8a")))
+
+const BIN_COLORS: Array[Color] = [Color("f0ae12"), Color("33449a"), Color("1f6e58")]
+
+## Three tall bins side by side along x (yellow, blue, green), a round hole in each lid, standing in an
+## iron frame.
+func bins(at: Vector3) -> void:
+	var hole: Material = w.material("plain", Color("1c1d1e"))
+	for k in 3:
+		var x := at.x + (k - 1) * 0.5
+		var tone := BIN_COLORS[k]
+		var body: Material = w.material("plain", tone)
+		taper(Vector2(x, at.z), at.y + 0.05, at.y + 0.94, 0.2, 0.215, body)
+		piece(Vector3(0.47, 0.11, 0.47), Vector3(x, at.y + 0.985, at.z), w.material("plain", tone.lightened(0.07)))
+		cylinder(0.165, 0.014, Vector3(x, at.y + 1.045, at.z), w.material("plain", tone.darkened(0.25)), 14)
+		cylinder(0.135, 0.016, Vector3(x, at.y + 1.05, at.z), hole, 14)
+		for side in [-1.0, 1.0]: # the label
+			piece(Vector3(0.2, 0.26, 0.012), Vector3(x, at.y + 0.68, at.z + side * 0.2125), w.material("plain", tone.lerp(Color("f3efe2"), 0.62)))
+	for z in [-0.29, 0.29]:
+		for x in [-0.8, 0.8]:
+			bar(at + Vector3(x, 0.0, z), at + Vector3(x, 0.56, z), 0.02)
+		for y in [0.04, 0.56]:
+			bar(at + Vector3(-0.8, y, z), at + Vector3(0.8, y, z), 0.018)
+	for x in [-0.8, 0.8]:
+		for y in [0.04, 0.56]:
+			bar(at + Vector3(x, y, -0.29), at + Vector3(x, y, 0.29), 0.018)
+
+## Thin streams of water in arcs, each [from, to, height over the first]: threads that break into beads.
+## One draw.
+func streams(arcs: Array) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.UP)
+	for i in arcs.size():
+		var from: Vector3 = arcs[i][0]
+		var to: Vector3 = arcs[i][1]
+		var high: float = arcs[i][2]
+		var side := (to - from).cross(Vector3.UP).normalized()
+		var gone := 0.0
+		var before := from
+		for k in 14:
+			var t0 := k / 14.0
+			var t1 := (k + 1) / 14.0
+			var next := from.lerp(to, t1) + Vector3(0, 4.0 * high * t1 * (1.0 - t1), 0)
+			var long := before.distance_to(next)
+			var lift := (next - before).cross(side).normalized()
+			for wide in [side * 0.016, lift * 0.016]:
+				for corner in [[before - wide, 0.0, gone, t0], [next + wide, 1.0, gone + long, t1], [before + wide, 1.0, gone, t0], [before - wide, 0.0, gone, t0], [next - wide, 0.0, gone + long, t1], [next + wide, 1.0, gone + long, t1]]:
+					tool.set_uv(Vector2(corner[1], corner[2]))
+					tool.set_color(Color(fmod(i * 0.381966, 1.0), corner[3], 0.0))
+					tool.add_vertex(corner[0])
+			gone += long
+			before = next
+	var made := ShaderMaterial.new()
+	made.shader = STREAM_SHADER
+	var threads := mesh(w.commit(tool), Vector3.ZERO, made)
+	threads.name = "Streams"
+	threads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## A low black bollard light: a tapering post, the amber lens under its cap, lit at night (it glows; no
 ## light of its own, so a row of them costs nothing).

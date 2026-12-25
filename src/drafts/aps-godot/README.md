@@ -176,7 +176,7 @@ the buffer size.
   and glows when backlit.
 - `shaders/sky.gdshader`: a screen gradient for the orthographic camera, with
   drifting clouds by day and pixel stars at night.
-- `shaders/water.gdshader`, `spray.gdshader`, `flag.gdshader`: a pool's water, a fountain's
+- `shaders/water.gdshader`, `spray.gdshader`, `stream.gdshader`, `flag.gdshader`: a pool's water, a fountain's
   foaming jets and a flag in the wind.
 - `shaders/display.gdshader`: warm-light / cool-shade grade and a soft vignette.
 - Night: lit classrooms, canopy strips, lantern spotlights with shadows, stall
