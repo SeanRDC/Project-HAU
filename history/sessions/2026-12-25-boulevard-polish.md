@@ -1,7 +1,6 @@
 # 2026-12-25: HAU Boulevard brought to the campus standard
 
-**Who:** Sean, with Claude Code. On branch `polish-boulevard`, **waiting for Sean's before and after review**;
-not pushed.
+**Who:** Sean, with Claude Code. Sean had it pushed to `main` the same day.
 
 ## What was asked
 
@@ -55,7 +54,6 @@ not pushed.
 
 ## Next session: start here
 
-1. Sean looks through the pairs and says what to change on the boulevard; fix that first.
-2. When it is approved: pull request or push, as Sean says.
-3. Then, suggested: the Main Building's front and grounds (`areas/djdn.gd`), the same way: branch, photos,
-   before pictures, part by part from the kit, after pictures, frame rates, stop for review.
+**The Main Building's front and grounds are next** (Sean, 2026-12-25): `areas/djdn.gd`, the same way: branch
+`polish-main-building`, photos, before pictures, part by part from the kit, after pictures, frame rates, then
+stop for review.
