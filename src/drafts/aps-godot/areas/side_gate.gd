@@ -136,7 +136,11 @@ const WEST_PALMS := "SideGateWestPalms"
 const INNER_ROW := "SideGateInnerRow"
 ## The two palms by the drive, whose fronds would hang cut off in the Main Building's front view.
 const EAST_PALMS := "SideGateEastPalms"
-const FADES: Array[String] = [WEST_PALMS, EAST_PALMS, INNER_ROW]
+## The rest of the colonnade, the guardhouse and the fence between them and the car gate: the cut of the Main Building's view goes through them.
+const OUTER_ROW := "SideGateOuterRow"
+const GUARDHOUSE_NAME := "SideGateGuardhouse"
+const GATE_FENCE := "SideGateGateFence"
+const FADES: Array[String] = [WEST_PALMS, EAST_PALMS, INNER_ROW, OUTER_ROW, GUARDHOUSE_NAME, GATE_FENCE, CAR_GATE_NAME]
 
 static func fence_local(x: float, z: float) -> Vector2:
 	var d := Vector2(x, z) - GATE
@@ -259,12 +263,15 @@ static func colonnade_for(x: float, z: float) -> float:
 		* (1.0 - smoothstep(COL_WALK.y, COL_WALK.y + 0.6, p.y)) * smoothstep(-0.2, COL_WALK.x, p.y)
 
 ## Whether a fade group hides: the inner row while the student is under the colonnade, the west palms
-## while they are on Rotonda 2's side, the east ones while the view faces the Main Building's front.
+## while they are on Rotonda 2's side; while the view faces the Main Building's front the east palms, the
+## colonnade, the guardhouse and the fence by them, which its cut would slice, and the car gate once the student is behind it.
 static func roof_hidden(group: String, x: float, z: float, facing_main: bool) -> bool:
-	if group == EAST_PALMS:
+	if group in [EAST_PALMS, OUTER_ROW, GUARDHOUSE_NAME, GATE_FENCE]:
 		return facing_main
+	if group == CAR_GATE_NAME:
+		return facing_main and z > 112.5
 	if group == INNER_ROW:
-		return in_colonnade(x, z)
+		return facing_main or in_colonnade(x, z)
 	return x < CIRCLE.x - CIRCLE_R and view_for(x, z) < 0.5 and fence_local(x, z).y > 11.0
 
 ## The colonnade's middle line level with the student (world x, z).
@@ -304,12 +311,14 @@ func build(world_builder: RefCounted) -> void:
 		_sign()
 		kit.grouped(GATEHOUSE_NAME, _gatehouse)
 		kit.grouped(COLONNADE_NAME, func() -> void:
-			_colonnade()
-			_pavilions()
+			kit.grouped(OUTER_ROW, func() -> void:
+				_colonnade()
+				_pavilions())
 			kit.grouped(INNER_ROW, _inner_row))
-		kit.grouped(FENCE_NAME, _fence)
+		kit.grouped(FENCE_NAME, _fence.bind([Vector2(STRIP_WEST, -HOUSE_HALF), Vector2(CAR_GATE.y, FENCE_EAST)]))
+		kit.grouped(GATE_FENCE, _fence.bind([Vector2(HOUSE_HALF, CAR_GATE.x)]))
 		kit.grouped(CAR_GATE_NAME, _car_gate)
-		_guardhouse()
+		kit.grouped(GUARDHOUSE_NAME, _guardhouse)
 		_angel())
 
 ## A place in the fence's frame for the kit.
@@ -983,9 +992,9 @@ func _pavilions() -> void:
 
 ## The fence on the street: a low cream wall, cream piers every three metres, iron bars with a band of
 ## rings and spear tips, from the strip's west end to the Main Building's corner, broken by the
-## gatehouse and the car gate.
-func _fence() -> void:
-	for run in [Vector2(STRIP_WEST, -HOUSE_HALF), Vector2(HOUSE_HALF, CAR_GATE.x), Vector2(CAR_GATE.y, FENCE_EAST)]:
+## gatehouse and the car gate (each run from one lx to another).
+func _fence(runs: Array) -> void:
+	for run: Vector2 in runs:
 		_block(run.x, run.y, WALK_Y - 0.05, 0.55, 0.05, 0.35, w.material("stucco", Color("ece0bf")))
 		_block(run.x, run.y, 0.55, 0.62, 0.02, 0.38, w.material("plain", Color("f1e9d2")))
 		var count := maxi(1, roundi((run.y - run.x) / 3.0))
