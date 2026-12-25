@@ -22,7 +22,6 @@ extends RefCounted
 ## between PGN's and the Main Building's faces; plan.ts moves those plots to make room.
 
 const Kit := preload("res://campus_kit.gd")
-const Chapel := preload("res://areas/chapel.gd")
 const StudentCenter := preload("res://areas/student_center.gd")
 
 ## Where the boulevard's surfaces meet the loop's carriageway (its west kerb face is at
@@ -190,6 +189,8 @@ static func blocked(x: float, z: float) -> bool:
 		return false
 	if Vector2(x, z).distance_to(FOUNTAIN) < BASIN + 0.15:
 		return true
+	if Vector2(x, z).distance_to(ROUNDABOUT) < 0.45:
+		return true
 	if x < END_X or x > EAST_X:
 		return false
 	if z < WALK_N.x and not in_pgn_lane(x) or z > WALK_S.y and not StudentCenter.in_opening(x):
@@ -245,6 +246,10 @@ static func floor_height(x: float, z: float) -> float:
 static func view_for(x: float, z: float) -> float:
 	return maxf(StudentCenter.view_for(x, z), (1.0 - smoothstep(-66.0, -62.5, x)) * smoothstep(FACE_N - 1.5, FACE_N + 0.5, z) \
 		* (1.0 - smoothstep(FACE_S - 0.5, FACE_S + 1.5, z)) * smoothstep(-194.0, -192.0, x))
+
+## How far a view centred on x is the fountain's: 0 along the walks, 1 past their west end.
+static func west_end(x: float) -> float:
+	return 1.0 - smoothstep(-154.0, -147.0, x)
 
 ## Which side the camera faces: 0 north, at PGN's side (the student north of the centre
 ## line), 1 south, at the Main Building's; crossing the median glides it round.
@@ -314,10 +319,6 @@ func _rect(x0: float, x1: float, z0: float, z1: float, y: float, made: Material)
 func _slab(x0: float, x1: float, z0: float, z1: float, top: float, thick: float, made: Material) -> void:
 	w.box(Vector3(absf(x1 - x0), thick, absf(z1 - z0)), Vector3((x0 + x1) / 2.0, top - thick / 2.0, (z0 + z1) / 2.0), made)
 
-## A kerb along x at world z, from x0 to x1 (its top level with the walks' kerb line).
-func _kerb(x0: float, x1: float, z: float, made: Material) -> void:
-	w.box(Vector3(absf(x1 - x0), 0.21, 2.0 * KERB), Vector3((x0 + x1) / 2.0, -0.105, z), made)
-
 ## The runs of x from east to west that are not crossings, as [east, west] pairs.
 static func _runs(east: float, west: float) -> Array:
 	var runs := []
@@ -331,23 +332,6 @@ static func _runs(east: float, west: float) -> Array:
 	if x0 - west > 0.2:
 		runs.append([x0, west])
 	return runs
-
-func _cylinder(top: float, bottom: float, height: float, at: Vector3, made: Material, segments := 12) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = top
-	mesh.bottom_radius = bottom
-	mesh.height = height
-	mesh.radial_segments = segments
-	mesh.rings = 1
-	return w._mesh(mesh, at, made)
-
-func _sphere(radius: float, at: Vector3, made: Material, squash := 1.0) -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = radius
-	mesh.height = radius * 2.0 * squash
-	mesh.radial_segments = 10
-	mesh.rings = 6
-	return w._mesh(mesh, at, made)
 
 # --- The road surface -------------------------------------------------------------------
 
@@ -610,7 +594,7 @@ func _kerbs() -> void:
 # --- Hedge strips, the median, the shrub strips and the planters -----------------------------
 
 func _soil() -> Material:
-	return w.worn("dirt", Color("a08c6e"))
+	return w.material("dirt", Color("a08c6e"))
 
 ## The strips' beds: earth between low concrete edgings, the ends by the crossings closed off with a
 ## painted kerb.
@@ -945,59 +929,122 @@ func _props() -> void:
 
 # --- The angel fountain ---------------------------------------------------------------------
 
-## The fountain at the boulevard's head, from the SFJ and rotunda photos: a round
-## basin in a red-brick wall with a stone cap, a rock mound in the water with jets round
-## it, the tapered red stone plinth with its bronze plaque and a ram's head at each
-## corner, and on it the sandstone group: the guardian angel, wings raised, behind a girl
-## and a boy holding a book. They face east, down the boulevard.
+## Where the ROUNDABOUT board stands, by the basin.
+const ROUNDABOUT := Vector2(FOUNTAIN.x + 2.7, FOUNTAIN.y + 2.9)
+const WATER_LEVEL := 0.44
+## Behind the fountain and past the walks' west ends nothing is built: seen from the south, the ground
+## goes into the haze from here to here (z).
+const HAZE_NORTH: Array[float] = [48.0, 34.0]
+
+## The fountain at the boulevard's head ("SFJ AND FOUNTAIN SIDE VIEW.jpg", "rotounda statue
+## fountain.png"): a round wall of thin rosy bricks under a stone coping, dark water, a ring of fine
+## streams arching in from the wall, a dark stepped foot, the eight-sided sandstone plinth with its bronze
+## plaque and a lamb's head at each corner, and on it the group: the guardian angel, wings raised, behind
+## a girl and a boy holding a book. They face east, down the boulevard.
 func _fountain() -> void:
-	var at := Vector3(FOUNTAIN.x, -0.19, FOUNTAIN.y)
-	var brick: Material = w.material("brick", Color("e6a184"))
-	var cap: Material = w.material("concrete", Color("d8d3c6"))
-	# The wall and its cap as a ring of short straight pieces, so the water shows inside.
-	var pieces := 32
-	for i in pieces:
-		var a := (i + 0.5) * TAU / pieces
-		var length := TAU * BASIN / pieces + 0.04
-		var mid := at + Vector3(cos(a) * (BASIN - 0.15), 0, sin(a) * (BASIN - 0.15))
-		w.box(Vector3(0.3, 0.62, length), mid + Vector3(0, 0.31, 0), brick, -a)
-		var rim := at + Vector3(cos(a) * (BASIN - 0.12), 0, sin(a) * (BASIN - 0.12))
-		w.box(Vector3(0.42, 0.08, length + 0.02), rim + Vector3(0, 0.66, 0), cap, -a)
-	var water: Material = w.glow(Color("6d97a0"), 0.12, 0.5)
-	_cylinder(BASIN - 0.25, BASIN - 0.25, 0.04, at + Vector3(0, 0.46, 0), water, 32)
-	# The rock mound.
-	var rock: Material = w.material("ledge", Color("efe2cf"))
-	for piece in [[Vector3(2.2, 0.7, 2.0), Vector3(0, 0.55, 0), 0.3], [Vector3(1.7, 0.6, 1.9), Vector3(0.2, 0.95, -0.1), 1.1],
-			[Vector3(1.9, 0.5, 1.5), Vector3(-0.15, 1.05, 0.15), 2.0]]:
-		w.box(piece[0], at + piece[1], rock, piece[2])
-	# The jets round the mound (they glow a little, for the spray).
-	var spray: Material = w.glow(Color("e6f2f4"), 0.35, 0.9)
-	for i in 8:
-		var a := i * TAU / 8.0 + 0.2
-		var foot := at + Vector3(cos(a) * 1.75, 0.5, sin(a) * 1.75)
-		var high := 0.8 + 0.35 * float(i % 2)
-		w.box(Vector3(0.05, high, 0.05), foot + Vector3(cos(a) * 0.05, high / 2.0, sin(a) * 0.05), spray, -a, 0.1)
-		w.box(Vector3(0.3, 0.02, 0.3), foot + Vector3(0, 0.0, 0), spray, a)
-	# The plinth, tapering, with a cornice, the plaque on its east face and the rams' heads.
-	var stone: Material = w.material("stucco", Color("b4775a"))
+	var at := Vector3(FOUNTAIN.x, ROAD_Y, FOUNTAIN.y)
+	var wall: Array[Vector3] = [Vector3(-0.02, BASIN, 0), Vector3(0.56, BASIN, 0), Vector3(0.56, BASIN - 0.3, 0), Vector3(0.0, BASIN - 0.3, 0)]
+	kit.turned(at, wall, w.material("ledge", Color("f3b49c")), 0, 56)
+	kit.rim_slabs(at + Vector3(0, 0.655, 0), BASIN - 0.36, BASIN + 0.07, 30, 0.03, 0.095, w.worn("washed", Color("f0d3bb")))
+	kit.cylinder(BASIN + 0.02, 0.07, at + Vector3(0, 0.03, 0), w.worn("washed", Color("8d877c")), 40, BASIN + 0.005)
+	var pool := CylinderMesh.new()
+	pool.top_radius = BASIN - 0.29
+	pool.bottom_radius = BASIN - 0.29
+	pool.height = 0.02
+	pool.radial_segments = 40
+	pool.rings = 1
+	var churn: Array[Vector3] = []
+	var arcs := []
+	var streams := 30
+	for i in streams:
+		var way := Vector3(cos(TAU * i / streams), 0, sin(TAU * i / streams))
+		arcs.append([at + way * (BASIN - 0.42) + Vector3(0, WATER_LEVEL + 0.03, 0), at + way * (1.52 + 0.06 * sin(i * 2.4)) + Vector3(0, WATER_LEVEL, 0), 0.92 + 0.07 * sin(i * 1.7)])
+	for i in 12:
+		var a := TAU * i / 12.0
+		churn.append(Vector3(at.x + cos(a) * 1.6, at.z + sin(a) * 1.6, 0.2))
+	kit.water(pool, at + Vector3(0, WATER_LEVEL, 0), churn, Color("22383a"), Color("5d8b86"))
+	kit.streams(arcs)
+	# The foot and the plinth, eight-sided, its broad faces to the four quarters.
 	var plinth := at + Vector3(0, 1.3, 0)
-	w.box(Vector3(1.55, 0.18, 1.55), plinth + Vector3(0, 0.09, 0), stone)
-	for i in 6:
-		var size := 1.42 - i * 0.04
-		w.box(Vector3(size, 0.2, size), plinth + Vector3(0, 0.28 + i * 0.2, 0), stone)
-	w.box(Vector3(1.4, 0.14, 1.4), plinth + Vector3(0, 1.45, 0), stone)
-	w.box(Vector3(0.03, 0.42, 0.72), plinth + Vector3(0.685, 0.78, 0), w.material("plain", Color("6b5532")))
-	w.box(Vector3(0.035, 0.34, 0.64), plinth + Vector3(0.69, 0.78, 0), w.material("plain", Color("3e3122")))
-	var ram: Material = w.material("stucco", Color("9e6a50"))
-	for corner in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
-		var c := plinth + Vector3(corner.x * 0.72, 0.95, corner.y * 0.72)
-		_sphere(0.17, c, ram, 0.9)
-		_sphere(0.09, c + Vector3(corner.x * 0.14, -0.08, corner.y * 0.14), ram)
-	# The sandstone group on the plinth: modelled in Blender (tools/blender/angel_fountain.py,
-	# models/angel_fountain.glb) from the close-ups, the guardian angel with her wings raised and
-	# her hands on the shoulders of a girl and a boy holding an open book, on their rock. The model
-	# faces +z; turned a quarter it faces east, down the boulevard. It takes the sandstone's stucco
-	# material, so it weathers and lights like the rest.
+	var stone: Material = w.material("stucco", Color("cc8e6a"))
+	var wet: Material = w.material("stucco", Color("7d5a49"))
+	_octagon(at, [[0.0, 1.28], [0.74, 1.24], [0.74, 1.08], [1.02, 1.05], [1.02, 0.94]], wet)
+	_octagon(at, [[1.02, 0.97], [1.16, 0.97], [1.22, 0.86], [2.36, 0.77], [2.44, 0.84], [2.58, 0.9], [2.66, 0.9], [2.72, 0.84], [2.76, 0.0]], stone)
+	var bronze: Material = w.material("plain", Color("6b5532"))
+	var east := plinth.x + 0.822
+	kit.piece(Vector3(0.05, 0.56, 0.84), Vector3(east - 0.01, at.y + 1.76, at.z), bronze, 0.0)
+	kit.piece(Vector3(0.05, 0.48, 0.76), Vector3(east - 0.002, at.y + 1.76, at.z), w.material("plain", Color("332a20")))
+	for k in 6: # its lines of raised letters
+		kit.piece(Vector3(0.05, 0.022, [0.42, 0.6, 0.64, 0.56, 0.62, 0.36][k]), Vector3(east + 0.003, at.y + 1.93 - k * 0.068, at.z), w.material("plain", Color("a58c55")))
+	for side in [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(-1, 0, 0)]: # carved panels on the other faces
+		var spin := atan2(side.x, side.z)
+		kit.piece(Vector3(0.78, 0.62, 0.05), at + Vector3(0, 1.76, 0) + side * 0.795, w.material("stucco", Color("b87a5a")), spin)
+		kit.piece(Vector3(0.5, 0.36, 0.05), at + Vector3(0, 1.76, 0) + side * 0.812, stone, spin)
+	for k in 4:
+		_lamb(at + Vector3(0, 2.2, 0), PI / 4.0 + k * PI / 2.0)
+	# A warm light from the rim on the group's front, a cool one in the water.
+	kit.omni(at + Vector3(2.3, 1.5, 0.9), 2.2, 6.0, Color("ffdca6"))
+	kit.omni(at + Vector3(0.4, 1.0, 2.2), 1.2, 5.0, Color("cfe6e6"))
+	_statue(plinth)
+	_roundabout()
+	# The kerb round the apron where nothing joins it: not at the walks, nor to the south, where the side
+	# gate's drive and the court beside it run in.
+	var cast := _cast()
+	var joint: Material = w.material("plain", Color("5b5850"))
+	var pieces := 56
+	for i in pieces:
+		var a0 := TAU * i / pieces
+		var a1 := TAU * (i + 1) / pieces
+		var open := a0 > deg_to_rad(44.0) and a1 < deg_to_rad(128.0)
+		if not open and minf(cos(a0), cos(a1)) * (APRON + KERB) < END_X - FOUNTAIN.x:
+			var p := FOUNTAIN + Vector2.from_angle(a0) * (APRON + KERB)
+			var q := FOUNTAIN + Vector2.from_angle(a1) * (APRON + KERB)
+			kit.kerb(p, q, -0.24, -0.004, KERB, true, cast)
+			kit.piece(Vector3(2.0 * KERB + 0.01, 0.2, 0.02), Vector3(p.x, -0.095, p.y), joint, -a0)
+
+## Eight-sided tiers round the plinth's middle: [height, half width across the broad faces] upwards. The
+## corners are cut narrower than the faces.
+func _octagon(at: Vector3, tiers: Array, made: Material) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var point := func(tier: Array, k: int) -> Vector3:
+		var r: float = tier[1]
+		var c := r * 0.56
+		var p: Vector2 = [Vector2(r, -c), Vector2(r, c), Vector2(c, r), Vector2(-c, r), Vector2(-r, c), Vector2(-r, -c), Vector2(-c, -r), Vector2(c, -r)][k % 8]
+		return Vector3(p.x, tier[0], p.y)
+	for i in tiers.size() - 1:
+		for k in 8:
+			var a: Vector3 = point.call(tiers[i], k)
+			var b: Vector3 = point.call(tiers[i], k + 1)
+			var c: Vector3 = point.call(tiers[i + 1], k + 1)
+			var d: Vector3 = point.call(tiers[i + 1], k)
+			tool.set_normal((d - a).cross(b - a).normalized())
+			for p in [a, b, c, a, c, d]:
+				tool.add_vertex(p)
+	kit.mesh(w.commit(tool), at, made)
+
+## A lamb's head looking out from the plinth's corner: brow, muzzle, ears laid back.
+func _lamb(at: Vector3, way: float) -> void:
+	var stone: Material = w.material("stucco", Color("bd7f5e"))
+	var out := Vector3(cos(way), 0, sin(way))
+	var side := Vector3(-out.z, 0, out.x)
+	var ball := func(radius: float, middle: Vector3, stretch: Vector3) -> void:
+		var shape := SphereMesh.new()
+		shape.radius = radius
+		shape.height = radius * 2.0
+		shape.radial_segments = 10
+		shape.rings = 6
+		kit.mesh(shape, middle, stone, Basis(side, Vector3.UP, out).scaled_local(stretch))
+	ball.call(0.17, at + out * 0.84, Vector3(0.95, 1.0, 1.1))
+	ball.call(0.115, at + out * 1.0 + Vector3(0, -0.07, 0), Vector3(0.85, 0.85, 1.35))
+	for ear in [-1.0, 1.0]:
+		ball.call(0.075, at + out * 0.86 + side * ear * 0.19 + Vector3(0, 0.03, 0), Vector3(1.5, 0.6, 0.8))
+
+## The sandstone group on the plinth: modelled in Blender (tools/blender/angel_fountain.py,
+## models/angel_fountain.glb) from the close-ups, on their rock. The model faces +z; turned a quarter it
+## faces east, down the boulevard. It takes the sandstone's stucco material, so it weathers and lights
+## like the rest.
+func _statue(plinth: Vector3) -> void:
 	var sand: Material = w.material("stucco", Color("e0a77c"))
 	var statue: Node3D = (load(STATUE_MODEL) as PackedScene).instantiate()
 	statue.name = STATUE_NAME
@@ -1010,6 +1057,31 @@ func _fountain() -> void:
 		if part is MeshInstance3D:
 			(part as MeshInstance3D).material_override = sand
 		parts.append_array(part.get_children())
+
+## The folding ROUNDABOUT board by the basin: a cream panel with three arrows chasing round, wooden legs.
+func _roundabout() -> void:
+	var sign: Kit = Kit.new(w, 0.35, Vector3(ROUNDABOUT.x, ROAD_Y, ROUNDABOUT.y))
+	var wood: Material = w.material("wood", Color("e8cf9c"))
+	var dark: Material = w.material("plain", Color("2f3a34"))
+	for face in [1.0, -1.0]:
+		for x in [-0.33, 0.33]:
+			sign.piece(Vector3(0.05, 1.12, 0.035), Vector3(x, 0.55, face * 0.19), wood, 0.0, -face * 0.3)
+		sign.piece(Vector3(0.62, 0.78, 0.02), Vector3(0, 0.64, face * 0.17), w.material("plain", Color("eee6cc")), 0.0, -face * 0.3)
+	var lean := Basis(Vector3.RIGHT, -0.3)
+	for k in 3:
+		var a := TAU * k / 3.0
+		for j in 3:
+			var b := a + j * 0.5
+			sign.mesh(_plate(Vector3(0.1, 0.05, 0.012)), Vector3(0, 0.7, 0.158) + lean * Vector3(cos(b) * 0.17, sin(b) * 0.17, 0.012), dark, lean * Basis(Vector3.BACK, b + PI / 2.0))
+		sign.mesh(_plate(Vector3(0.05, 0.13, 0.012)), Vector3(0, 0.7, 0.158) + lean * Vector3(cos(a + 1.35) * 0.17, sin(a + 1.35) * 0.17, 0.012), dark, lean * Basis(Vector3.BACK, a + 1.35 + PI / 2.0))
+	var label: Label3D = w.panel("ROUNDABOUT", sign.frame * Vector3(0, 0.38, 0.268), 0.6, 0.2, Color("2f3a34"))
+	label.rotation = Vector3(-0.3, sign.turn, 0)
+	label.double_sided = false
+
+func _plate(size: Vector3) -> BoxMesh:
+	var shape := BoxMesh.new()
+	shape.size = size
+	return shape
 
 # --- Planting -----------------------------------------------------------------------------
 
@@ -1064,7 +1136,7 @@ func _open_planting() -> void:
 		var line := HEDGE_LINE_N if north else HEDGE_LINE_S
 		var x := -147.5
 		var k := 0
-		while x > -154.6:
+		while x > -153.5:
 			if k % 4 == 3:
 				w._bush(Vector3(x, 0.0, line), Vector3(1.25, 0.72, 0.85), 1860 + k + (10 if north else 0))
 			else:
