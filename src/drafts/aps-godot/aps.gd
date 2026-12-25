@@ -3288,6 +3288,8 @@ func _check_lenox(checks: Dictionary, critters: Node, nonox: Dictionary, side: V
 			if not (Critters._leg_clear(points[i], points[i + 1]) and Critters._leg_clear(points[i + 1], points[i])):
 				legs_clear = false
 				print("lenox: blocked leg %s - %s" % [points[i], points[i + 1]])
+	# (he only sets off from home, and the two minutes above may have ended on a wander)
+	lenox.at = home
 	var visited := true
 	for hangout in cfg.hangouts:
 		critters._lounge(lenox)
