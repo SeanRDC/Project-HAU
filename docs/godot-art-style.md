@@ -660,7 +660,7 @@ anything is wet or has specular other than glass.
   directional shadow size, soft shadow filter quality 4 (project setting). A view that ends in the
   haze (`camera.far` under about 120 m) uses **4096** (`_shadow_map`): Godot spreads an orthographic
   view's shadows from its near plane to its far one, whatever the light's own distance says, so a
-  short view's texels are still finer (1.5 cm against 2.5) and it costs 5 ms less. The boulevard's views
+  short view's texels are still finer (1.5 cm against 2.5) and it costs 5 ms less. The boulevard's views and the Main Building's
   take it too: they end just past where the top of the frame meets the ground (about 150 m; nothing
   beyond can be seen), 3.7 cm a texel, and side by side the shadows look the same.
 - `shadow_bias 0.03`, `shadow_normal_bias 0.6`, **`shadow_blur 0.55`** (tight,

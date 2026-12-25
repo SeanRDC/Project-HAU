@@ -1006,10 +1006,10 @@ func _update_camera(delta: float) -> void:
 		var under := -0.2 - camera.position.y
 		var last := (far - under * forward.y) / ahead_of.dot(forward)
 		horizon_at = lerpf(horizon_at, clampf(0.5 + (last * ahead_of.dot(up) + under * up.y) / view_metres.y, 0.0, 1.0), haze)
-	# On the boulevard the view ends just past where the top of the frame meets the ground: nothing beyond
+	# On the boulevard and at the Main Building the view ends just past where the top of the frame meets the ground: nothing beyond
 	# that can be seen, and the smaller shadow map does for what is left (4 ms a frame less, and side by
 	# side the shadows look the same).
-	var street := clampf(middle + middle_north, 0.0, 1.0) * (1.0 - haze)
+	var street := clampf(middle + middle_north + djdn_front, 0.0, 1.0) * (1.0 - haze)
 	if street > 0.0 and forward.y < -0.05:
 		var top := camera.position.y + up.y * view_metres.y / 2.0
 		far = lerpf(far, minf(far, (-1.5 - top) / forward.y), street)
@@ -1024,7 +1024,8 @@ func _update_camera(delta: float) -> void:
 ## The sun's shadow map: 8192 over a view that reaches 240 m (about 2.5 cm a texel), 4096 over one that
 ## ends in the haze (about 1.5 cm). An orthographic view's shadows are spread from its near plane to its
 ## far one, whatever the light's own distance says; at 8192 a short view pays 5 ms for texels far finer
-## than its pixels. The boulevard's views (about 150 m deep) take the small one too: 3.7 cm a texel.
+## than its pixels. The boulevard's views and the Main Building's (about 150 m deep) take the small one too:
+## 3.7 cm a texel.
 func _shadow_map(far: float, on_boulevard := false) -> void:
 	var short := on_boulevard or far < (130.0 if _short_shadows else 110.0)
 	if short != _short_shadows:
