@@ -114,6 +114,7 @@ start; an older one is brought to it when it is next worked on.
    | --- | --- |
    | Paving | `w.worn("washed", ...)` (pebble-washed stone, pale and dark), `cobbles`, `ground_ring`, `rim_slabs`, `strip`, `crack` |
    | Steps and edges | `prism` for sloped cheeks, `block` for treads with a pale worn nosing; paint only at the ends by the steps |
+   | Roads | `w.worn("broomed", ...)` with joints and a `long_crack` down each lane; `kerb` (cast, its road edge taken off, joints, a worn lip); markings laid flat in `w.material("paint", ...)` |
    | Covered walks | `walk_pillar` (waist moulding, dark carved panels), `hip_roof` and `slope` with `covering("clay")` or `covering("sheet")`, rafters' ends under the eaves |
    | Fences and gates | `pier`, `iron_line`, `curved_iron`, `chain` |
    | Things standing about | `slab_bench`, `bollard`, `swan_lamp` (its light is in `world.lamps`), `flag` |
@@ -340,7 +341,9 @@ fixed seed (`61015 + kind.hash()`), so every machine gets identical pixels.
 | slate | 2.4 | `#605e5c` | grey stone tiles in staggered 16 px courses (the gym's lower walls) |
 | solar | 1.0 | `#26364f` | 16 px cells with lighter lines and a faint sheen (the gym's roof panels) |
 | ribbed | 1.6 | `#a9aeae` | roof sheeting, a lit and a dark line every 8 px |
-| octagon | 1.2 | `#9f5a45` | red octagon pavers 30 cm across in six worn tones, small dark squares where four meet, mossy joints (the boulevard's open walks, plazas and crossings) |
+| octagon | 2.4 | `#946352` | octagon pavers 30 cm across, 16 px each like the grey ones, fired red and gone brown and grey in eight worn tones, a small square where four meet, moss in the joints of one in three (the boulevard's open walks, plazas and crossings) |
+| paint | 2.4 | `#f4f4f2` | road paint, tinted (fresh yellow `#f2b632`, old `#dcb45e`): rubbed patches, and chips cut right through (alpha scissor), so the ground under it shows |
+| whitesheet | 2.0 | `#d0cdc1` | white corrugated roof sheets gone cream: a rib every 12.5 cm, laps, dirt washed down the pans, lichen (the boulevard's covered walks) |
 | slab | 2.4 | `#ddd2bf` | cream ceramic tiles 60 cm square, light grout, faint stains (the boulevard's covered walkways; tinted `#f6f4ec`, the Student Center's ceiling) |
 | octagon_grey | 2.4 | `#55524e` | the Epiphany's dark grey octagon pavers 30 cm across, 16 px each (about the sprites' density), a thin dark joint, a small square where four meet, the top edge lit |
 | washed | 2.8 | `#c3b8ac` | pebble wash: small pale and brown stones in pinkish grey concrete (curb walks, kerb lips, bench tops) |
@@ -1077,9 +1080,12 @@ the world's sprites:
   the camera, above the ground (its walkway's roof and pillars, trees, lampposts,
   poles and planter palms: `MiddleRoad.NORTH_GROUP` / `SOUTH_GROUP`), fades out and
   keeps its shadows. Facing south the near plane also cuts everything north of
-  z 30 (`MIDDLE_CUT_Z`: the APS wing, the corner garden); facing north, everything
-  south of the Main Building's face, through its ground line (MGN, the plots); wide, the
-  frame is raised over the cut's edge as in the MGN view.
+  z 50.4 (`MIDDLE_CUT_Z`: PGN, the APS wing, the corner garden); facing north, everything
+  south of the Main Building's face (MGN, the Student Center). Both cuts go through the
+  ground line and are moved in by what the view's turn swings the plane out at the frame's
+  side (at most `MIDDLE_SWING` 6 m), so neither building is ever sliced into a corner of
+  the view; the frame is raised over the cut's edge as in the MGN view, `MIDDLE_CLEAR`
+  (1 m) higher, clear of the hedges and benches the edge runs through.
   **The controls keep the side** they started on while a direction is held
   (`_control_turns`), so holding S walks straight across the road although the camera
   turns round halfway; let go and press again, and they follow the new view.
