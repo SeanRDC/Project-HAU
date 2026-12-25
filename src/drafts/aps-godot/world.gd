@@ -115,7 +115,7 @@ const SacredHeart := preload("res://areas/sh.gd")
 const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
 	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "clay": 2.0, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
-	"octagon": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
+	"octagon": 2.4, "turfstone": 2.4, "setts": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
 const WEATHERED := ["stucco", "concrete", "brick", "stone", "ledge"]
@@ -128,7 +128,7 @@ const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile
 	"dirt": "9a8566", "pavers": "a69b8d", "floor": "d9bfa9", "ledge": "8a7d6a",
 	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "925f49", "stripes": "e9e1cc",
 	"octagon": "946352", "paint": "f4f4f2", "whitesheet": "d0cdc1", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
-	"diamond": "ebe3d3", "herringbone": "5f5c55"}
+	"diamond": "ebe3d3", "herringbone": "5f5c55", "turfstone": "5f6150", "setts": "565b60"}
 
 var root: Node3D
 var lamps: Array[Light3D] = []
@@ -884,6 +884,42 @@ func _texture(kind: String) -> Texture2D:
 					if x % 8 == 0 or y % 8 == 0:
 						tone = tone.darkened(0.08)
 					image.set_pixel(x, y, Color(tone.r + noise, tone.g + noise, tone.b + noise))
+		"turfstone":
+			# Parking pavers with grass in them (the Main Building's bays): dark weathered stones 11 cm square,
+			# grass and moss coming up in the wide joints, thicker in some places than in others.
+			var stones: Array[Color] = [Color("5b5c55"), Color("66665e"), Color("53554f"), Color("6e6c62")]
+			var greens: Array[Color] = [Color("5d6f3c"), Color("6f8346"), Color("4c5c34"), Color("57583f")]
+			for cy in 16:
+				for cx in 16:
+					var grown := 0.5 + 0.5 * sin(TAU * cx / 16.0 + 1.0) * cos(TAU * cy / 16.0)
+					for dy in 8:
+						for dx in 8:
+							var tone: Color
+							if dx >= 6 or dy >= 6:
+								tone = greens[random.randi_range(0, 2)] if random.randf() < 0.45 + 0.4 * grown else greens[3]
+							else:
+								tone = stones[posmod(cx * 7 + cy * 13 + cx * cy, 4)]
+								if dy == 0:
+									tone = tone.lightened(0.1)
+								elif dy == 5:
+									tone = tone.darkened(0.14)
+								if (dx == 0 or dx == 5 or dy == 5) and random.randf() < 0.22 * grown:
+									tone = greens[2]
+							image.set_pixel(cx * 8 + dx, cy * 8 + dy, tone.darkened(random.randf_range(0.0, 0.06)))
+		"setts":
+			# Rough dark setts, about 15 by 20 cm, in courses broken from one to the next: blue-grey stone,
+			# each a little different, its upper edge light, earth in the joints.
+			var greys: Array[Color] = [Color("565b60"), Color("62666a"), Color("4c5156"), Color("6d6f70"), Color("5a5a5a")]
+			for row in 16:
+				var x := -random.randi_range(0, 9)
+				while x < 128:
+					var long := random.randi_range(8, 12)
+					var tone := greys[random.randi_range(0, 4)]
+					_rect(image, x, row * 8, long, 8, Color("37352f"))
+					_rect(image, x, row * 8, long - 1, 7, tone)
+					_rect(image, x + 1, row * 8, long - 3, 1, tone.lightened(0.18))
+					_rect(image, x, row * 8 + 6, long - 1, 1, tone.darkened(0.2))
+					x += long
 		"dirt":
 			for i in 260:
 				var tone: Color = [Color("7d6a50"), Color("b19d7c"), Color("8a785c"), Color("c2b294")][i % 4]
