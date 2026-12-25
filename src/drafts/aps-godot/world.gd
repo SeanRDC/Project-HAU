@@ -808,8 +808,8 @@ func _texture(kind: String) -> Texture2D:
 		"whitesheet":
 			# The boulevard's covered walks from above: white corrugated sheets gone cream, a rib every
 			# 12.5 cm down the slope, laps across, dirt washed down the pans and lichen along the laps.
-			for i in 90:
-				_rect(image, random.randi_range(0, 126), random.randi_range(-16, 120), random.randi_range(1, 4), random.randi_range(8, 44), Color(0.42, 0.4, 0.33, random.randf_range(0.06, 0.2)))
+			for i in 60:
+				_rect(image, random.randi_range(0, 126), random.randi_range(-16, 120), random.randi_range(2, 5), random.randi_range(20, 60), Color(0.46, 0.44, 0.37, random.randf_range(0.04, 0.12)))
 			for i in 14:
 				_rect(image, random.randi_range(0, 15) * 8 + 2, random.randi_range(-10, 100), 5, random.randi_range(16, 60), Color(1.0, 0.99, 0.95, 0.35))
 			for x in range(0, 128, 8):

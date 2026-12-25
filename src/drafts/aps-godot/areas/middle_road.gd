@@ -694,91 +694,118 @@ func _hedges() -> void:
 				if not rows[0].is_empty():
 					kit.hedges(rows[0], random.randi_range(1750, 1790), rows[1])
 
-## The narrow planters at both buildings' faces, behind the covered walkways.
+## The narrow planters at both buildings' faces, behind the covered walkways: dark soil inside a low
+## wall with a worn lip.
 func _planters() -> void:
-	var soil: Material = w.worn("dirt", Color("7d6c54"))
-	var kerb: Material = w.material("concrete", Color("c9c8c0"))
-	# The north planter stops at PGN's lane, tiled through like the walkway.
-	for run in [[EAST_X, PGN_LANE.y], [PGN_LANE.x, END_X]]:
-		var east: float = run[0]
-		var west: float = run[1]
-		_slab(east, west, FACE_N, WALK_N.x, 0.1, 0.3, soil)
-		w.box(Vector3(east - west, 0.3, 0.12), Vector3((east + west) / 2.0, 0.0, WALK_N.x), kerb)
-	for end in [PGN_LANE.x, PGN_LANE.y]:
-		w.box(Vector3(0.12, 0.3, WALK_N.x - FACE_N), Vector3(end, 0.0, (FACE_N + WALK_N.x) / 2.0), kerb)
-	_slab(PGN_LANE.y, PGN_LANE.x, FACE_N, WALK_N.x, WALK_Y, 0.2, w.material("slab"))
-	# The south planter stops at the Student Center's openings, tiled through like the walkway.
-	for run in StudentCenter.runs(EAST_X, END_X):
-		var east: float = run[0]
-		var west: float = run[1]
-		_slab(east, west, WALK_S.y, FACE_S, 0.1, 0.3, soil)
-		w.box(Vector3(east - west, 0.3, 0.12), Vector3((east + west) / 2.0, 0.0, WALK_S.y), kerb)
+	var soil: Material = w.material("dirt", Color("7d6c54"))
+	var wall: Material = w.material("concrete", Color("c9c8c0"))
+	var lip: Material = w.worn("washed", Color("ddd8cc"))
+	var bed := func(east: float, west: float, face: float, front: float) -> void:
+		_slab(east, west, face, front, 0.1, 0.3, soil)
+		kit.block(west, east, -0.15, 0.14, front - 0.06, front + 0.06, wall)
+		kit.block(west, east, 0.14, 0.175, front - 0.08, front + 0.08, lip)
 		for end in [east, west]:
-			w.box(Vector3(0.12, 0.3, FACE_S - WALK_S.y), Vector3(end, 0.0, (WALK_S.y + FACE_S) / 2.0), kerb)
+			kit.block(end - 0.06, end + 0.06, -0.15, 0.14, minf(face, front), maxf(face, front), wall)
+			kit.block(end - 0.075, end + 0.075, 0.139, 0.174, minf(face, front), maxf(face, front), lip)
+	# The north planter stops at PGN's lane and the south one at the Student Center's openings, tiled
+	# through like the walkway.
+	for run in [[EAST_X, PGN_LANE.y], [PGN_LANE.x, END_X]]:
+		bed.call(run[0], run[1], FACE_N, WALK_N.x)
+	_slab(PGN_LANE.y - 0.075, PGN_LANE.x + 0.075, FACE_N, WALK_N.x, WALK_Y, 0.2, w.worn("slab", Color("fffaf0")))
+	for run in StudentCenter.runs(EAST_X, END_X):
+		bed.call(run[0], run[1], FACE_S, WALK_S.y)
 	for opening in StudentCenter.OPENINGS:
-		_slab(opening.x, opening.y, WALK_S.y, FACE_S, WALK_Y, 0.2, w.material("slab"))
+		_slab(opening.x + 0.075, opening.y - 0.075, WALK_S.y, FACE_S, WALK_Y, 0.2, w.worn("slab", Color("fffaf0")))
 
 # --- The covered walkways ---------------------------------------------------------------------
 
-## A covered walkway's structure (its tiles are laid in _walks): two rows of terracotta
-## block pillars with a white steel post on each, white edge beams along both rows, a
-## white rafter across at every pillar pair, close white slats across under the roof,
-## the pale ribbed roof sheet with fascias, and downlights. `north` is PGN's side.
+## The roof's slope: the undersides of the beams over the front row and the back one.
+const BEAM_FRONT := 3.1
+const BEAM_BACK := 2.74
+
+## The roof sheets' level over world z, on the side whose road is towards `out`.
+static func _roof_y(z: float, middle: float, out: float) -> float:
+	return (BEAM_FRONT + BEAM_BACK) / 2.0 + 0.36 + (z - middle) * out * (BEAM_FRONT - BEAM_BACK) / (FRONT_N - BACK_N)
+
+## A covered walkway's structure (its tiles are laid in _walks), from "walkway front of pgn side .jpg":
+## two rows of pillars, each six blocks of rough terracotta with a groove between, a white steel post on
+## each, a white beam along each row, close white joists across them with their ends out past both, and
+## long corrugated sheets rising towards the road, leaves lying on them. A jar lamp in every bay.
+## `north` is PGN's side.
 func _covered(north: bool) -> void:
-	var blocks: Material = w.material("stucco", Color("e7957c"))
-	var groove: Material = w.material("stucco", Color("a9614c"))
-	var plinth: Material = w.material("stucco", Color("c27863"))
-	var white: Material = w.material("plain", Color("f1eee4"))
-	var slats: Material = w.material("plain", Color("e9e5d8"))
-	var sheet: Material = w.material("ribbed", Color("fbf9f1"))
+	var blocks: Array[Material] = [w.material("stucco", Color("e2977a")), w.material("stucco", Color("d98c70")), w.material("stucco", Color("e8a288"))]
+	var groove: Material = w.material("stucco", Color("8f5442"))
+	var white: Material = w.material("plain", Color("eeeae0"))
+	var joists: Material = w.material("plain", Color("e3dfd2"))
+	var sheets: Array[Material] = [w.material("whitesheet"), w.material("whitesheet", Color("f3f0ea")), w.material("whitesheet", Color("fbf6ea"))]
 	var front: float = FRONT_N if north else FRONT_S
 	var back: float = BACK_N if north else BACK_S
 	var middle := (front + back) / 2.0
 	var out := 1.0 if north else -1.0 # towards the road
+	var lean := atan2(BEAM_FRONT - BEAM_BACK, FRONT_N - BACK_N)
 	var length := ROOF_EAST - ROOF_WEST
 	var middle_x := (ROOF_EAST + ROOF_WEST) / 2.0
-	var top := 0.12 + 5.0 * 0.47 # the pillars' top
-	var beam := 2.95 # the beams' underside
+	var plate: Material = w.material("plain", Color("ece7d6"))
+	var ink: Material = w.material("plain", Color("5b5348"))
+	var tube: Material = w.glow(Color("fff1d8"), 0.2, 2.2)
 	for k in PILLARS:
 		var x := PILLAR_EAST - k * BAY
 		for z in [front, back]:
-			w.box(Vector3(0.54, 0.12, 0.54), Vector3(x, 0.06, z), plinth)
-			w.box(Vector3(0.42, top - 0.12, 0.42), Vector3(x, (top + 0.12) / 2.0, z), groove)
-			for i in 5:
-				w.box(Vector3(0.46, 0.45, 0.46), Vector3(x, 0.12 + i * 0.47 + 0.225, z), blocks)
-			w.box(Vector3(0.14, beam - top, 0.14), Vector3(x, (beam + top) / 2.0, z), white)
-		# The rafter across, out past both rows, and its rib on the sheet (the roof reads in
-		# white bays from above, as on the aerial).
-		w.box(Vector3(0.1, 0.18, 3.0 + 1.0), Vector3(x, beam + 0.33, middle), white)
-		w.box(Vector3(0.09, 0.04, 4.1), Vector3(x, beam + 0.55, middle), w.material("plain", Color("d9d4c6")))
-	for z in [front, back]:
-		w.box(Vector3(length, 0.22, 0.16), Vector3(middle_x, beam + 0.11, z), white)
-	# Slats across, close together, under the sheet.
-	var x := ROOF_EAST - 0.15
+			var beam: float = BEAM_FRONT if z == front else BEAM_BACK
+			kit.block(x - 0.19, x + 0.19, 0.0, 2.3, z - 0.19, z + 0.19, groove)
+			for i in 6:
+				w.box(Vector3(0.44, 0.373, 0.44), Vector3(x, i * 0.393 + 0.1865, z), blocks[(k * 7 + i * 5 + int(z)) % 3])
+			w.box(Vector3(0.2, 0.02, 0.2), Vector3(x, 2.348, z), white)
+			w.box(Vector3(0.12, snappedf(beam - 2.338, 0.001), 0.12), Vector3(x, (beam + 2.338) / 2.0, z), white)
+		# On the back row: its number, and a tube light on every other one.
+		var face := back + out * 0.2215
+		w.box(Vector3(0.13, 0.09, 0.008), Vector3(x, 1.77, face), plate)
+		w.box(Vector3(0.065, 0.045, 0.004), Vector3(x, 1.77, face + out * 0.005), ink)
+		if k % 2 == 1:
+			kit.cylinder(0.05, 0.3, Vector3(x, 2.1, face + out * 0.055), tube, 10)
+			w.box(Vector3(0.06, 0.05, 0.06), Vector3(x, 2.1, face + out * 0.01), white)
+	w.box(Vector3(length, 0.2, 0.1), Vector3(middle_x, BEAM_FRONT + 0.1, front), white)
+	w.box(Vector3(length, 0.2, 0.1), Vector3(middle_x, BEAM_BACK + 0.1, back), white)
+	# The joists, sitting down over the beams.
+	var level := (BEAM_FRONT + BEAM_BACK) / 2.0
+	var x := ROOF_EAST - 0.1
 	while x > ROOF_WEST:
-		w.box(Vector3(0.07, 0.06, 3.9), Vector3(x, beam + 0.45, middle), slats)
-		x -= 0.32
-	w.box(Vector3(length, 0.05, 4.1), Vector3(middle_x, beam + 0.51, middle), sheet)
-	for z in [middle + out * 2.05, middle - out * 2.05]:
-		w.box(Vector3(length, 0.2, 0.06), Vector3(middle_x, beam + 0.42, z), white)
-	for end in [ROOF_EAST, ROOF_WEST]:
-		w.box(Vector3(0.06, 0.2, 4.1), Vector3(end, beam + 0.42, middle), white)
-	# A downlight in every bay (it glows at night), a light of its own in every other one.
-	var panel: Material = w.glow(Color("fff1d8"), 0.15, 2.6)
+		w.box(Vector3(0.055, 0.15, 4.34), Vector3(x, level + 0.262, middle), joists, 0.0, -out * lean)
+		x -= 0.364
+	# The sheets: lengths of a few bays, lapped, their edges over the joists' ends.
+	var east := ROOF_EAST + 0.12
+	var n := 0
+	while east > ROOF_WEST:
+		var west := maxf(east - 9.6, ROOF_WEST - 0.12)
+		if west - ROOF_WEST < 2.0:
+			west = ROOF_WEST - 0.12
+		w.box(Vector3(snappedf(east - west, 0.01), 0.03, 4.24), Vector3((east + west) / 2.0, level + 0.36 + (0.012 if n % 2 else 0.0), middle), sheets[n % 3], 0.0, -out * lean)
+		east = west
+		n += 1
+	# Leaves on the roof, thickest under the trees and along its lower edge.
+	var random := RandomNumberGenerator.new()
+	random.seed = 1700 + int(north)
+	var fallen: Array[Vector3] = []
+	for tree in TREES:
+		for i in 26:
+			var z := middle + random.randf_range(-2.0, 2.0) if i % 3 else middle - out * random.randf_range(1.2, 2.05)
+			fallen.append(Vector3(clampf(tree + random.randfn(0.0, 2.2), ROOF_WEST, ROOF_EAST), _roof_y(z, middle, out) + 0.035, z))
+	w._litter(fallen, 1702 + int(north))
+	# A jar lamp under the joists in every bay (it glows at night), a light of its own in every other.
+	var jar: Material = w.glow(Color("fff1d8"), 0.15, 2.6)
 	for k in PILLARS - 1:
 		var bx := PILLAR_EAST - (k + 0.5) * BAY
-		w.box(Vector3(0.28, 0.05, 0.28), Vector3(bx, beam + 0.38, middle), panel)
+		# (towards the back row, where the walk's own view does not cut it)
+		var by := level - 0.07
+		kit.cylinder(0.055, 0.07, Vector3(bx, by + 0.16, middle - out * 0.62), w.material("plain", Color("8d8f8c")), 8)
+		kit.cylinder(0.05, 0.13, Vector3(bx, by + 0.065, middle - out * 0.62), jar, 8, 0.065)
 		if k % 2 == 0:
-			w._omni(Vector3(bx, beam - 0.2, middle), Color("ffd9a6"), 0.9, 6.5)
+			w._omni(Vector3(bx, level - 0.18, middle), Color("ffd9a6"), 0.9, 6.5)
 
-## Granite benches between the back pillars, facing the walk.
+## The honey-coloured washed stone benches between the back pillars, facing the walk.
 func _benches() -> void:
-	var granite: Material = w.material("stucco", Color("efe2cf"))
-	var legs: Material = w.material("stucco", Color("d9c9b2"))
 	for bench in benches():
-		for dx in [-0.6, 0.6]:
-			w.box(Vector3(0.3, 0.38, 0.32), Vector3(bench.x + dx, WALK_Y + 0.19, bench.y), legs)
-		w.box(Vector3(1.75, 0.1, 0.44), Vector3(bench.x, WALK_Y + 0.43, bench.y), granite)
+		kit.slab_bench(Vector3(bench.x, WALK_Y, bench.y), true, 1.76, Color("f0d9ae"), Color("cdb893"))
 
 # --- Lampposts, poles, signs and props --------------------------------------------------------
 
