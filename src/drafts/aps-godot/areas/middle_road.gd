@@ -809,139 +809,139 @@ func _benches() -> void:
 
 # --- Lampposts, poles, signs and props --------------------------------------------------------
 
-## The bronze lampposts on the open walks: a fluted base, a slim pole, two scrolled arms
-## with hanging lanterns, and a banner under them. In the photos the arms and banners
-## face along the road; here they face across it, so they read from the camera's side
-## views. A downlight at night.
+## The bronze lampposts on the open walks. In the photos the arms and banners face along the road; here
+## they face across it, so they read from the camera's side views.
 func _lampposts(north: bool) -> void:
-	var bronze := Color("4e3c2f")
-	var dark: Material = w.material("plain", Color("3a2e26"))
-	var lantern: Material = w.material("plain", Color("2a2622"))
 	var flame: Material = w.glow(Color("ffe2a8"), 0.25, 3.4)
-	var board: Material = w.material("plain", Color("f3efe4"))
-	var art: Array[Material] = [w.material("plain", Color("8c3b2f")), w.material("plain", Color("b8963f")), w.material("plain", Color("4d5f86"))]
-	var titles := ["Apung\nMamacalulu", "La Naval\nde Angeles", "Los Santos\nAngeles Custodios"]
+	# (the widths allow for the lines: panel() measures the whole text)
+	var titles := [["Apung\nMamacalulu", 1.12], ["La Naval\nde Angeles", 1.3], ["Los Santos\nAngeles\nCustodios", 1.6]]
 	var i := 0
 	for at in lamps():
 		if (at.y < CENTRE) != north:
 			continue
-		_cylinder(0.17, 0.24, 0.7, Vector3(at.x, 0.31, at.y), dark, 10)
-		_cylinder(0.26, 0.26, 0.08, Vector3(at.x, -0.0, at.y), dark, 10)
-		w.rod(Vector3(at.x, 0.65, at.y), Vector3(at.x, 4.55, at.y), 0.085, bronze)
-		_cylinder(0.1, 0.1, 0.1, Vector3(at.x, 2.25, at.y), dark, 8)
-		_sphere(0.09, Vector3(at.x, 4.68, at.y), dark)
-		for side in [-1.0, 1.0]:
-			# The scroll: out and up, then over and down to the lantern's hook.
-			var tip := Vector3(at.x + side * 0.62, 4.42, at.y)
-			w.rod(Vector3(at.x, 4.12, at.y), Vector3(at.x + side * 0.42, 4.5, at.y), 0.035, bronze)
-			w.rod(Vector3(at.x + side * 0.42, 4.5, at.y), tip, 0.03, bronze)
-			w.rod(Vector3(at.x, 3.95, at.y), Vector3(at.x + side * 0.3, 4.1, at.y), 0.025, bronze)
-			w.box(Vector3(0.24, 0.05, 0.24), tip + Vector3(0, -0.12, 0), lantern)
-			w.box(Vector3(0.2, 0.3, 0.2), tip + Vector3(0, -0.3, 0), lantern)
-			w.box(Vector3(0.14, 0.22, 0.21), tip + Vector3(0, -0.3, 0), flame)
-			w.box(Vector3(0.21, 0.22, 0.14), tip + Vector3(0, -0.3, 0), flame)
-			w.box(Vector3(0.1, 0.08, 0.1), tip + Vector3(0, -0.49, 0), lantern)
-		# The banner on two brackets, its picture and its name on both faces.
-		for y in [3.75, 2.5]:
-			w.box(Vector3(0.7, 0.035, 0.035), Vector3(at.x, y, at.y), dark)
-		w.box(Vector3(0.64, 1.3, 0.03), Vector3(at.x, 3.12, at.y), board)
+		kit.scroll_lamp(Vector3(at.x, PAVE_Y, at.y), _banner(i % 3), flame)
 		for face in [-1.0, 1.0]:
-			w.box(Vector3(0.48, 0.58, 0.01), Vector3(at.x, 3.36, at.y + face * 0.02), art[i % 3])
-			var label: Label3D = w.panel(titles[i % 3], Vector3(at.x, 2.82, at.y + face * 0.026), 0.56, 0.3, Color("6b5a33"))
+			var label: Label3D = w.panel(titles[i % 3][0], Vector3(at.x, PAVE_Y + 2.84, at.y + face * 0.1), titles[i % 3][1], 0.3, Color("7a6a35"))
 			label.double_sided = false
 			label.rotation.y = 0.0 if face > 0.0 else PI
-		var light := SpotLight3D.new()
-		light.light_color = Color("ffe2b0")
-		light.light_energy = 3.2
-		light.spot_range = 9.0
-		light.spot_angle = 62.0
-		light.spot_angle_attenuation = 0.8
-		light.shadow_enabled = false
-		light.rotation_degrees.x = -90.0
-		w._lamp(light, Vector3(at.x, 4.2, at.y))
 		i += 1
 
-## The tall white poles: in each hedge strip, halfway between the lampposts, and (on the
-## north side's turn) along the median.
+static var _banners: Array[Material] = []
+
+## The three banners' pictures, drawn on the sprites' pixels: the Apung Mamacalulu lying in his dark red
+## cloth, Our Lady of La Naval crowned in white and gold, a red-robed angel; each under a gold arch.
+func _banner(which: int) -> Material:
+	if _banners.is_empty():
+		for n in 3:
+			var image := Image.create(34, 62, false, Image.FORMAT_RGB8)
+			var paper := Color("f4f0e3")
+			for y in 62:
+				for x in 34:
+					var p := Vector2(x - 16.5, y - 19.0)
+					var arch := absf(p.x) < 13.0 and y < 37 and (y > 17 or p.length() < 15.0)
+					var tone := paper
+					if arch:
+						tone = Color("d9c169").lerp(paper, clampf((y - 14) / 24.0, 0.0, 1.0))
+						if (x * 5 + y * 3) % 11 == 0:
+							tone = tone.lightened(0.18)
+						if absf(p.x) >= 12.0 or (y <= 17 and p.length() >= 14.0):
+							tone = Color("a88b3c")
+					if n == 0: # lying aslant: a dark head, the lace, the long red cloth
+						var q := (p + Vector2(0, -1)).rotated(-0.72)
+						if absf(q.y) < 5.4 - absf(q.x) * 0.12 and absf(q.x) < 13.0:
+							tone = Color("6d2430") if (x + y) % 5 else Color("8f3a3f")
+							if absf(q.y) > 3.6:
+								tone = Color("cdb06a")
+							if q.x < -5.0:
+								tone = Color("4b2f27") if q.distance_to(Vector2(-8.0, 0)) < 3.4 else Color("33231f")
+							if q.x > 7.0:
+								tone = Color("ded5c0")
+					elif n == 1: # a wide white gown, a gold crown, the child on her arm
+						var half := clampf((y - 11) * 0.46, 0.0, 9.5)
+						if y > 12 and y < 36 and absf(p.x) < half:
+							tone = Color("f7f2e6") if absf(p.x) < half - 1.6 else Color("b98f3a")
+							if absf(p.x) < 1.2 or (y + int(absf(p.x)) * 2) % 9 == 0:
+								tone = Color("d9b45a")
+							if absf(p.x) > half * 0.55 and y > 17:
+								tone = Color("6f86b4")
+						if p.distance_to(Vector2(0, -8.0)) < 2.9:
+							tone = Color("c99a78")
+						if y >= 5 and y <= 8 and absf(p.x) < 3.4 and (y > 6 or x % 2 == 0):
+							tone = Color("c9952c")
+						if p.distance_to(Vector2(4.5, -1.0)) < 2.0:
+							tone = Color("d8ab86")
+					else: # wings either side of a red robe
+						var wing := absf(p.x) > 2.5 and absf(p.x) < 11.0 and p.y > -9.0 + absf(absf(p.x) - 7.0) * 0.9 and p.y < 11.0 - absf(p.x) * 0.7
+						if wing:
+							tone = Color("efe8d8") if (x + y / 2) % 3 else Color("bfae92")
+						if y > 13 and y < 36 and absf(p.x) < 2.2 + (y - 13) * 0.2:
+							tone = Color("b23a34") if (x + y / 3) % 4 else Color("852a2b")
+						if p.distance_to(Vector2(0, -8.0)) < 2.8:
+							tone = Color("c99a78") if y > 10 else Color("7a5230")
+					if y > 52 and y < 55 and absf(p.x) < 10.0 and (x * 7) % 5 > 0 and y == 53:
+						tone = Color("a2966e") # the prayer's small line
+					image.set_pixel(x, y, tone)
+			image.generate_mipmaps()
+			var made: StandardMaterial3D = w.material("plain", Color.WHITE).duplicate()
+			made.albedo_texture = ImageTexture.create_from_image(image)
+			_banners.append(made)
+	return _banners[which]
+
+## The tall steel poles: in each hedge strip, halfway between the lampposts, and (on the
+## north side's turn) taller ones along the median.
 func _poles(north: bool) -> void:
-	var white := Color("eceae2")
-	var base: Material = w.material("concrete", Color("e3e1d9"))
-	var spots: Array[Vector2] = []
 	var x := LAMP_EAST - LAMP_STEP / 2.0
 	var k := 0
 	while x > END_X + 1.5:
 		if not in_crossing(x) and not in_crossing(x + 0.8) and not in_crossing(x - 0.8):
-			spots.append(Vector2(x, HEDGE_N.y - 0.5 if north else HEDGE_S.x + 0.5))
+			kit.steel_pole(Vector3(x, 0.0, HEDGE_N.y - 0.5 if north else HEDGE_S.x + 0.5), 9.4)
 			if north and k % 2 == 1:
-				spots.append(Vector2(x, CENTRE))
+				kit.steel_pole(Vector3(x + 3.3, -0.02, CENTRE), 12.0)
 		x -= LAMP_STEP
 		k += 1
-	for at in spots:
-		var foot := 0.3 if absf(at.y - CENTRE) < 0.1 else 0.2
-		w.box(Vector3(0.3, 0.25, 0.3), Vector3(at.x, foot - 0.05, at.y), base)
-		w.rod(Vector3(at.x, foot, at.y), Vector3(at.x, 9.6, at.y), 0.075, white)
-		_sphere(0.08, Vector3(at.x, 9.65, at.y), w.material("plain", Color("d9d6cc")))
 
-## A board facing along x (towards `facing`, +1 east), its face a board with shaded text.
-func _board(lines: String, at: Vector3, size: Vector2, board: Color, ink: Color, facing: float) -> void:
-	w.box(Vector3(0.04, size.y, size.x), at, w.material("plain", board))
-	var label: Label3D = w.panel(lines, at + Vector3(facing * 0.03, 0, 0), size.x * 0.9, size.y * 0.55, ink)
-	label.rotation.y = facing * PI / 2.0
+## The round SLOW DOWN / 10 KPH signs on the median's noses, and the yellow SCHOOL ZONE boards on splayed
+## legs at both ends of the open walks. Each is turned from the traffic towards the walks' own views.
+func _signs() -> void:
+	for nose in [[NOSE_E - 0.95, 0.75], [NOSE_W + 0.95, -0.75]]:
+		var sign: Kit = Kit.new(w, nose[1], Vector3(nose[0], 0.0, CENTRE))
+		sign.piece(Vector3(0.4, 0.3, 0.4), Vector3(0, 0.08, 0), w.material("concrete", Color("d9d5c9")))
+		sign.cylinder(0.035, 2.2, Vector3(0, 1.25, 0), w.material("plain", Color("c9c8c0")), 8)
+		var flat := Basis(Vector3.RIGHT, PI / 2.0)
+		sign.cylinder(0.38, 0.03, Vector3(0, 2.1, 0.05), w.material("plain", Color("c0392b")), 24, -1.0, flat)
+		sign.cylinder(0.33, 0.034, Vector3(0, 2.1, 0.051), w.material("plain", Color("f6f3ea")), 24, -1.0, flat)
+		for line in [["SLOW", 0.21, 0.36, 0.24, Color("c0392b")], ["DOWN", 0.1, 0.38, 0.24, Color("c0392b")], ["10", -0.06, 0.4, 0.38, Color("1d1d1d")], ["KPH", -0.22, 0.3, 0.2, Color("1d1d1d")]]:
+			_words(sign, line[0], Vector3(0, 2.1 + line[1], 0.072), line[2], line[3], line[4])
+	for board in [[Vector3(PLAZA_X - 1.0, 0.0, HEDGE_N.x + 0.5), 0.7], [Vector3(-154.7, 0.0, HEDGE_S.y - 0.45), PI - 0.5]]:
+		var sign: Kit = Kit.new(w, board[1], board[0])
+		var leg := Color("d8bf62")
+		for x in [-0.36, 0.36]:
+			sign.rod(Vector3(x, 0.0, 0), Vector3(x, 1.25, 0), 0.02, leg)
+			for z in [-0.24, 0.24]:
+				sign.rod(Vector3(x, 0.01, z), Vector3(x, 0.42, 0), 0.014, leg)
+		sign.piece(Vector3(0.84, 0.95, 0.03), Vector3(0, 1.2, 0.03), w.material("plain", Color("26241f")))
+		sign.piece(Vector3(0.8, 0.64, 0.036), Vector3(0, 1.335, 0.03), w.material("plain", Color("f0d22a")))
+		sign.piece(Vector3(0.8, 0.25, 0.036), Vector3(0, 0.87, 0.03), w.material("plain", Color("d8335a")))
+		var back: Kit = Kit.new(w, board[1] + PI, (board[0] as Vector3)) # (painted on both sides)
+		for line in [["SCHOOL ZONE", 1.59, 0.84, 0.2, Color("26241f")], ["SLOW", 1.42, 0.86, 0.46, Color("26241f")], ["DOWN", 1.17, 0.86, 0.46, Color("26241f")], ["SPEED LIMIT", 0.94, 0.7, 0.16, Color("fff6e4")], ["10 KPH", 0.83, 0.74, 0.28, Color("fff6e4")]]:
+			_words(sign, line[0], Vector3(0, line[1], 0.051), line[2], line[3], line[4])
+			_words(back, line[0], Vector3(0, line[1], -0.009), line[2], line[3], line[4])
+
+## Words painted on something built in a turned frame, at a point in it, facing its front.
+func _words(on: Kit, text: String, at: Vector3, width: float, height: float, ink: Color) -> void:
+	var label: Label3D = w.panel(text, on.frame * at, width, height, ink)
+	label.rotation.y = on.turn
 	label.double_sided = false
 
-## The round SLOW DOWN / 10 KPH signs on the median's noses (facing the traffic coming
-## at them), and the yellow SCHOOL ZONE boards at both ends of the open walks.
-func _signs() -> void:
-	var post := Color("d9d6cc")
-	for nose in [[NOSE_E, 1.0], [NOSE_W, -1.0]]:
-		var facing: float = nose[1]
-		var at := Vector3(nose[0] - facing * 0.9, 0.1, CENTRE)
-		w.box(Vector3(0.36, 0.2, 0.36), at + Vector3(0, 0.0, 0), w.material("concrete", Color("e9e6dc")))
-		w.rod(at, at + Vector3(0, 2.0, 0), 0.045, post)
-		var ring: MeshInstance3D = _cylinder(0.36, 0.36, 0.04, at + Vector3(facing * 0.03, 2.05, 0), w.material("plain", Color("f2f0e8")), 16)
-		ring.rotation.z = PI / 2.0
-		var face: MeshInstance3D = _cylinder(0.31, 0.31, 0.05, at + Vector3(facing * 0.04, 2.05, 0), w.material("plain", Color("f6f3ea")), 16)
-		face.rotation.z = PI / 2.0
-		for line in [["SLOW", 0.19, 0.2, 0.07, Color("c0392b")], ["DOWN", 0.11, 0.2, 0.07, Color("c0392b")], ["10", -0.03, 0.3, 0.18, Color("1d1d1d")], ["KPH", -0.19, 0.18, 0.06, Color("1d1d1d")]]:
-			var label: Label3D = w.panel(line[0], at + Vector3(facing * 0.075, 2.05 + line[1], 0), line[2], line[3], line[4])
-			label.rotation.y = facing * PI / 2.0
-			label.double_sided = false
-	var boards := [[Vector3(PLAZA_X - 1.2, 0.2, HEDGE_N.x + 0.55), 1.0], [Vector3(END_X + 1.6, 0.2, HEDGE_S.y - 0.55), -1.0]]
-	for entry in boards:
-		var at: Vector3 = entry[0]
-		var facing: float = entry[1]
-		for dz in [-0.32, 0.32]:
-			w.box(Vector3(0.05, 1.45, 0.05), at + Vector3(0, 0.62, dz), w.material("plain", Color("c9c4b5")))
-		_board("SCHOOL ZONE", at + Vector3(facing * 0.05, 1.6, 0), Vector2(0.8, 0.14), Color("f1c232"), Color("1d1d1d"), facing)
-		_board("SLOW\nDOWN", at + Vector3(facing * 0.05, 1.3, 0), Vector2(0.8, 0.46), Color("f1c232"), Color("1d1d1d"), facing)
-		_board("SPEED LIMIT 10 KPH", at + Vector3(facing * 0.05, 0.97, 0), Vector2(0.8, 0.2), Color("d4334b"), Color("fff6e4"), facing)
-
-## The bins (green, blue, yellow on a black frame), the concrete urns with their agaves,
-## and the big terracotta pots with palms on the plazas.
+## The bins at the walks' edges and the pale stone urns with their agaves by the crossings.
 func _props() -> void:
-	var frame: Material = w.material("plain", Color("26282a"))
 	for at in BINS:
-		w.box(Vector3(1.6, 0.05, 0.05), Vector3(at.x, 0.45, at.y + 0.3), frame)
-		for k in 3:
-			var colour: String = ["2f7a4f", "2c4d93", "e8c21f"][k]
-			var bx := at.x - 0.52 + k * 0.52
-			w.box(Vector3(0.46, 1.0, 0.46), Vector3(bx, 0.5, at.y), w.material("plain", Color(colour)))
-			w.box(Vector3(0.5, 0.06, 0.5), Vector3(bx, 1.02, at.y), w.material("plain", Color(colour).darkened(0.15)))
-			w.box(Vector3(0.2, 0.012, 0.2), Vector3(bx, 1.056, at.y), frame)
-	var urn: Material = w.material("concrete", Color("d7d3c9"))
+		kit.bins(Vector3(at.x, 0.0, at.y))
+	var agaves := []
 	for at in URNS:
-		_urn(Vector3(at.x, -0.04, at.y), urn, false)
-
-## A concrete urn on a pedestal; `pink` plants a bougainvillea in it, else an agave.
-func _urn(at: Vector3, made: Material, pink: bool) -> void:
-	_cylinder(0.2, 0.26, 0.12, at + Vector3(0, 0.06, 0), made, 10)
-	_cylinder(0.11, 0.16, 0.3, at + Vector3(0, 0.27, 0), made, 8)
-	_cylinder(0.46, 0.2, 0.36, at + Vector3(0, 0.6, 0), made, 12)
-	_cylinder(0.48, 0.48, 0.05, at + Vector3(0, 0.79, 0), made, 12)
-	if not pink:
-		for i in 9:
-			var a := i * TAU / 9.0
-			w.rod(at + Vector3(0, 0.75, 0), at + Vector3(cos(a) * 0.42, 1.3 + (i % 3) * 0.15, sin(a) * 0.42), 0.04, Color("5f8a4f"))
+		kit.bowl_urn(Vector3(at.x, PAVE_Y, at.y), 0.94, w.material("stucco", Color("ded6c6")))
+		agaves.append([Vector3(at.x, PAVE_Y + 0.46, at.y), 0.95])
+	w._strap_bed(agaves, 0.95, 0.85, 2410)
 
 # --- The angel fountain ---------------------------------------------------------------------
 
