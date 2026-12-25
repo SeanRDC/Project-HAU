@@ -106,11 +106,14 @@ const FENCE_SLOPE := 16.3 / 34.1
 ## Facing the front from the drive the camera stands over the flag circle: everything west of
 ## this line (through the ground) is cut away.
 const CUT_X := -172.7
-## The garden's lamp posts, the forecourt's two, and the urn posts on the garden's fence.
-const LAMPS: Array[Vector2] = [Vector2(-161.3, 90.6), Vector2(-161.3, 97.8), Vector2(-166.3, 101.9),
-	Vector2(-166.3, 113.5), Vector2(-161.3, 117.6), Vector2(-161.3, 123.0)]
-const URN_POSTS: Array[Vector2] = [Vector2(-161.6, 89.3), Vector2(-161.6, 94.2), Vector2(-161.6, 101.1),
-	Vector2(-161.6, 114.3), Vector2(-161.6, 121.2)]
+## The swan-neck lamps: two in the garden, one at each corner of the forecourt; and the old lanterns on posts:
+## two in the garden, one either side of the terrace.
+const LAMPS: Array[Vector2] = [Vector2(-161.3, 90.6), Vector2(-166.05, 101.8), Vector2(-166.05, 113.6), Vector2(-161.3, 122.6)]
+const LANTERNS: Array[Vector2] = [Vector2(-161.3, 97.6), Vector2(-161.0, 101.75), Vector2(-161.0, 113.65), Vector2(-161.3, 118.0)]
+## The garden: its lawn's level, the low fence's line (x), and the urns on their pedestals.
+const LAWN_Y := 0.06
+const PICKETS := -160.72
+const URNS: Array[Vector2] = [Vector2(-159.7, 93.2), Vector2(-159.7, 98.6), Vector2(-159.7, 116.8), Vector2(-159.7, 121.6)]
 
 ## The fence line's z at x (the street edge of the plan's Side Gate 1 strip, carried on east).
 static func fence_z(x: float) -> float:
@@ -1280,90 +1283,148 @@ func _parking() -> void:
 			leaves.append(Vector3(x, floor_height(x, z) + 0.016, z))
 	w._litter(leaves, 7314)
 
-## The garden between the bays and the front: a kerb along its edge with a low white fence and
-## urn posts, red-tipped shrubs along the wall's foot, flowering shrubs, small palms in front of
-## each wing, and clipped cones either side of the steps.
+## The garden along both wings ("20261019_152823.jpg", the drone shot): a dark old kerb, a strip of grass with
+## bollard lights, spider lilies and two white benches, the low cream picket fence; behind it the lawn, urns of
+## spiky plants on pedestals, and along the wall's foot a bed of clipped balls, red ti plants and red-tipped
+## bushes with young palms standing in it; floodlights in the grass that light the walls at night.
 func _garden() -> void:
-	var kerb: Material = w.material("stucco", Color("cfcac0"))
-	var white: Material = w.material("plain", Color("eeeee6"))
-	var cream: Material = w.material("stucco", TRIM)
-	var soil: Material = w.material("dirt", Color("7d6a50"))
-	var k := 0
-	for run in [Vector2(NORTH_BAYS.x, FORECOURT.x), Vector2(FORECOURT.y, fence_z(GARDEN.x))]:
-		var z0: float = run.x
-		var z1: float = run.y
-		_block(GARDEN.x, GARDEN.x + 0.16, -0.2, 0.1, z0, z1, kerb)
-		# The low fence: posts every 1.2 m and two rails, along the kerb.
-		var z := z0 + 0.2
-		while z < z1 - 0.1:
-			w.box(Vector3(0.05, 0.55, 0.05), Vector3(GARDEN.x + 0.08, 0.37, z), white)
-			z += 1.2
-		for y in [0.3, 0.58]:
-			_block(GARDEN.x + 0.06, GARDEN.x + 0.1, y - 0.02, y + 0.02, z0 + 0.2, z1 - 0.1, white)
-		# A bed of soil and shrubs along the wall's foot (lower under the windows).
-		_block(FRONT - 1.2, FRONT, -0.2, -0.12, z0, minf(z1, SOUTH - 0.2), soil)
-		z = z0 + 0.6
-		while z < minf(z1, SOUTH) - 0.5:
-			var near_window := false
-			for wz in front_windows():
-				near_window = near_window or absf(wz - z) < 0.5
-			w._shrub(Vector3(FRONT - 0.6, -0.14, z), 0.8 if near_window else 1.05, 4100 + k)
-			z += 0.9
-			k += 1
-	for at in URN_POSTS:
-		_block(at.x - 0.22, at.x + 0.22, -0.2, 0.85, at.y - 0.22, at.y + 0.22, cream)
-		_block(at.x - 0.27, at.x + 0.27, 0.85, 0.93, at.y - 0.27, at.y + 0.27, cream)
-		_cylinder(0.16, 0.24, 0.35, Vector3(at.x, 1.1, at.y), cream, 12)
-		_cylinder(0.27, 0.14, 0.2, Vector3(at.x, 1.37, at.y), cream, 12)
-		w._shrub(Vector3(at.x, 1.4, at.y), 0.45, 4300 + roundi(at.y))
-	# Small palms and flowering shrubs in front of each wing (the drone shot).
-	var pinks: Array[Color] = [Color("3f6a35"), Color("4f7a3a"), Color("c94f6a"), Color("e07a8c"), Color("b8324a")]
-	for z in [91.4, 96.9, 99.9, 115.5, 118.5, 123.4]:
-		_areca(Vector3(-159.4, -0.18, z), 2.4, 4400 + roundi(z * 10.0))
-	for z in [93.6, 98.3, 117.0, 121.4]:
-		w._shrub(Vector3(-158.2, -0.16, z), 1.0, 4500 + roundi(z), pinks)
-		w._shrub(Vector3(-160.6, -0.16, z + 1.2), 0.8, 4600 + roundi(z), pinks)
-	# Clipped dark cones in white pots on the forecourt, either side of the steps' foot.
-	var cone_green: Material = w.material("plain", Color("2f4a2a"))
-	for z in [STEPS_Z.x - 1.25, STEPS_Z.y + 1.25]:
-		_cylinder(0.32, 0.26, 0.45, Vector3(-161.45, WALK_Y + 0.22, z), cream, 12)
-		_cylinder(0.02, 0.34, 1.6, Vector3(-161.45, WALK_Y + 1.25, z), cone_green, 10)
-
-## The lamp posts: tall black poles with a swan-neck arm and a dark dome shade (as along the
-## drive and round the flag circle in the photos), lit at night.
-func _lamps() -> void:
-	var black := Color("23262a")
-	for at in LAMPS:
-		w.box(Vector3(0.3, 0.3, 0.3), Vector3(at.x, WALK_Y + 0.15, at.y), w.material("plain", black))
-		w.rod(Vector3(at.x, WALK_Y, at.y), Vector3(at.x, 4.2, at.y), 0.06, black)
-		var toward := 1.0 if at.x > DRIVE.y + 1.0 else -1.0
-		w.rod(Vector3(at.x, 4.2, at.y), Vector3(at.x - toward * 0.35, 4.55, at.y), 0.045, black)
-		w.rod(Vector3(at.x - toward * 0.35, 4.55, at.y), Vector3(at.x - toward * 0.75, 4.35, at.y), 0.04, black)
-		var head := Vector3(at.x - toward * 0.75, 4.2, at.y)
-		_cylinder(0.1, 0.3, 0.22, head, w.material("plain", black), 12)
-		w.box(Vector3(0.3, 0.04, 0.3), head + Vector3(0, -0.12, 0), w.glow(Color("fff0d2"), 0.1, 3.0))
-		var light := SpotLight3D.new()
-		light.light_color = Color("ffd194")
-		light.light_energy = 4.0
-		light.spot_range = 9.0
-		light.spot_angle = 62.0
-		light.spot_attenuation = 0.8
-		light.shadow_enabled = true
-		light.rotation = Vector3(-PI / 2.0, 0, 0)
-		w._lamp(light, head + Vector3(0, -0.15, 0))
-
-## A small areca palm clump: thin stems fanning out, crowned with narrow-leaved fronds.
-func _areca(at: Vector3, height: float, seed_value: int) -> void:
+	var lawn: Material = w.worn("lawn", Color("dcebb4"))
+	var old_kerb: Material = w.material("concrete", Color("a8a499"))
+	var paint: Material = w.material("plain", Color("efe6c4"))
+	var stone: Material = w.material("stucco", Color("e6d9b4"))
+	var soil: Material = w.material("dirt", Color("8a765b"))
+	var greens := []
+	var bright := []
+	var reds := []
+	var ti := []
+	var lilies := []
+	var spikes := []
+	var covers: Array[Vector3] = []
+	var tufts: Array[Vector3] = []
 	var random := RandomNumberGenerator.new()
-	random.seed = seed_value
-	var greens: Array[Color] = [Color("4f7a2c"), Color("6b9a34"), Color("8fb846"), Color("b9cf5a"), Color("3f6424")]
-	var fronds: Material = w._leaf_material(seed_value, at + Vector3(0, height, 0), greens, true)
-	var cluster: ArrayMesh = w._cards(height * 0.7, height * 0.5, -height * 0.25, 3, false)
-	for i in 5:
-		var a := TAU * i / 5.0 + random.randf() * 0.5
-		var tip := at + Vector3(cos(a) * 0.3, height * random.randf_range(0.7, 1.0), sin(a) * 0.3)
-		w.rod(at, tip, 0.03, Color("7d8a4a"))
-		w._mesh(cluster, tip, fronds, a).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	random.seed = 7400
+	for run in [Vector2(NORTH + 0.25, PAVILION.x), Vector2(PAVILION.y, SOUTH - 0.3)]:
+		var north: bool = run.x < CENTRE_Z
+		var kerb_from: float = NORTH_BAYS.x - 0.3 if north else FORECOURT.y
+		var kerb_to: float = FORECOURT.x if north else fence_z(GARDEN.x) - 0.35
+		# (each lawn as far as the avenue's fence, which cuts the south one off slantwise)
+		var edge := PackedVector2Array([Vector2(GARDEN.x + 0.1, kerb_from), Vector2(FRONT, run.x), Vector2(FRONT, minf(run.y, fence_z(FRONT) - 0.2)), Vector2(GARDEN.x + 0.1, kerb_to)])
+		w._ground(PackedVector2Array([edge[0], edge[1], edge[2], edge[0], edge[2], edge[3]]), LAWN_Y, lawn)
+		kit.kerb(Vector2(GARDEN.x, kerb_from), Vector2(GARDEN.x, kerb_to), -0.21, LAWN_Y + 0.04, 0.1, false, old_kerb)
+		# (the corner by the steps: the lawn comes forward beside them to the forecourt)
+		var side := Vector2(FORECOURT.x, STEPS_Z.x - 0.7) if north else Vector2(STEPS_Z.y + 0.7, FORECOURT.y)
+		_block(STEPS_FOOT, GARDEN.x + 0.12, -0.2, LAWN_Y, side.x, side.y, lawn)
+		kit.kerb(Vector2(STEPS_FOOT, side.x), Vector2(STEPS_FOOT, side.y), -0.21, LAWN_Y + 0.04, 0.1, false, old_kerb)
+		var close: float = side.x if north else side.y
+		kit.kerb(Vector2(STEPS_FOOT, close), Vector2(GARDEN.x, close), -0.21, LAWN_Y + 0.04, 0.1, not north, old_kerb)
+		var fence_from: float = kerb_from + 0.1 if north else PAVILION.y + 0.75
+		var fence_to: float = PAVILION.x - 0.75 if north else fence_z(PICKETS) - 0.45
+		kit.picket_fence(Vector2(PICKETS, fence_from), Vector2(PICKETS, fence_to), LAWN_Y, 0.6, paint, stone)
+		# The bed, its front edge waving in and out.
+		var bed_to: float = minf(run.y, SOUTH - 0.6)
+		var line := PackedVector2Array()
+		var steps := 24
+		for k in steps + 1:
+			var z := lerpf(run.x, bed_to, float(k) / steps)
+			line.append(Vector2(FRONT - 1.75 - 0.22 * sin(z * 1.9), z))
+		var earth := PackedVector2Array()
+		for k in steps:
+			earth.append_array([line[k], line[k + 1], Vector2(FRONT, line[k + 1].y), line[k], Vector2(FRONT, line[k + 1].y), Vector2(FRONT, line[k].y)])
+		w._ground(earth, LAWN_Y + 0.012, soil)
+		var z: float = run.x + 0.55
+		var k := 0
+		while z < bed_to - 0.4:
+			var front := FRONT - 1.42 - 0.2 * sin(z * 1.9)
+			# Along the edge clipped balls, green and yellow-green; behind them the taller reds.
+			var radius := random.randf_range(0.26, 0.38)
+			(bright if k % 4 == 1 else greens).append([Vector3(front, LAWN_Y + radius * 0.72, z), radius])
+			if k % 3 == 0:
+				for j in 3:
+					ti.append([Vector3(FRONT - 0.75 + random.randf_range(-0.2, 0.15), LAWN_Y, z + 0.3 * j - 0.2), random.randf_range(0.8, 1.15)])
+			elif k % 3 == 1:
+				var tall := random.randf_range(0.42, 0.54)
+				(reds if k % 2 else greens).append([Vector3(FRONT - 0.62, LAWN_Y + tall * 0.95, z), tall])
+			else:
+				reds.append([Vector3(FRONT - 0.66, LAWN_Y + 0.42, z), 0.44])
+			for j in 3:
+				covers.append(Vector3(front - 0.32 + random.randf_range(-0.1, 0.1), LAWN_Y, z + j * 0.26))
+			z += 0.8
+			k += 1
+		# On the strip before the fence: bollards, clumps of spider lilies, grass at the kerb's foot.
+		z = kerb_from + 1.0
+		while z < kerb_to - 0.6:
+			tufts.append(Vector3(random.randf_range(GARDEN.x + 0.2, PICKETS + 0.25), LAWN_Y, z))
+			tufts.append(Vector3(random.randf_range(PICKETS + 0.3, FRONT - 2.2), LAWN_Y, z))
+			tufts.append(Vector3(GARDEN.x + 0.17, LAWN_Y, z + random.randf_range(-0.2, 0.2)))
+			z += 0.34
+	for at in [94.4, 100.2, 115.4, 120.2]:
+		kit.bollard(Vector3(-161.35, LAWN_Y, at))
+	for at in [96.2, 99.1, 114.9, 116.4, 121.2]:
+		for j in 5:
+			var a := TAU * j / 5.0
+			lilies.append([Vector3(PICKETS - 0.42 + cos(a) * 0.16, LAWN_Y, float(at) + sin(a) * 0.36), 0.8 + 0.08 * (j % 3)])
+	for at in URNS:
+		_block(at.x - 0.27, at.x + 0.27, LAWN_Y - 0.1, LAWN_Y + 0.12, at.y - 0.27, at.y + 0.27, stone)
+		_block(at.x - 0.2, at.x + 0.2, LAWN_Y + 0.12, LAWN_Y + 0.5, at.y - 0.2, at.y + 0.2, stone)
+		_block(at.x - 0.25, at.x + 0.25, LAWN_Y + 0.5, LAWN_Y + 0.57, at.y - 0.25, at.y + 0.25, stone)
+		kit.vase_urn(Vector3(at.x, LAWN_Y + 0.57, at.y), 0.66, stone)
+		spikes.append([Vector3(at.x, LAWN_Y + 1.14, at.y), 0.85])
+	for z in [92.2, 95.2]:
+		_garden_bench(Vector3(-161.2, LAWN_Y, z))
+	w._flush()
+	kit.balls(greens, 7401)
+	kit.balls(bright, 7402, Kit.LIME)
+	kit.balls(reds, 7403, Kit.RED_TIPS)
+	kit.ground_cover(covers, 7404, Kit.COVER_GREENS, 0.36)
+	kit.tufts(tufts, 7405, 0, Vector2(0.3, 0.55))
+	var copper: Array[Color] = [Color("341a1a"), Color("54262a"), Color("773534"), Color("98493f"), Color("b86a55")]
+	w._strap_bed(ti, 1.0, 1.15, 7406, copper)
+	w._strap_bed(lilies, 1.15, 0.95, 7407)
+	w._strap_bed(spikes, 1.2, 1.1, 7408)
+	var palms := []
+	for palm in [[91.2, 1.75], [95.0, 2.2], [99.4, 1.9], [115.7, 2.0], [119.4, 1.7], [123.2, 2.1]]:
+		palms.append([Vector3(FRONT - 2.25, LAWN_Y, palm[0]), palm[1]])
+	kit.young_palms(palms, 7409)
+	# The young tree by the terrace.
+	w._spreading_tree(Vector3(-159.75, LAWN_Y, 100.35), 3.9, 7410, w.SUNNY_GREENS)
+	# Floodlights in the lawn, turned up at the walls.
+	var black: Material = w.material("plain", Color("2a2c2e"))
+	for z in [94.9, 100.9, 114.5, 120.5]:
+		var at := Vector3(FRONT - 2.75, LAWN_Y, z)
+		kit.piece(Vector3(0.16, 0.2, 0.26), at + Vector3(0, 0.12, 0), black, 0.0, 0.0)
+		kit.piece(Vector3(0.03, 0.15, 0.21), at + Vector3(0.085, 0.13, 0), w.glow(Color("ffe2ac"), 0.05, 3.5))
+		var light := SpotLight3D.new()
+		light.light_color = Color("ffcf8a")
+		light.light_energy = 5.0
+		light.spot_range = 12.5
+		light.spot_angle = 56.0
+		light.spot_attenuation = 0.7
+		light.rotation = Vector3(deg_to_rad(56.0), -PI / 2.0, 0)
+		w._lamp(light, at + Vector3(-0.2, 0.3, 0))
+
+## A white slatted garden bench facing the drive.
+func _garden_bench(at: Vector3) -> void:
+	var white: Material = w.material("plain", Color("f1f0ea"))
+	for k in 4:
+		kit.piece(Vector3(0.085, 0.03, 1.3), at + Vector3(-0.17 + k * 0.105, 0.43, 0), white)
+	for k in 3:
+		kit.piece(Vector3(0.025, 0.085, 1.3), at + Vector3(0.23 + k * 0.02, 0.56 + k * 0.125, 0), white)
+	for end in [-0.58, 0.58]:
+		kit.piece(Vector3(0.05, 0.43, 0.05), at + Vector3(-0.17, 0.215, end), white)
+		kit.piece(Vector3(0.05, 0.88, 0.05), at + Vector3(0.24, 0.44, end), white)
+		kit.piece(Vector3(0.45, 0.04, 0.05), at + Vector3(0.03, 0.63, end), white)
+		kit.piece(Vector3(0.04, 0.2, 0.04), at + Vector3(-0.17, 0.53, end), white)
+
+## The swan-neck lamps along the drive and in the garden, their necks turned a little along it, and the old
+## square lanterns on posts by the terrace and in the garden.
+func _lamps() -> void:
+	for i in LAMPS.size():
+		var at := LAMPS[i]
+		var foot := WALK_Y if on_grounds(at.x, at.y) else LAWN_Y
+		kit.swan_lamp(Vector3(at.x, foot, at.y), Vector3(-0.55, 0, 0.835 if at.y < CENTRE_Z else -0.835), 4.4, 4.0, 9.0)
+	for i in LANTERNS.size():
+		var at := LANTERNS[i]
+		kit.lantern_post(Vector3(at.x, LAWN_Y, at.y), 3.2, 1.6, 7.0 if i in [1, 2] else 0.0)
 
 # --- The lobby and the arcade -------------------------------------------------------------------
 
