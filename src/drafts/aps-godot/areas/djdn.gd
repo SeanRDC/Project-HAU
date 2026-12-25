@@ -904,13 +904,20 @@ func _drive() -> void:
 	var yellow: Material = w.material("plain", Color("e3b733"))
 	var south_x := fence_z(DRIVE.x)
 	var south_y := fence_z(DRIVE.y)
-	var tri := PackedVector2Array([Vector2(DRIVE.x, 70.0), Vector2(DRIVE.y, 70.0), Vector2(DRIVE.y, south_y),
-		Vector2(DRIVE.x, 70.0), Vector2(DRIVE.y, south_y), Vector2(DRIVE.x, south_x)])
+	# (its north end follows the edge of the fountain's round apron, MiddleRoad.APRON round FOUNTAIN: the
+	# two lie at one level)
+	var outline := PackedVector2Array([Vector2(DRIVE.y, south_y), Vector2(DRIVE.x, south_x)])
+	for i in 13:
+		var x := lerpf(DRIVE.x, DRIVE.y, i / 12.0)
+		outline.append(Vector2(x, 64.6 + sqrt(11.5 * 11.5 - (x + 165.6) * (x + 165.6))))
+	var tri := PackedVector2Array()
+	for i in Geometry2D.triangulate_polygon(outline):
+		tri.append(outline[i])
 	w._ground(tri, DRIVE_Y, concrete)
 	# Kerbs along the east side (broken at the zebra, yellow either side of it) and the west side.
 	for run in [Vector2(76.0, ZEBRA.x), Vector2(ZEBRA.y, south_y - 0.4)]:
 		_block(DRIVE.y - 0.15, DRIVE.y + 0.12, DRIVE_Y - 0.02, 0.0, run.x, run.y, kerb)
-	_block(DRIVE.x - 0.12, DRIVE.x + 0.04, DRIVE_Y - 0.02, -0.02, 74.0, south_x - 0.4, kerb)
+	_block(DRIVE.x - 0.12, DRIVE.x + 0.04, DRIVE_Y - 0.02, -0.02, 74.2, south_x - 0.4, kerb)
 	_block(DRIVE.y - 0.16, DRIVE.y + 0.13, -0.02, 0.006, ZEBRA.x - 0.6, ZEBRA.x, yellow)
 	_block(DRIVE.y - 0.16, DRIVE.y + 0.13, -0.02, 0.006, ZEBRA.y, ZEBRA.y + 0.6, yellow)
 	var x := DRIVE.x + 0.35
