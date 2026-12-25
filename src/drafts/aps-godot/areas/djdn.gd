@@ -87,6 +87,9 @@ const ROOF := Color("b9bcb8")
 const DRIVE := Vector2(-172.1, -166.75)
 const DRIVE_Y := -0.19
 const PARKING := Vector2(-166.75, -161.75)
+## No kerb between the drive and the bays or the forecourt: their edge slopes up from the one level to the
+## other over this strip (x).
+const RAMP := Vector2(-166.9, -166.3)
 const GARDEN := Vector2(-161.75, FRONT)
 ## Along z: the north run of bays (from the Student Center's brick apron's hedge), the forecourt
 ## in front of the portico, the south run on to the fence.
@@ -159,10 +162,12 @@ static func floor_height(x: float, z: float, level := NAN) -> float:
 		return WALK_Y + (FLOOR_Y - WALK_Y) / STEP_COUNT * (step + 1)
 	if not on_grounds(x, z):
 		return NAN
-	if x >= DRIVE.x and x <= DRIVE.y - 0.15:
+	if x <= RAMP.x:
 		return DRIVE_Y
-	if x > DRIVE.y - 0.15 and x <= DRIVE.y + 0.12 and z >= 76.0:
-		return 0.0 # the kerb
+	if z >= NORTH_BAYS.x:
+		return lerpf(DRIVE_Y, WALK_Y, clampf((x - RAMP.x) / (RAMP.y - RAMP.x), 0.0, 1.0))
+	if x <= DRIVE.y + 0.12 and z >= 76.0:
+		return 0.0 # the kerb of the brick apron
 	return WALK_Y
 
 # --- Inside: where one may walk, and the floors ------------------------------------------------
@@ -1156,12 +1161,13 @@ func _roofs() -> void:
 
 # --- The grounds ------------------------------------------------------------------------------
 
-## The drive: concrete in slabs from the fountain's apron to the car gate, its kerbs, and the
-## yellow zebra across it from the brick apron's hedge gap to the flag circle's steps.
+## The drive ("20261019_152817.jpg"): old brushed concrete in big slabs from the fountain's apron to the car
+## gate, cracked and patched; the brick apron's kerb and the side gate's; the yellow zebra from the apron's
+## hedge gap to the flag circle's steps, worn thin, and a white one by the gate.
 func _drive() -> void:
-	var concrete: Material = w.material("concrete", Color("b9b8b0"))
-	var kerb: Material = w.material("stucco", Color("bfc4bc"))
-	var yellow: Material = w.material("plain", Color("e3b733"))
+	var concrete: Material = w.worn("broomed", Color("f1efe9"))
+	var cast: Material = w.material("concrete", Color("d3cfc3"))
+	var joint: Material = w.material("plain", Color("6d6a62"))
 	var south_x := fence_z(DRIVE.x)
 	var south_y := fence_z(DRIVE.y)
 	# (its north end follows the edge of the fountain's round apron, MiddleRoad.APRON round FOUNTAIN: the
@@ -1174,50 +1180,105 @@ func _drive() -> void:
 	for i in Geometry2D.triangulate_polygon(outline):
 		tri.append(outline[i])
 	w._ground(tri, DRIVE_Y, concrete)
-	# Kerbs along the east side (broken at the zebra, yellow either side of it) and the west side.
-	for run in [Vector2(76.0, ZEBRA.x), Vector2(ZEBRA.y, south_y - 0.4)]:
-		_block(DRIVE.y - 0.15, DRIVE.y + 0.12, DRIVE_Y - 0.02, 0.0, run.x, run.y, kerb)
-	_block(DRIVE.x - 0.12, DRIVE.x + 0.04, DRIVE_Y - 0.02, -0.02, 74.2, south_x - 0.4, kerb)
-	_block(DRIVE.y - 0.16, DRIVE.y + 0.13, -0.02, 0.006, ZEBRA.x - 0.6, ZEBRA.x, yellow)
-	_block(DRIVE.y - 0.16, DRIVE.y + 0.13, -0.02, 0.006, ZEBRA.y, ZEBRA.y + 0.6, yellow)
-	var x := DRIVE.x + 0.35
-	while x < DRIVE.y - 0.3:
-		_block(x, x + 0.4, DRIVE_Y, DRIVE_Y + 0.006, ZEBRA.x + 0.15, ZEBRA.y - 0.15, yellow)
-		x += 0.8
-	# Saw-cut joints across the slabs every 4 m and one down the middle, a shade darker.
-	var joint: Material = w.material("plain", Color("8f8e88"))
-	var z := 78.0
+	# Slabs 4.5 m long, two to the width, their edges broken in places.
+	var middle := (DRIVE.x + DRIVE.y) / 2.0 + 0.3
+	var z := 79.0
 	while z < south_y - 1.0:
-		_block(DRIVE.x + 0.05, DRIVE.y - 0.2, DRIVE_Y, DRIVE_Y + 0.005, z, z + 0.04, joint)
-		z += 4.0
-	var mid := (DRIVE.x + DRIVE.y) / 2.0
-	_block(mid - 0.02, mid + 0.02, DRIVE_Y, DRIVE_Y + 0.005, 78.0, south_y - 1.0, joint)
+		kit.block(DRIVE.x + 0.05, DRIVE.y - 0.15, DRIVE_Y, DRIVE_Y + 0.004, z - 0.013, z + 0.013, joint)
+		z += 4.5
+	kit.block(middle - 0.013, middle + 0.013, DRIVE_Y, DRIVE_Y + 0.004, 77.5, south_y - 0.8, joint)
+	kit.long_crack(Vector2(DRIVE.x + 1.3, 78.0), Vector2(DRIVE.x + 1.7, 108.0), 0.6, 7301, DRIVE_Y)
+	kit.long_crack(Vector2(DRIVE.y - 1.2, 98.0), Vector2(DRIVE.y - 1.6, south_y - 2.0), 0.55, 7302, DRIVE_Y)
+	# An old patch, its cut edges open ("20261019_152932.jpg").
+	var patch := PackedVector2Array([Vector2(-170.9, 95.2), Vector2(-169.7, 95.0), Vector2(-169.5, 96.6), Vector2(-170.6, 97.0), Vector2(-170.9, 95.2)])
+	w._ground(PackedVector2Array([patch[0], patch[1], patch[2], patch[0], patch[2], patch[3]]), DRIVE_Y + 0.003, w.worn("broomed", Color("d8d4ca")))
+	kit.strip(patch, 0.035, DRIVE_Y + 0.006, w.material("plain", Color("4b4943")))
+	# The kerbs: the brick apron's (open at the zebra, yellow either side of it) and, low, the side gate's lawns'.
+	var paint: Material = w.material("paint", Color("f2b632"))
+	var white: Material = w.material("paint", Color("f1eee4"))
+	kit.kerb(Vector2(DRIVE.y, 76.0), Vector2(DRIVE.y, ZEBRA.x), DRIVE_Y - 0.02, 0.0, 0.13, false, cast)
+	kit.kerb(Vector2(DRIVE.y, ZEBRA.x - 0.7), Vector2(DRIVE.y, ZEBRA.x), DRIVE_Y - 0.02, 0.0, 0.13, false, paint, 0.005)
+	kit.kerb(Vector2(DRIVE.y, ZEBRA.y), Vector2(DRIVE.y, NORTH_BAYS.x), DRIVE_Y - 0.02, 0.0, 0.13, false, paint)
+	kit.kerb(Vector2(DRIVE.x - 0.04, 74.2), Vector2(DRIVE.x - 0.04, south_x - 0.4), DRIVE_Y - 0.02, -0.02, 0.08, true, cast)
+	z = 78.0
+	while z < ZEBRA.x - 1.0:
+		kit.block(DRIVE.y - 0.133, DRIVE.y + 0.133, DRIVE_Y, 0.004, z - 0.009, z + 0.009, joint)
+		z += 2.4
+	var yellow_stripes := PackedVector2Array()
+	var white_stripes := PackedVector2Array()
+	var x := DRIVE.x + 0.3
+	while x < DRIVE.y - 0.25:
+		yellow_stripes.append_array(_quad(x, x + 0.17, ZEBRA.x + 0.1, ZEBRA.y - 0.1))
+		x += 0.41
+	x = DRIVE.x + 0.35
+	while x < DRIVE.y - 0.4:
+		white_stripes.append_array(_quad(x, x + 0.34, 115.3, 117.1))
+		x += 0.72
+	w._ground(yellow_stripes, DRIVE_Y + 0.008, paint)
+	w._ground(white_stripes, DRIVE_Y + 0.008, white)
 
-## The parking along the wings: grass growing between square cobbles in each bay, dark cobble
-## bands between the bays and along their ends, a yellow wheel stop at each bay's head; and the
-## forecourt of dark pavers in front of the portico. Empty: no cars (Sean, 2026-11-20).
+static func _quad(x0: float, x1: float, z0: float, z1: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z0), Vector2(x1, z1), Vector2(x0, z1)])
+
+## The edge between the drive and what lies along it, sloping up from one to the other, from z0 to z1.
+func _rise(z0: float, z1: float, made: Material) -> void:
+	kit.prism(PackedVector2Array([Vector2(RAMP.x, DRIVE_Y - 0.05), Vector2(RAMP.y, DRIVE_Y - 0.05), Vector2(RAMP.y, WALK_Y), Vector2(RAMP.x, DRIVE_Y + 0.004)]), z1 - z0, Vector3(0, 0, (z0 + z1) / 2.0), made)
+
+## The parking along the wings ("20261019_152823.jpg"): small dark pavers with grass coming up between them,
+## broad bands of dark setts round every bay, two blocks of yellow concrete at its head for the wheels, long
+## worn; empty (no cars: Sean, 2026-11-20). And the forecourt before the steps: brushed concrete with a strip of
+## pebble wash across it and an iron-edged manhole ("20261019_152839.jpg", the drone shot).
 func _parking() -> void:
-	var grass_cobble: Material = w.material("pavers", Color("9aa58a"))
-	var band: Material = w.material("pavers", Color("6b6a66"))
-	var stop: Material = w.material("plain", Color("e6b52e"))
-	var forecourt: Material = w.material("pavers", Color("8c8a86"))
+	var turf: Material = w.worn("turfstone", Color("f4f2ea"))
+	var setts: Material = w.worn("setts", Color("f0efec"))
+	var stop: Material = w.worn("plain", Color("dfab35"))
 	var south_end := fence_z(PARKING.x) - 0.45
 	for run in [Vector2(NORTH_BAYS.x, NORTH_BAYS.y), Vector2(FORECOURT.y, south_end)]:
-		_block(PARKING.x + 0.12, PARKING.y, -0.2, WALK_Y, run.x, run.y, grass_cobble)
-		_block(PARKING.x + 0.12, PARKING.x + 0.42, -0.2, WALK_Y + 0.003, run.x, run.y, band)
-		_block(PARKING.y - 0.3, PARKING.y, -0.2, WALK_Y + 0.003, run.x, run.y, band)
+		_rise(run.x, run.y, setts)
+		_block(RAMP.y, PARKING.y, -0.2, WALK_Y, run.x, run.y, turf)
+		_block(RAMP.y, RAMP.y + 0.3, -0.2, WALK_Y + 0.003, run.x, run.y, setts)
+		_block(PARKING.y - 0.32, PARKING.y, -0.2, WALK_Y + 0.003, run.x, run.y, setts)
 		var z: float = run.x
 		while z < run.y - 0.2:
-			_block(PARKING.x + 0.42, PARKING.y - 0.3, -0.2, WALK_Y + 0.003, z, z + 0.22, band)
+			_block(RAMP.y + 0.3, PARKING.y - 0.32, -0.2, WALK_Y + 0.003, z, minf(z + 0.42, run.y), setts)
 			if z + BAY < run.y:
-				_block(PARKING.y - 1.05, PARKING.y - 0.9, WALK_Y, WALK_Y + 0.12, z + 0.6, z + BAY - 0.38, stop)
+				for wheel in [0.98, 2.0]:
+					kit.prism(PackedVector2Array([Vector2(-0.11, 0.0), Vector2(0.11, 0.0), Vector2(0.075, 0.14), Vector2(-0.075, 0.14)]), 0.72, Vector3(PARKING.y - 0.75, WALK_Y, z + wheel), stop)
 			z += BAY
-	# The south run narrows with the fence: a triangle of cobbles fills its end.
-	var slope := PackedVector2Array([Vector2(PARKING.x + 0.12, south_end), Vector2(PARKING.y, south_end),
+	# The south run narrows with the fence: a triangle of setts fills its end.
+	var slope := PackedVector2Array([Vector2(DRIVE.y, south_end), Vector2(PARKING.y, south_end),
 		Vector2(PARKING.y, fence_z(PARKING.y) - 0.45)])
-	w._ground(slope, WALK_Y + 0.002, band)
-	_block(PARKING.x + 0.12, STEPS_FOOT, -0.2, WALK_Y, FORECOURT.x, FORECOURT.y, forecourt)
-	_block(PARKING.x + 0.12, PARKING.x + 0.5, -0.2, WALK_Y + 0.003, FORECOURT.x, FORECOURT.y, w.material("concrete", TERRAZZO))
+	w._ground(slope, WALK_Y + 0.002, setts)
+	var concrete: Material = w.worn("broomed", Color("fbf8f1"))
+	var pebbles: Material = w.worn("washed", Color("d6c4a8"))
+	var joint: Material = w.material("plain", Color("6d6a62"))
+	_rise(FORECOURT.x, FORECOURT.y, concrete)
+	_block(RAMP.y, STEPS_FOOT + 0.02, -0.2, WALK_Y, FORECOURT.x, FORECOURT.y, concrete)
+	_block(-164.35, -163.85, -0.2, WALK_Y + 0.003, FORECOURT.x, FORECOURT.y, pebbles)
+	for x in [-164.36, -163.84]:
+		_block(x - 0.012, x + 0.012, WALK_Y, WALK_Y + 0.005, FORECOURT.x, FORECOURT.y, joint)
+	for z in [104.4, 107.6, 110.9]:
+		_block(RAMP.y, STEPS_FOOT, WALK_Y, WALK_Y + 0.004, z - 0.01, z + 0.01, joint)
+	kit.long_crack(Vector2(STEPS_FOOT - 0.1, 109.6), Vector2(RAMP.y + 0.2, 111.9), 0.3, 7310, WALK_Y + 0.002)
+	# The manhole's plate in its frame.
+	_block(-165.55, -164.75, WALK_Y, WALK_Y + 0.006, 102.7, 103.5, w.material("plain", Color("45443f")))
+	_block(-165.5, -164.8, WALK_Y, WALK_Y + 0.009, 102.75, 103.45, w.worn("broomed", Color("cfccc3")))
+	# Grass in the joints, thicker towards the bays' heads.
+	var spots: Array[Vector3] = Kit.scatter(Rect2(RAMP.y + 0.4, NORTH_BAYS.x, PARKING.y - RAMP.y - 0.8, south_end - NORTH_BAYS.x), WALK_Y, 0.6, 7311, func(p: Vector2) -> bool:
+		if p.y > FORECOURT.x - 0.2 and p.y < FORECOURT.y + 0.5:
+			return false
+		var from: float = NORTH_BAYS.x if p.y < FORECOURT.x else FORECOURT.y
+		return fposmod(p.y - from, BAY) > 0.5 and fposmod(p.y * 7.13 + p.x * 3.7, 1.0) < 0.25 + 0.5 * (p.x - RAMP.y) / (PARKING.y - RAMP.y))
+	kit.tufts(spots, 7312, 2, Vector2(0.24, 0.42))
+	var random := RandomNumberGenerator.new()
+	random.seed = 7313
+	var leaves: Array[Vector3] = []
+	for i in 210:
+		var z := random.randf_range(NORTH_BAYS.x, 121.0)
+		var x := PARKING.y - absf(random.randfn(0.0, 0.5)) - 0.1 if i % 3 else random.randf_range(DRIVE.x + 0.2, PARKING.y - 0.2)
+		if on_grounds(x, z) and not blocked(x, z):
+			leaves.append(Vector3(x, floor_height(x, z) + 0.016, z))
+	w._litter(leaves, 7314)
 
 ## The garden between the bays and the front: a kerb along its edge with a low white fence and
 ## urn posts, red-tipped shrubs along the wall's foot, flowering shrubs, small palms in front of
