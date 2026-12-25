@@ -17,23 +17,28 @@ extends RefCounted
 ## Student Center's roof, the south and the east faces are not in the photos: the front's
 ## vocabulary without the portico.
 
-## The front: the wings' face, the pavilion's, the porch's edge; the portico's middle line.
+const Kit := preload("res://campus_kit.gd")
+
+## The front: the wings' face, the wall with the doors at the back of the porch, the face of the pavilion's two
+## sides (they stand 2.5 m proud of the wings, the porch between them), the porch's edge at the steps; the
+## portico's middle line.
 const FRONT := -156.2
 const PAVILION_FACE := -156.8
-const PORCH := -159.1
+const PAVILION_FRONT := -158.72
+const PORCH := -160.7
 const CENTRE_Z := 107.7
 ## The plot's other edges (the Student Center's back wall is on NORTH).
 const NORTH := 88.4
 const SOUTH := 127.0
 const EAST := -90.1
-## The pavilion's width (z), the porch's and the steps'.
+## The pavilion's width (z), the porch's between its sides, and the steps'.
 const PAVILION := Vector2(102.2, 113.2)
 const PORCH_Z := Vector2(103.4, 112.0)
 const STEPS_Z := Vector2(103.0, 112.4)
-const STEPS_FOOT := -161.1
+const STEPS_FOOT := -162.5
 const STEP_COUNT := 5
 ## The four columns (z) on one line (x), and the three doors between them.
-const COLUMN_X := -158.55
+const COLUMN_X := -159.0
 const COLUMNS: Array[float] = [103.8, 106.4, 109.0, 111.6]
 const DOORS: Array[float] = [105.1, 107.7, 110.3]
 const DOOR_W := 1.5
@@ -47,6 +52,12 @@ const STAGE_Y := 1.35
 const UPPER_Y := 5.3
 const CORNICE := 10.2
 const PARAPET := 10.9
+## The portico's beam: its underside and the top of its cornice (it runs on round the pavilion); the pediment's
+## point; the top of the plain attic behind it.
+const BEAM := 7.55
+const BEAM_TOP := 9.1
+const APEX := 10.95
+const ATTIC := 11.7
 ## Inside the plan: the front block's courtyard side, the corridor along it, the north and south
 ## wings' rooms and galleries, the theatre's front.
 const BACK := -146.0
@@ -63,9 +74,9 @@ const PASSAGE_TOP := 3.9
 const BUILT_NAME := "DjdnBuilding"
 ## The colours, from the photos in daylight: the warm cream-yellow walls, the white trim, the
 ## plinth a shade deeper, the steps' pink-grey terrazzo, the cross's dark blue.
-const WALL := Color("ead497")
-const TRIM := Color("f3efe2")
-const PLINTH := Color("d6bd7e")
+const WALL := Color("eed9a9")
+const TRIM := Color("f4f1e8")
+const PLINTH := Color("dcc48e")
 const TERRAZZO := Color("d6c9c4")
 const CROSS := Color("2c3550")
 const ROOF := Color("b9bcb8")
@@ -110,15 +121,16 @@ static func on_grounds(x: float, z: float) -> bool:
 		return z >= 70.0
 	if x > DRIVE.y and x < -166.0:
 		return z >= ZEBRA.x and z <= ZEBRA.y # the gap in the brick apron's hedge
-	if x > DRIVE.y and x <= PARKING.y:
-		return z >= NORTH_BAYS.x
-	return x > PARKING.y and x <= STEPS_FOOT and z >= FORECOURT.x and z <= FORECOURT.y
+	if x > DRIVE.y and z >= FORECOURT.x and z <= FORECOURT.y:
+		return x <= STEPS_FOOT
+	return x > DRIVE.y and x <= PARKING.y and z >= NORTH_BAYS.x
 
 ## The steps and the porch, up to the pavilion's doors.
 static func on_steps(x: float, z: float) -> bool:
 	if x > STEPS_FOOT and x <= PORCH and z >= STEPS_Z.x + 0.05 and z <= STEPS_Z.y - 0.05:
 		return true
-	return x > PORCH and x < PAVILION_FACE and z >= PORCH_Z.x and z <= PORCH_Z.y
+	var side := STEPS_Z if x < PAVILION_FRONT - 0.3 else PORCH_Z
+	return x > PORCH and x < PAVILION_FACE and z >= side.x and z <= side.y
 
 static func walkable(x: float, z: float) -> bool:
 	return on_grounds(x, z) or on_steps(x, z) or inside(x, z)
@@ -505,11 +517,14 @@ static func front_windows() -> Array[float]:
 	return all
 
 var w: RefCounted
+var kit: Kit
+var _lit: StandardMaterial3D
 ## The front's fade group (the lobby's side of the front wall goes in it too).
 var _front_node: Node3D
 
 func build(world_builder: RefCounted) -> void:
 	w = world_builder
+	kit = Kit.new(w)
 	w._flush()
 	var saved: Node3D = w.root
 	var building := Node3D.new()
@@ -520,6 +535,7 @@ func build(world_builder: RefCounted) -> void:
 	w.root = front
 	_front()
 	_pavilion()
+	_porch()
 	_portico()
 	_steps()
 	w._flush()
@@ -655,187 +671,437 @@ func _masses() -> void:
 
 # --- The front ------------------------------------------------------------------------------
 
-## The wings' face: the plinth, the windows on both floors, the string course, the dentil
-## cornice and the parapet, and the gaps of the corridor's ends (none on the front).
-func _front() -> void:
+## A kit in a wall's own frame, x along it and z out from it: the west face at `at` (its x is the world's z),
+## the south face at `at` (its x the world's), the north one (its x the world's, negative).
+func _west(at: float) -> Kit:
+	return Kit.new(w, -PI / 2.0, Vector3(at, 0, 0))
+
+func _south(at: float) -> Kit:
+	return Kit.new(w, 0.0, Vector3(0, 0, at))
+
+func _north(at: float) -> Kit:
+	return Kit.new(w, PI, Vector3(0, 0, at))
+
+## The windows' glass on each floor (y), standing on the white band under them.
+const LOW_GLASS := Vector2(2.06, 4.2)
+const HIGH_GLASS := Vector2(6.52, 8.36)
+
+## The mouldings that run round the whole building ("20261019_152823.jpg"), from the ground up: the plinth,
+## the band the lower windows stand on, a thin one over their heads, the cornice between the floors on its
+## spaced blocks, the band under the upper windows, the three-stepped architrave, a plain frieze, and the
+## dentil cornice under the roof's edge. `from` leaves out what is under it (the north face stands behind the
+## Student Center's roof).
+func _bands(on: Kit, a: float, b: float, wrap: Vector2, from := 0.0) -> void:
 	var trim: Material = w.material("stucco", TRIM)
-	var plinth: Material = w.material("stucco", PLINTH)
-	var dentil: Material = w.material("plain", TRIM)
-	var shade: Material = w.material("plain", TRIM.darkened(0.18))
+	var plain: Material = w.material("plain", TRIM)
+	var shade: Material = w.material("plain", TRIM.darkened(0.16))
+	var lead: Material = w.material("plain", Color("b9b8b2"))
+	var rows := []
+	for row in [[0.0, 0.72, 0.07, w.material("stucco", PLINTH)], [0.72, 0.8, 0.11, plain],
+			[1.82, 1.99, 0.09, trim], [1.99, 2.06, 0.16, plain], [4.46, 4.55, 0.05, plain],
+			[4.94, 5.02, 0.08, plain], [5.02, 5.15, 0.1, shade], [5.15, 5.23, 0.34, plain], [5.23, 5.42, 0.42, trim], [5.42, 5.49, 0.49, plain],
+			[6.14, 6.44, 0.09, trim], [6.44, 6.52, 0.17, plain],
+			[9.16, 9.29, 0.05, trim], [9.29, 9.43, 0.09, trim], [9.43, 9.56, 0.15, plain],
+			[10.18, 10.27, 0.1, plain], [10.27, 10.45, 0.12, shade], [10.45, 10.54, 0.34, plain], [10.54, 10.8, 0.5, trim], [10.8, 10.9, 0.58, plain], [10.9, PARAPET + 0.06, 0.62, lead]]:
+		if row[0] >= from:
+			rows.append(row)
+	on.mouldings(a, b, rows, wrap)
+	on.dentils(a, b, 10.45, Vector3(0.11, 0.17, 0.26), 0.2, plain)
+	on.dentils(a, b, 5.15, Vector3(0.17, 0.12, 0.28), 0.56, plain)
+	# Rain has run down from the ledges, here and there.
+	var random := RandomNumberGenerator.new()
+	random.seed = 7100 + roundi(absf(a) * 10.0)
+	var x := a + 0.8
+	while x < b - 0.8:
+		for ledge in [6.14, 9.16, 4.94]:
+			if ledge >= from and random.randf() < 0.4:
+				w.streak(on.frame * Vector3(x, ledge, 0.0), random.randf_range(0.5, 1.1), on.frame.basis.z.snapped(Vector3.ONE), random.randf_range(0.4, 0.62))
+		x += 1.7
+
+## A pair of tall sash windows in one white surround, a cream pier between them (or a single one): dark
+## brown frames, four dark panes each, in some a pale curtain behind the glass; a few are lit at night.
+func _sashes(on: Kit, at: float, glass: Vector2, pair := true) -> void:
+	var trim: Material = w.material("plain", TRIM)
+	var frame: Material = w.material("plain", Color("2c2522"))
+	var half := (0.59 if pair else 0.0) + 0.42
+	for side in [-1.0, 1.0]:
+		on.block(at + side * half, at + side * (half + 0.13), glass.x, glass.y + 0.13, 0.0, 0.1, trim)
+	on.block(at - half, at + half, glass.y, glass.y + 0.13, 0.0, 0.1, trim)
+	on.block(at - half - 0.17, at + half + 0.17, glass.y + 0.13, glass.y + 0.18, 0.0, 0.15, trim)
+	if pair:
+		on.block(at - 0.17, at + 0.17, glass.x, glass.y, 0.0, 0.07, w.material("stucco", WALL))
+	for off in ([-0.59, 0.59] if pair else [0.0]):
+		var middle: float = at + off
+		var pick := posmod(roundi(middle * 7.3) + roundi(glass.x * 5.0), 9)
+		var pane: Material = _lit_glass() if pick == 4 else w.material("glass", Color("8794a8") if pick % 3 == 0 else Color("4e5a6e"))
+		on.block(middle - 0.42, middle + 0.42, glass.x, glass.y, 0.0, 0.025, frame)
+		var bar := lerpf(glass.x, glass.y, 0.46)
+		for column in [[-0.35, -0.025], [0.025, 0.35]]:
+			on.block(middle + column[0], middle + column[1], glass.x + 0.07, bar - 0.025, 0.0, 0.033, pane)
+			on.block(middle + column[0], middle + column[1], bar + 0.025, glass.y - 0.07, 0.0, 0.033, pane)
+
+## Dark glass like the rest by day, warm at night.
+func _lit_glass() -> StandardMaterial3D:
+	if _lit == null:
+		_lit = w.material("glass", Color("4e5a6e")).duplicate() as StandardMaterial3D
+		_lit.emission_enabled = true
+		_lit.emission = Color("ffc281")
+		_lit.emission_energy_multiplier = 0.0
+		w.glows.append([_lit, 0.0, 1.2])
+	return _lit
+
+## The wings' faces either side of the pavilion: the building's mouldings, and on both floors one single
+## window at the outer end and four pairs.
+func _front() -> void:
+	var on := _west(FRONT)
 	for span in [Vector2(NORTH, PAVILION.x), Vector2(PAVILION.y, SOUTH)]:
-		var z0: float = span.x
-		var z1: float = span.y
-		_block(FRONT - 0.06, FRONT + 0.01, 0.0, FLOOR_Y, z0, z1, plinth)
-		_block(FRONT - 0.09, FRONT + 0.01, FLOOR_Y - 0.06, FLOOR_Y + 0.06, z0, z1, trim)
-		# The string course between the floors: a band and a lip.
-		_block(FRONT - 0.1, FRONT + 0.01, 4.9, 5.25, z0, z1, trim)
-		_block(FRONT - 0.16, FRONT + 0.01, 5.25, 5.36, z0, z1, trim)
-		# The cornice: frieze, dentils, the corona standing out, its cyma, and the parapet.
-		_block(FRONT - 0.08, FRONT + 0.01, 9.3, 9.62, z0, z1, trim)
-		var z := z0 + 0.12
-		while z < z1 - 0.1:
-			w.box(Vector3(0.12, 0.12, 0.1), Vector3(FRONT - 0.14, 9.68, z), dentil)
-			z += 0.2
-		_block(FRONT - 0.36, FRONT + 0.01, 9.75, 9.98, z0 - 0.0, z1, trim)
-		_block(FRONT - 0.32, FRONT + 0.01, 9.74, 9.76, z0, z1, shade)
-		_block(FRONT - 0.42, FRONT + 0.01, 9.98, CORNICE, z0, z1, trim)
-		_block(FRONT - 0.04, FRONT + 0.25, CORNICE, PARAPET, z0, z1, w.material("stucco", WALL))
-		_block(FRONT - 0.1, FRONT + 0.31, PARAPET, PARAPET + 0.08, z0, z1, trim)
-		# The quoins at the wings' outer corners, as flat bands up the corner.
-		var corner := z0 if z0 == NORTH else z1
-		var inward := 1.0 if z0 == NORTH else -1.0
-		_block(FRONT - 0.07, FRONT + 0.01, FLOOR_Y, 9.3, corner, corner + inward * 0.45, trim)
-	for z in front_windows():
-		for y in [2.95, 7.45]:
-			_window(Vector3(FRONT, y, z), 0.9, 1.85, Vector3(-1, 0, 0), false, 1, TRIM)
-			# A white head over each window, and a transom under its top third.
-			_block(FRONT - 0.14, FRONT + 0.01, y + 1.04, y + 1.2, z - 0.58, z + 0.58, trim)
-			_block(FRONT - 0.11, FRONT - 0.03, y + 0.3, y + 0.34, z - 0.45, z + 0.45, dentil)
+		_bands(on, span.x, span.y, Vector2(1.0 if span.x == NORTH else 0.0, 1.0 if span.y == SOUTH else 0.0))
+		on.block(span.x, span.y, CORNICE, PARAPET, -0.25, 0.0, w.material("stucco", WALL))
+	for glass in [LOW_GLASS, HIGH_GLASS]:
+		for z in [92.6, 95.3, 98.0, 100.7]:
+			_sashes(on, z, glass)
+			_sashes(on, 2.0 * CENTRE_Z - z, glass)
+		for z in [89.7, 2.0 * CENTRE_Z - 89.7]:
+			_sashes(on, z, glass, false)
 
 # --- The pavilion and the portico -------------------------------------------------------------
 
-## The pavilion behind the portico: its front a little proud of the wings, open at the three
-## doors (each in a white architrave under a small pediment on consoles), white pilasters behind
-## the columns, the dark cross north of the porch, its own cornice and the roof terrace's
-## balustrade behind the pediment.
+## The cream of the frieze and the pediment, and the yellower wall inside the porch.
+const FRIEZE := Color("f3e3bd")
+const PORCH_WALL := Color("f4d8a8")
+
+## The portico's beam and cornice along one face: the three-stepped architrave, the plain frieze, dentils under
+## the cornice.
+func _entablature(on: Kit, a: float, b: float, wrap: Vector2) -> void:
+	var trim: Material = w.material("stucco", TRIM)
+	var plain: Material = w.material("plain", TRIM)
+	on.mouldings(a, b, [[BEAM, BEAM + 0.13, 0.04, trim], [BEAM + 0.13, BEAM + 0.26, 0.08, trim], [BEAM + 0.26, BEAM + 0.38, 0.14, plain],
+		[8.44, 8.52, 0.08, plain], [8.52, 8.7, 0.1, w.material("plain", TRIM.darkened(0.16))], [8.7, 8.78, 0.3, plain], [8.78, 9.0, 0.42, trim], [9.0, BEAM_TOP, 0.5, plain]], wrap)
+	on.dentils(a, b, 8.7, Vector3(0.1, 0.16, 0.23), 0.19, plain)
+
+## The pavilion ("20261019_152823.jpg"): its two sides stand well forward of the wings with the porch between
+## them; the portico's cornice runs on round them, and above it stands the attic, plain and streaked by the
+## rain. On its north side, towards the parking, a tall cross of glass blocks. (The south side is not in the
+## photos: the same, as the front is symmetric.)
 func _pavilion() -> void:
 	var wall: Material = w.material("stucco", WALL)
 	var trim: Material = w.material("stucco", TRIM)
 	var plain: Material = w.material("plain", TRIM)
-	var top := 10.6
-	# The front wall, in pieces round the doors.
-	var edges := [PAVILION.x]
+	var attic: Material = w.material("stucco", Color("ead9b8"))
+	var lead: Material = w.material("plain", Color("b9b8b2"))
+	for side in [Vector2(PAVILION.x, PORCH_Z.x - 0.04), Vector2(PORCH_Z.y + 0.04, PAVILION.y)]:
+		_block(PAVILION_FRONT, FRONT, 0.0, BEAM, side.x, side.y, wall)
+	_block(PAVILION_FRONT, FRONT, BEAM, BEAM_TOP, PAVILION.x, PAVILION.y, wall)
+	_block(PAVILION_FRONT, FRONT, BEAM_TOP, ATTIC, PAVILION.x, PAVILION.y, attic)
+	var west := _west(PAVILION_FRONT)
+	var north := _north(PAVILION.x)
+	var south := _south(PAVILION.y)
+	for face in [[west, PAVILION.x, PAVILION.y, Vector2.ONE], [north, -FRONT, -PAVILION_FRONT, Vector2(0, 1)], [south, PAVILION_FRONT, FRONT, Vector2(1, 0)]]:
+		var on: Kit = face[0]
+		_entablature(on, face[1], face[2], face[3])
+		on.mouldings(face[1], face[2], [[11.22, 11.34, 0.05, trim], [11.34, 11.56, 0.1, trim], [11.56, ATTIC, 0.17, plain], [ATTIC, ATTIC + 0.06, 0.22, lead]], face[3])
+		var x: float = face[1] + 0.5
+		var k := 0
+		while x < face[2] - 0.3:
+			w.streak(on.frame * Vector3(x, 11.22, 0.0), 0.95, on.frame.basis.z.snapped(Vector3.ONE), [1.5, 0.8, 1.15][k % 3])
+			x += 1.3
+			k += 1
+	for face in [[west, PAVILION.x, PORCH_Z.x - 0.04, Vector2(1, 0)], [west, PORCH_Z.y + 0.04, PAVILION.y, Vector2(0, 1)], [north, -FRONT, -PAVILION_FRONT, Vector2(0, 1)], [south, PAVILION_FRONT, FRONT, Vector2(1, 0)]]:
+		(face[0] as Kit).mouldings(face[1], face[2], [[0.0, 0.72, 0.07, w.material("stucco", PLINTH)], [0.72, 0.8, 0.11, plain]], face[3])
+	_block(FRONT, CORRIDOR, 10.3, 10.6, PAVILION.x, PAVILION.y, w.material("concrete", Color("cfccc2")))
+	_cross(north, 157.5)
+	_cross(south, -157.5)
+	# The iron rail of the roof terrace behind the attic (the drone shot).
+	for y in [ATTIC + 0.16, ATTIC + 0.5, ATTIC + 0.88]:
+		kit.bar(Vector3(FRONT - 0.25, y, PAVILION.x + 0.7), Vector3(FRONT - 0.25, y, PAVILION.y - 0.7), 0.018)
+	for k in 49:
+		var z := lerpf(PAVILION.x + 0.7, PAVILION.y - 0.7, k / 48.0)
+		kit.bar(Vector3(FRONT - 0.25, ATTIC, z), Vector3(FRONT - 0.25, ATTIC + 0.9, z), 0.028 if k % 6 == 0 else 0.012)
+
+## A cross of glass blocks 20 cm square in blues and browns set in a wall round x `at`: the shaft, its arms near
+## the top, a single block in each corner.
+func _cross(on: Kit, at: float) -> void:
+	var tones: Array[Color] = [Color("2b4a80"), Color("365d97"), Color("22365f"), Color("5a4a44"), Color("4a78a4"), Color("2b4a80"), Color("7d8792")]
+	var lay := func(x: float, y: float, k: int) -> void:
+		on.block(at + x - 0.094, at + x + 0.094, y - 0.094, y + 0.094, 0.0, 0.02, w.material("plain", tones[posmod(k * 5 + 2, 7)]))
+	var joints: Material = w.material("plain", Color("c9bb94"))
+	on.block(at - 0.11, at + 0.11, 4.18, 7.02, 0.0, 0.012, joints)
+	on.block(at - 0.71, at + 0.71, 6.18, 6.42, 0.0, 0.012, joints)
+	for k in 14:
+		lay.call(0.0, 6.9 - k * 0.2, k)
+	for k in [-3, -2, -1, 1, 2, 3]:
+		lay.call(k * 0.2, 6.3, k + 20)
+	for x in [-0.45, 0.45]:
+		for y in [6.88, 4.5]:
+			lay.call(x, y, roundi(x * 10.0 + y))
+
+## The porch between the pavilion's sides ("20261019_152839.jpg" to "...152847.jpg"): the terrazzo floor, the
+## yellow wall with the three doors between flat white Ionic pilasters, two plaques on the middle ones, the
+## white boards on the side walls, the ceiling with an iron lantern in each bay.
+func _porch() -> void:
+	var wall: Material = w.material("stucco", PORCH_WALL)
+	var plain: Material = w.material("plain", TRIM)
+	var white: Material = w.material("plain", Color("f5f3ec"))
+	var floor_tone: Material = w.material("washed", Color("d9d3de"))
+	_block(PORCH, PAVILION_FRONT - 0.3, 0.0, FLOOR_Y, STEPS_Z.x, STEPS_Z.y, floor_tone)
+	_block(PAVILION_FRONT - 0.3, PAVILION_FACE, 0.0, FLOOR_Y, PORCH_Z.x - 0.04, PORCH_Z.y + 0.04, floor_tone)
+	var joint: Material = w.material("plain", Color("7d7780"))
+	for x in [-157.6, -158.5, -159.4, -160.2]:
+		var side := STEPS_Z if x < PAVILION_FRONT - 0.3 else PORCH_Z
+		_block(x - 0.008, x + 0.008, FLOOR_Y, FLOOR_Y + 0.003, side.x, side.y, joint)
+	for k in 10:
+		var z := STEPS_Z.x + (STEPS_Z.y - STEPS_Z.x) * (k + 0.5) / 10.0
+		_block(PORCH, PAVILION_FACE, FLOOR_Y, FLOOR_Y + 0.003, z - 0.008, z + 0.008, joint)
+	# The wall, in pieces round the doors, and its side walls' skins.
+	var edges := [PORCH_Z.x - 0.04]
 	for z in DOORS:
 		edges.append(z - DOOR_W / 2.0)
 		edges.append(z + DOOR_W / 2.0)
-	edges.append(PAVILION.y)
+	edges.append(PORCH_Z.y + 0.04)
 	for i in range(0, edges.size(), 2):
-		_block(PAVILION_FACE, FRONT, 0.0, top, edges[i], edges[i + 1], wall)
+		_block(PAVILION_FACE, FRONT, 0.0, BEAM, edges[i], edges[i + 1], wall)
 	for z in DOORS:
-		_block(PAVILION_FACE, FRONT, FLOOR_Y + DOOR_H, top, z - DOOR_W / 2.0, z + DOOR_W / 2.0, wall)
-		# The architrave, the frieze and the little pediment on its consoles.
-		var head := FLOOR_Y + DOOR_H
-		for side in [-1.0, 1.0]:
-			_block(PAVILION_FACE - 0.08, PAVILION_FACE + 0.01, FLOOR_Y, head + 0.18, z + side * (DOOR_W / 2.0 + 0.01), z + side * (DOOR_W / 2.0 + 0.2), plain)
-			_block(PAVILION_FACE - 0.18, PAVILION_FACE + 0.01, head + 0.25, head + 0.75, z + side * (DOOR_W / 2.0 + 0.08), z + side * (DOOR_W / 2.0 + 0.24), plain)
-		_block(PAVILION_FACE - 0.08, PAVILION_FACE + 0.01, head, head + 0.2, z - DOOR_W / 2.0 - 0.2, z + DOOR_W / 2.0 + 0.2, plain)
-		_block(PAVILION_FACE - 0.05, PAVILION_FACE + 0.01, head + 0.2, head + 0.72, z - DOOR_W / 2.0 - 0.05, z + DOOR_W / 2.0 + 0.05, trim)
-		_block(PAVILION_FACE - 0.24, PAVILION_FACE + 0.01, head + 0.72, head + 0.84, z - DOOR_W / 2.0 - 0.36, z + DOOR_W / 2.0 + 0.36, plain)
-		_gable(PAVILION_FACE - 0.2, PAVILION_FACE + 0.01, z - DOOR_W / 2.0 - 0.36, z + DOOR_W / 2.0 + 0.36, head + 0.84, head + 1.36, plain)
-		# The reveals: the door's jambs and head inside the wall's thickness.
-		var reveal: Material = w.material("stucco", WALL.darkened(0.08))
-		for side in [-1.0, 1.0]:
-			_block(PAVILION_FACE + 0.02, FRONT, FLOOR_Y, head, z + side * DOOR_W / 2.0, z + side * (DOOR_W / 2.0 - 0.02), reveal)
-	# Pilasters on the pavilion's face behind the columns (its corners stay plain: the cross).
+		_block(PAVILION_FACE, FRONT, FLOOR_Y + DOOR_H, BEAM, z - DOOR_W / 2.0, z + DOOR_W / 2.0, wall)
+	for side in [[PORCH_Z.x - 0.04, 1.0], [PORCH_Z.y + 0.04, -1.0]]:
+		var z: float = side[0]
+		var into: float = side[1]
+		_block(PAVILION_FRONT + 0.34, PAVILION_FACE, FLOOR_Y, BEAM, z, z + into * 0.012, wall)
+		# (the cream corner by the column, with its own small head and foot)
+		_block(PAVILION_FRONT - 0.04, PAVILION_FRONT + 0.34, FLOOR_Y, BEAM, z - into * 0.3, z + into * 0.03, w.material("stucco", WALL))
+		_block(PAVILION_FRONT - 0.09, PAVILION_FRONT + 0.39, BEAM - 0.2, BEAM - 0.08, z - into * 0.3, z + into * 0.07, plain)
+		_block(PAVILION_FRONT - 0.09, PAVILION_FRONT + 0.39, FLOOR_Y, FLOOR_Y + 0.22, z - into * 0.3, z + into * 0.07, plain)
+		_board(z + into * 0.012, into)
+	var on := _west(PAVILION_FACE)
 	for z in COLUMNS:
-		_block(PAVILION_FACE - 0.1, PAVILION_FACE + 0.01, FLOOR_Y, 7.9, z - 0.3, z + 0.3, plain)
-		_block(PAVILION_FACE - 0.16, PAVILION_FACE + 0.01, FLOOR_Y, FLOOR_Y + 0.3, z - 0.36, z + 0.36, plain)
-		_block(PAVILION_FACE - 0.16, PAVILION_FACE + 0.01, 7.6, 7.9, z - 0.36, z + 0.36, plain)
-	# The plinth along the pavilion's foot (its two strips outside the porch).
-	for span in [Vector2(PAVILION.x, PORCH_Z.x), Vector2(PORCH_Z.y, PAVILION.y)]:
-		_block(PAVILION_FACE - 0.06, PAVILION_FACE + 0.01, 0.0, FLOOR_Y, span.x, span.y, w.material("stucco", PLINTH))
-	# The cross, on the strip north of the porch: a dark blue cross with four small squares
-	# round its crossing (as in the photo from the parking).
-	var cross: Material = w.material("plain", CROSS)
-	var cz := (PAVILION.x + PORCH_Z.x) / 2.0 - 0.15
-	_block(PAVILION_FACE - 0.05, PAVILION_FACE + 0.01, 3.3, 6.1, cz - 0.09, cz + 0.09, cross)
-	_block(PAVILION_FACE - 0.05, PAVILION_FACE + 0.01, 5.1, 5.28, cz - 0.5, cz + 0.5, cross)
-	for corner in [Vector2(-0.24, 5.5), Vector2(0.24, 5.5), Vector2(-0.24, 4.85), Vector2(0.24, 4.85)]:
-		_block(PAVILION_FACE - 0.05, PAVILION_FACE + 0.01, corner.y - 0.07, corner.y + 0.07, cz + corner.x - 0.07, cz + corner.x + 0.07, cross)
-	# The pavilion's own cornice over the wings' line, and the balustrade on the terrace.
-	_block(PAVILION_FACE - 0.4, FRONT, 9.9, 10.15, PAVILION.x - 0.1, PAVILION.y + 0.1, plain)
-	_block(PAVILION_FACE - 0.46, FRONT, 10.15, 10.35, PAVILION.x - 0.15, PAVILION.y + 0.15, plain)
-	_block(PAVILION_FACE, CORRIDOR, top - 0.3, top, PAVILION.x, PAVILION.y, w.material("stucco", TRIM.darkened(0.04)))
-	_balustrade(Vector3(PAVILION_FACE + 0.3, top, PAVILION.x + 0.1), Vector3(PAVILION_FACE + 0.3, top, PAVILION.y - 0.1))
-	_balustrade(Vector3(PAVILION_FACE + 0.3, top, PAVILION.x + 0.1), Vector3(CORRIDOR + 0.3, top, PAVILION.x + 0.1))
-	_balustrade(Vector3(PAVILION_FACE + 0.3, top, PAVILION.y - 0.1), Vector3(CORRIDOR + 0.3, top, PAVILION.y - 0.1))
+		on.block(z - 0.3, z + 0.3, FLOOR_Y + 0.4, BEAM - 0.1, 0.0, 0.1, white)
+		on.mouldings(z - 0.3, z + 0.3, [[FLOOR_Y, FLOOR_Y + 0.12, 0.19, white], [FLOOR_Y + 0.12, FLOOR_Y + 0.24, 0.17, white], [FLOOR_Y + 0.24, FLOOR_Y + 0.3, 0.13, white], [FLOOR_Y + 0.3, FLOOR_Y + 0.4, 0.15, white]], Vector2(0.55, 0.55))
+		kit.ionic_head(Vector3(PAVILION_FACE - 0.07, BEAM - 0.08, z), 0.58, 0.16, white, -PI / 2.0)
+	for z in DOORS:
+		_door(on, z)
+	# The building's brass plaque and Juan Nepomuceno's steel one.
+	for plaque in [[COLUMNS[1], Color("c2a243"), Color("e4cd7c")], [COLUMNS[2], Color("a9a49c"), Color("dcd6cb")]]:
+		var z: float = plaque[0]
+		var line: Material = w.material("plain", (plaque[1] as Color).darkened(0.45))
+		on.block(z - 0.235, z + 0.235, 2.5, 3.14, 0.1, 0.118, w.material("plain", plaque[1]))
+		on.block(z - 0.215, z + 0.215, 2.52, 3.12, 0.1, 0.122, w.material("plain", plaque[2]))
+		on.block(z - 0.12, z + 0.12, 2.92, 3.09, 0.1, 0.126, line)
+		for k in 6:
+			on.block(z - 0.17 + 0.02 * (k % 2), z + 0.17 - 0.02 * (k % 2), 2.84 - k * 0.05, 2.852 - k * 0.05, 0.1, 0.126, line)
+	# The ceiling, its cornice, and the lanterns.
+	_block(PORCH + 1.3, PAVILION_FACE, BEAM - 0.08, BEAM, PORCH_Z.x - 0.04, PORCH_Z.y + 0.04, w.material("stucco", Color("f1ecdc")))
+	on.mouldings(PORCH_Z.x, PORCH_Z.y, [[BEAM - 0.2, BEAM - 0.08, 0.09, plain]])
+	var black: Material = w.material("plain", Color("1f1f1f"))
+	for z in DOORS:
+		kit.cylinder(0.1, 0.05, Vector3(-157.75, BEAM - 0.1, z), black, 10)
+		w.rod(Vector3(-157.75, BEAM - 0.1, z), Vector3(-157.75, 6.95, z), 0.018, Color("1f1f1f"))
+		for k in 3: # (the scrolled arms over it)
+			var out := Vector3(cos(TAU * k / 3.0), 0, sin(TAU * k / 3.0))
+			w.rod(Vector3(-157.75, 6.98, z), Vector3(-157.75, 7.12, z) + out * 0.2, 0.02, Color("1f1f1f"))
+			w.rod(Vector3(-157.75, 7.12, z) + out * 0.2, Vector3(-157.75, 6.86, z) + out * 0.24, 0.02, Color("1f1f1f"))
+		kit.cylinder(0.24, 0.1, Vector3(-157.75, 6.84, z), black, 6, 0.08)
+		kit.cylinder(0.14, 0.44, Vector3(-157.75, 6.57, z), w.glow(Color("f2cc92"), 0.12, 2.2), 6, 0.2)
+		for k in 6:
+			var out := Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0))
+			w.rod(Vector3(-157.75, 6.35, z) + out * 0.15, Vector3(-157.75, 6.79, z) + out * 0.21, 0.016, Color("1f1f1f"))
+		kit.cylinder(0.05, 0.1, Vector3(-157.75, 6.3, z), black, 6, 0.16)
+	for z in [DOORS[0], DOORS[2]]:
+		kit.omni(Vector3(-157.9, 6.1, z), 1.5, 7.0)
 
-## A balustrade along a straight line at height `at.y`: a plinth, turned balusters, a top rail.
-func _balustrade(from: Vector3, to: Vector3) -> void:
-	var white: Material = w.material("plain", TRIM)
-	var length := from.distance_to(to)
-	var along := (to - from).normalized()
-	var turn := atan2(-along.z, along.x)
-	var mid := (from + to) / 2.0
-	w.box(Vector3(length, 0.14, 0.3), mid + Vector3(0, 0.07, 0), white, turn)
-	w.box(Vector3(length, 0.1, 0.34), mid + Vector3(0, 0.82, 0), white, turn)
-	var count := maxi(2, floori(length / 0.32))
-	for i in count:
-		var at := from + along * (length * (i + 0.5) / count)
-		w.box(Vector3(0.1, 0.62, 0.1), at + Vector3(0, 0.45, 0), white, turn)
-		w.box(Vector3(0.16, 0.16, 0.16), at + Vector3(0, 0.36, 0), white, turn + PI / 4.0)
-
-## The portico: the porch's floor, four Ionic columns (a base on a square plinth, a slightly
-## tapering shaft, a capital with its two scrolls facing the drive and a square abacus), the
-## entablature with HOLY ANGEL UNIVERSITY, the pediment with the seal, the porch's ceiling, and
-## the two lanterns hanging under it.
-func _portico() -> void:
-	var white: Material = w.material("plain", Color("f6f3ea"))
-	var trim: Material = w.material("stucco", TRIM)
-	var granite: Material = w.material("pavers", Color("c7b8b2"))
-	_block(PORCH, PAVILION_FACE, FLOOR_Y - 0.3, FLOOR_Y, PORCH_Z.x, PORCH_Z.y, granite)
-	for z in COLUMNS:
-		var base := Vector3(COLUMN_X, FLOOR_Y, z)
-		w.box(Vector3(0.92, 0.16, 0.92), base + Vector3(0, 0.08, 0), white)
-		_cylinder(0.43, 0.46, 0.1, base + Vector3(0, 0.21, 0), white, 16)
-		_cylinder(0.39, 0.42, 0.1, base + Vector3(0, 0.31, 0), white, 16)
-		var shaft := 7.55 - FLOOR_Y - 0.36
-		_cylinder(0.33, 0.37, shaft, base + Vector3(0, 0.36 + shaft / 2.0, 0), white, 16)
-		_cylinder(0.38, 0.34, 0.14, Vector3(COLUMN_X, 7.62, z), white, 16)
-		for side in [-1.0, 1.0]:
-			var scroll := _cylinder(0.15, 0.15, 0.62, Vector3(COLUMN_X, 7.6, z + side * 0.36), white, 12)
-			scroll.rotation = Vector3(0, 0, PI / 2.0)
-		w.box(Vector3(0.94, 0.12, 0.94), Vector3(COLUMN_X, 7.78, z), white)
-	# The entablature: architrave, frieze with the name, the cornice.
-	var front := PORCH - 0.02
-	_block(front, PAVILION_FACE, 7.84, 8.2, PORCH_Z.x - 0.15, PORCH_Z.y + 0.15, trim)
-	_block(front - 0.03, PAVILION_FACE, 8.2, 8.95, PORCH_Z.x - 0.2, PORCH_Z.y + 0.2, trim)
-	_west_label("HOLY ANGEL UNIVERSITY", Vector3(front - 0.05, 8.57, CENTRE_Z), 7.4, 0.62, Color("2a2622"))
-	_block(front - 0.32, PAVILION_FACE, 8.95, 9.22, PORCH_Z.x - 0.5, PORCH_Z.y + 0.5, white)
-	_block(front - 0.4, PAVILION_FACE, 9.22, 9.32, PORCH_Z.x - 0.56, PORCH_Z.y + 0.56, white)
-	var z := PORCH_Z.x - 0.4
-	while z < PORCH_Z.y + 0.4:
-		w.box(Vector3(0.12, 0.12, 0.1), Vector3(front - 0.24, 8.9, z), white)
-		z += 0.2
-	# The pediment: the tympanum, its raking cornices and the seal in the middle.
-	var apex := 11.15
-	_gable(front - 0.02, PAVILION_FACE, PORCH_Z.x - 0.3, PORCH_Z.y + 0.3, 9.32, apex, trim)
-	var half := (PORCH_Z.y - PORCH_Z.x) / 2.0 + 0.55
-	var rake := atan2(apex - 9.32, half)
+## One of the lobby's doors: a white architrave with ears standing on small blocks, a cream reveal inside it, a
+## sunk panel between two fluted brackets, dentils, and a pediment with a smaller one in it; the brown doors
+## folded back in the opening.
+func _door(on: Kit, z: float) -> void:
+	var plain: Material = w.material("plain", TRIM)
+	var cream: Material = w.material("stucco", FRIEZE)
+	var shade: Material = w.material("plain", TRIM.darkened(0.2))
+	var brown: Material = w.material("plain", Color("4a2a28"))
+	var dark: Material = w.material("plain", Color("331c1c"))
+	var half := DOOR_W / 2.0
+	var head := FLOOR_Y + DOOR_H
 	for side in [-1.0, 1.0]:
-		var at := Vector3((front + PAVILION_FACE) / 2.0 - 0.2, (9.32 + apex) / 2.0 + 0.12, CENTRE_Z + side * half / 2.0)
-		w.box(Vector3(PAVILION_FACE - front + 0.45, 0.24, half / cos(rake) + 0.2), at, white, 0.0, side * rake)
-	var seal := _cylinder(0.42, 0.42, 0.06, Vector3(front - 0.05, 10.0, CENTRE_Z), w.material("plain", Color("eae4d2")), 24)
-	seal.rotation = Vector3(0, 0, PI / 2.0)
-	var ring := _cylinder(0.34, 0.34, 0.07, Vector3(front - 0.06, 10.0, CENTRE_Z), w.material("plain", Color("3f4a3c")), 24)
-	ring.rotation = Vector3(0, 0, PI / 2.0)
-	var shield := _cylinder(0.24, 0.24, 0.08, Vector3(front - 0.07, 10.0, CENTRE_Z), w.material("plain", Color("efe9d8")), 24)
-	shield.rotation = Vector3(0, 0, PI / 2.0)
-	_block(front - 0.12, front - 0.06, 9.86, 10.16, CENTRE_Z - 0.09, CENTRE_Z + 0.09, w.material("plain", Color("6b2a2a")))
-	# The porch's ceiling, and the lanterns hung from it in front of the side doors.
-	_block(front, PAVILION_FACE, 7.84 - 0.08, 7.84, PORCH_Z.x, PORCH_Z.y, w.material("stucco", Color("efe8d6")))
-	for zz in [DOORS[0], DOORS[2]]:
-		w.box(Vector3(0.03, 0.9, 0.03), Vector3(-157.6, 7.3, zz), w.material("plain", Color("1f1f1f")))
-		w.box(Vector3(0.36, 0.55, 0.36), Vector3(-157.6, 6.6, zz), w.material("plain", Color("1f1f1f")))
-		w.box(Vector3(0.26, 0.4, 0.26), Vector3(-157.6, 6.6, zz), w.glow(Color("f2cc92"), 0.15, 2.2))
-		w._omni(Vector3(-157.6, 6.3, zz), Color("ffd194"), 1.0, 6.0)
+		on.block(z + side * half, z + side * (half + 0.13), FLOOR_Y, head + 0.13, 0.0, 0.04, cream)
+		on.block(z + side * (half + 0.13), z + side * (half + 0.27), FLOOR_Y, head + 0.13, 0.0, 0.09, plain)
+		on.block(z + side * (half + 0.22), z + side * (half + 0.34), head - 0.55, head + 0.3, 0.0, 0.1, plain)
+		on.block(z + side * (half + 0.1), z + side * (half + 0.3), FLOOR_Y, FLOOR_Y + 0.32, 0.0, 0.13, plain)
+		# The bracket: a fluted block, curling out at its head.
+		var mid: float = z + side * (half + 0.13)
+		on.block(mid - 0.09, mid + 0.09, head + 0.3, head + 0.68, 0.0, 0.12, plain)
+		on.block(mid - 0.1, mid + 0.1, head + 0.52, head + 0.68, 0.0, 0.2, plain)
+		for flute in [-0.045, 0.0, 0.045]:
+			on.block(mid + flute - 0.01, mid + flute + 0.01, head + 0.32, head + 0.52, 0.0, 0.124, shade)
+		on.block(mid - 0.15, mid + 0.15, head + 0.68, head + 0.98, 0.0, 0.25, plain)
+		# The folded leaves, their panels.
+		var jamb: float = z + side * (half - 0.055)
+		_block(PAVILION_FACE + 0.02, FRONT, FLOOR_Y, head - 0.05, jamb - 0.055, jamb + 0.055, brown)
+		_block(PAVILION_FACE + 0.012, PAVILION_FACE + 0.02, FLOOR_Y + 0.02, head - 0.06, jamb - 0.008, jamb + 0.008, dark)
+		_block(PAVILION_FACE + 0.012, PAVILION_FACE + 0.02, FLOOR_Y + 0.9, FLOOR_Y + 0.93, jamb - 0.055, jamb + 0.055, dark)
+		_block(PAVILION_FACE + 0.012, PAVILION_FACE + 0.02, FLOOR_Y + 2.1, FLOOR_Y + 2.13, jamb - 0.055, jamb + 0.055, dark)
+	_block(PAVILION_FACE + 0.02, FRONT, head - 0.07, head, z - half, z + half, brown)
+	on.block(z - half - 0.13, z + half + 0.13, head, head + 0.13, 0.0, 0.04, cream)
+	on.block(z - half - 0.34, z + half + 0.34, head + 0.13, head + 0.3, 0.0, 0.1, plain)
+	# The panel, the dentils and the cornice between the brackets.
+	on.block(z - half - 0.02, z + half + 0.02, head + 0.36, head + 0.62, 0.0, 0.05, plain)
+	on.block(z - half + 0.02, z + half - 0.02, head + 0.39, head + 0.59, 0.0, 0.055, cream)
+	on.block(z - half, z + half, head + 0.68, head + 0.78, 0.0, 0.08, plain)
+	on.block(z - half, z + half, head + 0.78, head + 0.9, 0.0, 0.09, shade)
+	on.dentils(z - half - 0.26, z + half + 0.26, head + 0.9, Vector3(0.055, 0.11, 0.275), 0.1, plain)
+	on.block(z - half - 0.36, z + half + 0.36, head + 0.9, head + 1.02, 0.0, 0.32, plain)
+	var wide := half + 0.4
+	_pediment(on, z, wide, head + 1.02, 0.5, 0.3, 0.09, cream, plain)
+	_pediment(on, z, wide * 0.52, head + 1.04, 0.24, 0.16, 0.05, cream, plain)
 
-## Five terrazzo steps from the forecourt up to the porch (one block per tread, nosings proud),
-## between two cheek walls that carry a lamp post each.
+## A pediment on a face round x `at`: a triangle of `field` `half` wide each way and `rise` high, under two raking
+## mouldings `thick` deep that stand `out`.
+func _pediment(on: Kit, at: float, half: float, y: float, rise: float, out: float, thick: float, field: Material, trim: Material) -> void:
+	on.prism(PackedVector2Array([Vector2(-half, y), Vector2(half, y), Vector2(0, y + rise)]), out * 0.4, Vector3(at, 0, out * 0.2), field)
+	var drop := thick / cos(atan2(rise, half))
+	for side in [-1.0, 1.0]:
+		on.prism(PackedVector2Array([Vector2(side * (half + thick), y - 0.004), Vector2(side * (half + thick), y + thick * 0.55), Vector2(0, y + rise + drop), Vector2(0, y + rise - 0.01), Vector2(side * (half - thick * 0.4), y - 0.004)]),
+			out, Vector3(at, 0, out / 2.0), trim)
+
+## The white board on one of the porch's side walls (z, the way it faces): the quality policy on the north one,
+## the mission and vision in four panels on the south one.
+func _board(z: float, into: float) -> void:
+	var white: Material = w.material("plain", Color("eceae4"))
+	var ink: Material = w.material("plain", Color("7f7f86"))
+	var x := -157.75
+	_block(x - 0.72, x + 0.72, 2.25, 3.4, z, z + into * 0.03, w.material("plain", Color("a9a8a4")))
+	_block(x - 0.7, x + 0.7, 2.27, 3.38, z, z + into * 0.036, white)
+	for column in ([0.0] if into > 0.0 else [-0.34, 0.34]):
+		var half := 0.56 if into > 0.0 else 0.27
+		for k in 8:
+			var wide: float = half * (0.45 if k in [0, 4] and into < 0.0 or k == 0 else [1.0, 0.86, 0.94][k % 3])
+			var tall := 0.05 if k == 0 or k == 4 and into < 0.0 else 0.018
+			_block(x + column - wide, x + column + wide, 3.24 - k * 0.12 - tall, 3.24 - k * 0.12, z, z + into * 0.04, ink)
+
+## The portico: four white Ionic columns, the beam with HOLY ANGEL UNIVERSITY in dark letters, the pediment
+## with the seal between dentilled rakes.
+func _portico() -> void:
+	var white: Material = w.material("plain", Color("f8f7f2"))
+	var plain: Material = w.material("plain", TRIM)
+	var frieze: Material = w.material("stucco", FRIEZE)
+	for z in COLUMNS:
+		kit.ionic(Vector3(COLUMN_X, FLOOR_Y, z), BEAM, 0.4, white, -PI / 2.0)
+	var face := COLUMN_X - 0.42
+	var span := Vector2(COLUMNS[0] - 0.62, COLUMNS[3] + 0.62)
+	_block(face, PAVILION_FRONT, BEAM, BEAM_TOP, span.x, span.y, frieze)
+	var on := _west(face)
+	_entablature(on, span.x, span.y, Vector2.ONE)
+	_entablature(_north(span.x), -PAVILION_FRONT + 0.14, -face, Vector2(0, 1))
+	_entablature(_south(span.y), face, PAVILION_FRONT - 0.14, Vector2(1, 0))
+	var name_board := _west_label("HOLY ANGEL UNIVERSITY", Vector3(face - 0.03, 8.18, CENTRE_Z), 7.6, 0.7, Color("2b2320"))
+	name_board.outline_size = 9
+	name_board.outline_modulate = Color("2b2320")
+	# The pediment: its field set back, dentils climbing under the rakes, the cornice's own depth over it.
+	var half := (span.y - span.x) / 2.0 + 0.36
+	var rise := APEX - BEAM_TOP - 0.24
+	on.prism(PackedVector2Array([Vector2(-half, BEAM_TOP), Vector2(half, BEAM_TOP), Vector2(0, BEAM_TOP + rise)]), 0.5, Vector3(CENTRE_Z, 0, -0.2), frieze)
+	var lean := atan2(rise, half)
+	for side in [-1.0, 1.0]:
+		for strip in [[0.0, 0.2, 0.5], [-0.09, 0.09, 0.36], [-0.27, 0.05, 0.14]]: # [lower edge from the rake's line, thick, out]
+			var low: float = strip[0]
+			var high: float = low + strip[1]
+			var foot := half + 0.14 if low >= 0.0 else half - 0.5
+			var line := func(x: float, up: float) -> Vector2: return Vector2(side * x, BEAM_TOP + rise * (1.0 - x / half) + up / cos(lean))
+			on.prism(PackedVector2Array([line.call(foot, low), line.call(foot, high), line.call(0.0, high), line.call(0.0, low)]), strip[2] + 0.3, Vector3(CENTRE_Z, 0, (strip[2] - 0.3) / 2.0), plain)
+		var count := 20
+		for k in count:
+			var x := lerpf(0.35, half - 0.75, float(k) / (count - 1))
+			var at := Vector3(CENTRE_Z + side * x, BEAM_TOP + rise * (1.0 - x / half) - 0.155 / cos(lean), 0.12)
+			on.mesh(_dentil(), at, plain, Basis(Vector3.BACK, -side * lean))
+	# (the roof behind the rakes, back to the attic)
+	var slope := (half + 0.14) / cos(lean)
+	for side in [-1.0, 1.0]:
+		var depth := absf(PAVILION_FRONT - face) + 0.3
+		var middle := Vector3(CENTRE_Z + side * (half + 0.14) / 2.0, BEAM_TOP + rise * (1.0 - (half + 0.14) / 2.0 / half) + 0.16, -depth / 2.0 + 0.2)
+		var sheet := BoxMesh.new()
+		sheet.size = Vector3(slope, 0.05, depth)
+		on.mesh(sheet, middle, w.material("plain", Color("b9b8b2")), Basis(Vector3.BACK, -side * lean))
+	_seal(on, Vector3(CENTRE_Z, BEAM_TOP + rise * 0.42, 0.05))
+
+func _dentil() -> BoxMesh:
+	var shape := BoxMesh.new()
+	shape.size = Vector3(0.1, 0.11, 0.16)
+	return shape
+
+## The university's seal in the pediment: a dark ring with its pale lettering, the angel in relief in it.
+func _seal(on: Kit, at: Vector3) -> void:
+	var facing := Basis(Vector3.RIGHT, PI / 2.0)
+	var dark: Material = w.material("plain", Color("4a4541"))
+	var pale: Material = w.material("plain", Color("cfc8b8"))
+	on.cylinder(0.46, 0.06, at, dark, 28, -1.0, facing)
+	on.cylinder(0.4, 0.075, at, w.material("plain", Color("6b645c")), 28, -1.0, facing)
+	on.cylinder(0.3, 0.085, at, dark, 24, -1.0, facing)
+	for k in 22:
+		var a := TAU * k / 22.0
+		on.piece(Vector3(0.035, 0.035, 0.09), at + Vector3(cos(a) * 0.35, sin(a) * 0.35, 0.0), pale)
+	# (the angel: a robe, a head, two raised wings)
+	on.piece(Vector3(0.12, 0.26, 0.11), at + Vector3(0, -0.07, 0), pale)
+	on.piece(Vector3(0.09, 0.09, 0.115), at + Vector3(0, 0.12, 0), pale)
+	for side in [-1.0, 1.0]:
+		on.piece(Vector3(0.07, 0.24, 0.1), at + Vector3(side * 0.12, 0.06, 0), pale)
+		on.piece(Vector3(0.05, 0.14, 0.1), at + Vector3(side * 0.18, 0.12, 0), pale)
+
+## The five terrazzo steps ("20261019_152841.jpg"): pale violet-grey treads over rosy risers gone black in
+## places, a dark ribbed strip on each edge, one crack running up through all of them; and the terrace's two
+## sides: a wall under a balustrade of pierced white panels from the pavilion to its front pier, urns of spiky
+## plants on it, then two lower blocks beside the steps, a clipped conifer on each (the drone shot).
 func _steps() -> void:
-	var terrazzo: Material = w.material("concrete", TERRAZZO)
-	var nosing: Material = w.material("plain", Color("6f655f"))
+	var tread: Material = w.material("washed", Color("d9d3de"))
+	var riser: Material = w.material("washed", Color("a49a9c"))
+	var nosing: Material = w.material("plain", Color("4c4640"))
+	var brass: Material = w.material("plain", Color("8d7f5e"))
+	var crack: Material = w.material("plain", Color("544c4c"))
 	var rise := (FLOOR_Y - WALK_Y) / STEP_COUNT
-	var tread := (PORCH - STEPS_FOOT) / STEP_COUNT
+	var going := (PORCH - STEPS_FOOT) / STEP_COUNT
+	var random := RandomNumberGenerator.new()
+	random.seed = 7210
+	var split := 109.75
 	for i in STEP_COUNT:
 		var top := WALK_Y + rise * (i + 1)
-		var x0 := STEPS_FOOT + tread * i
-		_block(x0, PORCH, top - rise - 0.02, top, STEPS_Z.x, STEPS_Z.y, terrazzo)
-		_block(x0 - 0.015, x0 + 0.05, top - 0.03, top + 0.004, STEPS_Z.x, STEPS_Z.y, nosing)
-	var cheek: Material = w.material("stucco", TRIM)
-	for z in [STEPS_Z.x - 0.35, STEPS_Z.y + 0.35]:
-		_block(STEPS_FOOT, PAVILION_FACE, WALK_Y, FLOOR_Y + 0.25, z - 0.35, z + 0.35, cheek)
-		_block(STEPS_FOOT - 0.05, STEPS_FOOT + 0.65, FLOOR_Y + 0.25, FLOOR_Y + 0.35, z - 0.42, z + 0.42, w.material("plain", TRIM))
+		var x0 := STEPS_FOOT + going * i
+		_block(x0, PORCH, top - rise - 0.02, top - 0.02, STEPS_Z.x, STEPS_Z.y, riser)
+		_block(x0 - 0.012, minf(x0 + going + 0.02, PORCH + 0.02), top - 0.02, top, STEPS_Z.x, STEPS_Z.y, tread)
+		_block(x0 - 0.02, x0 + 0.045, top - 0.035, top + 0.004, STEPS_Z.x, STEPS_Z.y, nosing)
+		_block(x0 + 0.005, x0 + 0.014, top + 0.003, top + 0.006, STEPS_Z.x, STEPS_Z.y, brass)
+		_block(x0 + 0.075, x0 + 0.088, top, top + 0.003, STEPS_Z.x, STEPS_Z.y, nosing)
+		for k in 6:
+			var wide := (STEPS_Z.y - STEPS_Z.x) / 6.0
+			if random.randf() < 0.75:
+				w.streak(Vector3(x0 + 0.008, top - 0.035, STEPS_Z.x + wide * (k + 0.5)), wide - 0.12, Vector3.LEFT, rise * random.randf_range(0.55, 0.95))
+		var next := split + random.randf_range(-0.09, 0.09)
+		_block(x0 - 0.006, x0 + 0.01, top - rise, top - 0.03, split - 0.012, split + 0.012, crack)
+		kit.strip(PackedVector2Array([Vector2(x0 + 0.05, split), Vector2(x0 + going * 0.5, (split + next) / 2.0 + 0.04), Vector2(x0 + going, next)]), 0.022, top + 0.005, crack)
+		split = next
+	kit.strip(PackedVector2Array([Vector2(PORCH, split), Vector2(PORCH + 0.6, split + 0.15), Vector2(PORCH + 1.1, split + 0.1)]), 0.02, FLOOR_Y + 0.004, crack)
+	var wall: Material = w.material("stucco", Color("eee0bd"))
+	var white: Material = w.material("stucco", Color("efece2"))
+	var stone: Material = w.material("stucco", Color("e6d9b4"))
+	var plain: Material = w.material("plain", TRIM)
+	var spikes := []
+	var conifers := []
+	for side in [STEPS_Z.x - 0.33, STEPS_Z.y + 0.33]:
+		var z: float = side
+		_block(PORCH, PAVILION_FRONT, 0.0, FLOOR_Y, z - 0.33, z + 0.33, wall)
+		_block(PORCH - 0.04, PAVILION_FRONT, FLOOR_Y - 0.08, FLOOR_Y, z - 0.37, z + 0.37, plain)
+		kit.pierced_rail(Vector2(PAVILION_FRONT, z), Vector2(PORCH + 0.52, z), FLOOR_Y, 0.82, wall, w.material("plain", Color("f7f5ee")))
+		_block(PORCH - 0.02, PORCH + 0.52, FLOOR_Y, FLOOR_Y + 0.84, z - 0.27, z + 0.27, wall)
+		_block(PORCH - 0.08, PORCH + 0.58, FLOOR_Y + 0.84, FLOOR_Y + 0.93, z - 0.33, z + 0.33, plain)
+		kit.vase_urn(Vector3(PAVILION_FRONT - 0.32, FLOOR_Y + 0.82, z), 0.56, stone)
+		spikes.append([Vector3(PAVILION_FRONT - 0.32, FLOOR_Y + 1.32, z), 0.62])
+		# The lower blocks and their conifers.
+		var x1 := PORCH - 0.02
+		for block in [[0.85, 0.72], [1.1, 0.4]]:
+			var x0: float = x1 - block[0]
+			_block(x0, x1, -0.2, block[1], z - 0.36, z + 0.36, white)
+			_block(x0 - 0.04, x1, block[1], block[1] + 0.07, z - 0.4, z + 0.4, plain)
+			var at := Vector3((x0 + x1) / 2.0, block[1] + 0.07, z)
+			kit.cylinder(0.24, 0.3, at + Vector3(0, 0.15, 0), w.material("plain", Color("e9e5da")), 14, 0.29)
+			conifers.append([at + Vector3(0, 0.26, 0), 1.55, 0.36])
+			x1 = x0
+	w._flush()
+	kit.cones(conifers, 7220)
+	w._strap_bed(spikes, 1.2, 1.1, 7221)
 
 # --- The other faces and the roofs ----------------------------------------------------------
 
@@ -844,24 +1110,18 @@ func _steps() -> void:
 func _other_faces() -> void:
 	var trim: Material = w.material("stucco", TRIM)
 	# North (above the arcade's roof slab at ~3.64) and south faces of the wings.
-	for face in [[NORTH, Vector3(0, 0, -1), 4.0], [SOUTH, Vector3(0, 0, 1), 0.0]]:
-		var z: float = face[0]
-		var normal: Vector3 = face[1]
-		var from: float = face[2]
-		var out := normal.z * 0.1
-		_block(FRONT, THEATRE_X, 4.9, 5.25, z, z + out, trim)
-		_block(FRONT, THEATRE_X, 9.75, 10.0, z, z + normal.z * 0.36, trim)
-		_block(FRONT, THEATRE_X, 10.0, CORNICE, z, z + normal.z * 0.42, trim)
-		_block(FRONT, THEATRE_X, CORNICE, PARAPET, z - normal.z * 0.25, z + normal.z * 0.04, w.material("stucco", WALL))
-		if from < 1.0:
-			_block(FRONT, THEATRE_X, 0.0, FLOOR_Y, z, z + normal.z * 0.06, w.material("stucco", PLINTH))
-		var x := FRONT + 2.4
-		while x < THEATRE_X - 1.5:
-			for dx in [-0.6, 0.6]:
-				_window(Vector3(x + dx, 7.45, z), 0.82, 2.05, normal, false, 1, TRIM)
-				if from < 1.0 and (x + dx < PASSAGE.x - 0.6 or x + dx > PASSAGE.y + 0.6):
-					_window(Vector3(x + dx, 2.95, z), 0.82, 2.05, normal, false, 1, TRIM)
-			x += 3.4
+	var north := _north(NORTH)
+	_bands(north, -THEATRE_X, -FRONT, Vector2(0.0, 1.0), 4.0)
+	north.block(-THEATRE_X, -FRONT, CORNICE, PARAPET, -0.25, 0.0, w.material("stucco", WALL))
+	var south := _south(SOUTH)
+	_bands(south, FRONT, THEATRE_X, Vector2(1.0, 0.0))
+	south.block(FRONT, THEATRE_X, CORNICE, PARAPET, -0.25, 0.0, w.material("stucco", WALL))
+	var along := FRONT + 2.4
+	while along < THEATRE_X - 1.5:
+		_sashes(north, -along, HIGH_GLASS)
+		_sashes(south, along, HIGH_GLASS)
+		_sashes(south, along, LOW_GLASS)
+		along += 3.4
 	# The theatre block: high windows and a band on its north, south and east faces.
 	var hall: Material = w.material("stucco", TRIM.darkened(0.03))
 	_block(THEATRE_X, EAST - 0.1, 12.4, 12.7, NORTH - 0.1, SOUTH + 0.1, hall)
