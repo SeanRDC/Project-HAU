@@ -1,6 +1,8 @@
 # Project Context
 
-**Graphics polish, step 3: HAU Boulevard, 2026-12-25.** `areas/middle_road.gd` rebuilt from its photos to the campus standard, with the angel fountain's basin and plinth (the statue is unchanged); on `main`. **Next: the Main Building's front and grounds** (`areas/djdn.gd`, Sean, 2026-12-25). See `sessions/2026-12-25-boulevard-polish.md`.
+**Graphics polish, step 4: the Main Building's front and grounds, 2026-12-25.** The outside of `areas/djdn.gd` rebuilt from its photos to the campus standard: the wings, pavilion, porch, portico and steps, the drive, forecourt and bays, the garden, its lamps and the lit walls at night. The porch reaches 1.6 m further out than before. Inside (lobby, courtyard, galleries) is still the old look, so `djdn` stays in `BEFORE_STANDARD`. **On branch `polish-main-building`, waiting for Sean's review; not pushed.** See `sessions/2026-12-25-main-building-front.md`.
+
+**Graphics polish, step 3: HAU Boulevard, 2026-12-25.** `areas/middle_road.gd` rebuilt from its photos to the campus standard, with the angel fountain's basin and plinth (the statue is unchanged); on `main`. See `sessions/2026-12-25-boulevard-polish.md`.
 
 **Graphics polish, step 2: the side entrance, and the campus standard, 2026-12-24.** Rotonda 2, the flag circle, the walk, the gatehouse, the colonnade and the fence rebuilt from their photos in the Epiphany's style; approved by Sean and on `main`. **That style is now the rule for all further work:** "The campus standard" in `docs/godot-art-style.md`, built from the shared parts in `campus_kit.gd`; the `campus_standard` check fails when an area does not follow it. The 17 areas from before are listed in `BEFORE_STANDARD` until they are redone. The bronze angel is a stand-in until there are photos. See `sessions/2026-12-24-side-entrance-polish.md`.
 
