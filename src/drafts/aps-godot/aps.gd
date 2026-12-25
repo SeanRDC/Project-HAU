@@ -944,7 +944,8 @@ func _update_camera(delta: float) -> void:
 		var north_edge := (Vector3(focus.x, 0.0, MIDDLE_CUT_Z + swing) - camera.position).dot(forward)
 		camera.near = maxf(camera.near, north_edge * smoothstep(0.0, 1.0, middle))
 	if middle_north > 0.0:
-		var south_edge := (Vector3(focus.x, 0.0, MiddleRoad.FACE_S - 0.2 - swing) - camera.position).dot(forward)
+		# (at the fountain nearer in: the side gate's circle comes up to the boulevard's south walk)
+		var south_edge := (Vector3(focus.x, 0.0, MiddleRoad.FACE_S - 0.2 - swing - 2.6 * MiddleRoad.west_end(focus.x)) - camera.position).dot(forward)
 		camera.near = maxf(camera.near, south_edge * smoothstep(0.0, 1.0, middle_north))
 	# Every framing keeps the student in the middle top to bottom too: the camera moves
 	# straight up or down the screen onto their middle (in whole render pixels; the cuts
@@ -1033,6 +1034,7 @@ func _open_ends(focus: Vector3) -> Array:
 			[epiphany * (1.0 - epi_west), Vector2(focus.x, Epiphany.HAZE_NORTH[0]), Vector2(focus.x, Epiphany.HAZE_NORTH[1])],
 			[epiphany * epi_west, Vector2(Epiphany.HAZE_WEST[0], focus.z), Vector2(Epiphany.HAZE_WEST[1], focus.z)],
 			[rotonda, Vector2(focus.x, Rotonda.HAZE_NORTH[0]), Vector2(focus.x, Rotonda.HAZE_NORTH[1])],
+			[middle_north * MiddleRoad.west_end(focus.x), Vector2(focus.x, MiddleRoad.HAZE_NORTH[0]), Vector2(focus.x, MiddleRoad.HAZE_NORTH[1])],
 			[gate_view, SideGate.fence_world(along, SideGate.HAZE_LZ[0]), SideGate.fence_world(along, SideGate.HAZE_LZ[1])]]:
 		if end[0] > 0.001:
 			ends.append(end)
