@@ -21,6 +21,7 @@ const PALM_GREENS: Array[Color] = [Color("1d3420"), Color("2b4d2a"), Color("4069
 const ARECA_GREENS: Array[Color] = [Color("3c5a22"), Color("587c2b"), Color("7a9d35"), Color("a2bd48"), Color("cbd76c")]
 const TI_REDS: Array[Color] = [Color("2f1420"), Color("4c1c2b"), Color("6f2638"), Color("94364c"), Color("b9606c")]
 const PINKS: Array[Color] = [Color("7a1f4c"), Color("a82a6a"), Color("cf3f88"), Color("e465a4"), Color("f3a0c6")]
+const CONIFERS: Array[Color] = [Color("16281c"), Color("213a26"), Color("305031"), Color("45693d"), Color("668a4e")]
 const VINE_GREENS: Array[Color] = [Color("3b5526"), Color("56752f"), Color("78963b"), Color("9cb54e"), Color("c0cf74")]
 ## Laid cobbles: mostly pale, a few greyer ones.
 const COBBLES: Array[Color] = [Color("efeae0"), Color("e5dfd3"), Color("dad3c6"), Color("ece2d2"), Color("cfc8bb"), Color("b9b4ab")]
@@ -614,6 +615,94 @@ func hip_roof(area: Rect2, eave: float, rise: float, made: Material, caps: Mater
 				piece(Vector3(0.2, 0.09, way.length() / count - 0.02), a + way * (k + 0.5) / count + Vector3(0, 0.03, 0), caps, atan2(way.x, way.z), -asin(way.normalized().y))
 	block(lo.x + 0.35, hi.x - 0.35, eave - 0.06, eave, lo.y + 0.35, hi.y - 0.35, w.material("stucco", Color("efe7d2")))
 
+# --- Walls ------------------------------------------------------------------------------------
+#
+# For a wall, make a kit in its own frame: Kit.new(w, turn, a point on its face), x along it and z out from it
+# (turn 0 for a face to the south, -PI / 2 to the west, PI to the north, PI / 2 to the east).
+
+## Mouldings along a wall from a to b, each row [y0, y1, how far it stands out, made]. `wrap` carries them on
+## round the corner at a (its x) and at b (its y), each by its own depth, to meet the next face's.
+func mouldings(a: float, b: float, rows: Array, wrap := Vector2.ZERO) -> void:
+	for row in rows:
+		var out: float = row[2]
+		block(a - wrap.x * out, b + wrap.y * out, row[0], row[1], -0.02, out, row[3])
+
+## Dentils under a cornice from a to b: blocks of `size` (wide, tall, out), their tops at `top`, about `step`
+## from one to the next.
+func dentils(a: float, b: float, top: float, size: Vector3, step: float, made: Material) -> void:
+	var count := maxi(1, roundi((b - a) / step))
+	for k in count:
+		var x := lerpf(a, b, (k + 0.5) / count)
+		block(x - size.x / 2.0, x + size.x / 2.0, top - size.y, top, -0.02, size.z, made)
+
+## An Ionic column on its square plinth, from its floor at `at` to the beam at `top`: a turned base, a smooth
+## shaft drawn in a little towards its head with the drums' joints showing, and the capital's two scrolls to the
+## front and the back (`turn_out`: the way it faces, as a wall's turn). `radius` is the shaft's at its foot.
+func ionic(at: Vector3, top: float, radius: float, made: Material, turn_out := 0.0) -> void:
+	var tall := top - at.y
+	var r := radius
+	piece(Vector3(r * 2.7, 0.14, r * 2.7), at + Vector3(0, 0.07, 0), made, turn_out)
+	var rings: Array[Vector3] = [Vector3(0.14, r * 1.27, 0), Vector3(0.18, r * 1.33, 0), Vector3(0.24, r * 1.33, 0), Vector3(0.28, r * 1.26, 0), Vector3(0.3, r * 1.14, 0),
+		Vector3(0.36, r * 1.12, 0), Vector3(0.39, r * 1.2, 0), Vector3(0.44, r * 1.2, 0), Vector3(0.47, r * 1.1, 0), Vector3(0.53, r, 0)]
+	for k in 6:
+		var t := (k + 1) / 6.0
+		rings.append(Vector3(lerpf(0.53, tall - 0.42, t), r * (1.0 - 0.15 * pow(t, 1.7)), 0))
+	var neck := r * 0.85
+	rings.append_array([Vector3(tall - 0.4, neck * 1.09, 0), Vector3(tall - 0.36, neck * 1.09, 0), Vector3(tall - 0.34, neck, 0), Vector3(tall - 0.26, neck * 1.05, 0), Vector3(tall - 0.18, neck * 1.24, 0)])
+	turned(at, rings, made, 0, 20)
+	var joint: Material = w.material("plain", Color("b3b1a8"))
+	for t in [0.36, 0.72]:
+		cylinder(r * (1.0 - 0.15 * pow(t, 1.7)) + 0.004, 0.016, at + Vector3(0, lerpf(0.53, tall - 0.42, t), 0), joint, 20)
+	ionic_head(at + Vector3(0, tall, 0), neck * 2.0, neck * 2.0, made, turn_out)
+
+## The capital by itself, its top at `at`, for a shaft `wide` across and `deep`: the scrolls and their cushion
+## under a thin square slab. (On a pilaster too.)
+func ionic_head(at: Vector3, wide: float, deep: float, made: Material, turn_out := 0.0) -> void:
+	var facing := Basis(Vector3.UP, turn_out)
+	var eye: Material = w.material("plain", Color("c9c6ba"))
+	piece(Vector3(wide * 1.42, 0.07, deep * 1.36), at + Vector3(0, -0.035, 0), made, turn_out)
+	piece(Vector3(wide * 1.2, 0.13, deep * 1.2), at + Vector3(0, -0.135, 0), made, turn_out)
+	for side in [-1.0, 1.0]:
+		var middle := at + facing * Vector3(side * wide * 0.6, -0.2, 0)
+		var along := facing * Basis(Vector3.RIGHT, PI / 2.0)
+		cylinder(0.135, deep * 1.26, middle, made, 14, -1.0, along)
+		cylinder(0.1, deep * 1.26 + 0.02, middle, eye, 12, -1.0, along)
+		cylinder(0.075, deep * 1.26 + 0.045, middle, made, 12, -1.0, along)
+
+## A balustrade's pierced panels from a to b (x, z) on a wall whose top is at y: square white panels, each cut
+## through in eight petals, between narrow piers, under a moulded rail; `tall` from y to the rail's top.
+func pierced_rail(a: Vector2, b: Vector2, y: float, tall: float, wall: Material, panel: Material) -> void:
+	var length := a.distance_to(b)
+	var way := atan2(-(b.y - a.y), b.x - a.x)
+	var along := (b - a).normalized()
+	var put := func(l0: float, l1: float, y0: float, y1: float, half: float, made: Material) -> void:
+		var mid := a + along * (l0 + l1) / 2.0
+		piece(Vector3(l1 - l0, y1 - y0, half * 2.0), Vector3(mid.x, y + (y0 + y1) / 2.0, mid.y), made, way)
+	put.call(0.0, length, 0.0, 0.1, 0.15, wall)
+	put.call(0.0, length, tall - 0.2, tall - 0.12, 0.13, wall)
+	put.call(-0.02, length + 0.02, tall - 0.12, tall - 0.05, 0.18, wall)
+	put.call(-0.04, length + 0.04, tall - 0.05, tall, 0.22, wall)
+	var side := tall - 0.3
+	var count := maxi(1, roundi(length / (side + 0.12)))
+	var bay := length / count
+	var dark: Material = w.material("plain", Color("5a5344"))
+	for k in count + 1:
+		put.call(maxf(0.0, bay * k - 0.06), minf(length, bay * k + 0.06), 0.1, tall - 0.2, 0.12, wall)
+	for k in count:
+		var middle := bay * (k + 0.5)
+		var half := bay / 2.0 - 0.06
+		put.call(middle - half, middle + half, 0.1, tall - 0.2, 0.05, panel)
+		# (the eight cuts: dark slits standing a hair proud of both faces)
+		var at := a + along * middle
+		for petal in 4:
+			var lean := PI / 8.0 + PI / 4.0 * petal
+			for end in [-1.0, 1.0]:
+				var out: Vector2 = Vector2.from_angle(lean) * side * 0.31 * float(end)
+				var cut := frame * Transform3D(Basis(Vector3.UP, way) * Basis(Vector3.BACK, lean), Vector3(at.x, 0, at.y) + Vector3(along.x * out.x, y + 0.1 + side / 2.0 + out.y, along.y * out.x))
+				var shape := BoxMesh.new()
+				shape.size = Vector3(side * 0.34, side * 0.13, 0.108)
+				w._mesh(shape, Vector3.ZERO, dark).transform = cut
+
 # --- Street furniture -------------------------------------------------------------------------
 
 ## A plain bench of washed stone at `at` (its floor), its length along x or z: a thick slab on two blocks.
@@ -641,6 +730,59 @@ func bowl_urn(at: Vector3, size: float, made: Material) -> void:
 		rings.append(Vector3(ring.x * size, ring.y * size, ring.z))
 	turned(at, rings, made, 18, 36)
 	cylinder(0.44 * size, 0.02, at + Vector3(0, 0.5 * size, 0), w.material("dirt", Color("8a7558")), 18)
+
+## A tall garden urn (a campana vase) on its square foot, `height` to its rolled rim, earth in it.
+func vase_urn(at: Vector3, height: float, made: Material) -> void:
+	piece(Vector3(0.56, 0.1, 0.56) * height, at + Vector3(0, 0.05 * height, 0), made)
+	var rings: Array[Vector3] = []
+	for ring: Vector3 in [Vector3(0.1, 0.25, 0), Vector3(0.14, 0.24, 0), Vector3(0.2, 0.13, 0), Vector3(0.26, 0.11, 0), Vector3(0.29, 0.15, 0), Vector3(0.32, 0.13, 0), Vector3(0.37, 0.25, 1),
+			Vector3(0.46, 0.32, 0.8), Vector3(0.52, 0.33, 0), Vector3(0.55, 0.3, 0), Vector3(0.74, 0.29, 0), Vector3(0.86, 0.33, 0), Vector3(0.93, 0.42, 0), Vector3(0.98, 0.44, 0), Vector3(1.0, 0.41, 0), Vector3(0.94, 0.35, 0)]:
+		rings.append(Vector3(ring.x * height, ring.y * height, ring.z))
+	turned(at, rings, made, 12, 24)
+	cylinder(0.34 * height, 0.02, at + Vector3(0, 0.92 * height, 0), w.material("dirt", Color("8a7558")), 14)
+
+## An old street lantern on its post: a turned black post, on it a square lantern widening upwards, pale panes
+## in black bars under a flat pointed roof. Its light (at night) reaches `reach` metres; 0 for none.
+func lantern_post(at: Vector3, height := 3.3, energy := 1.5, reach := 7.0) -> void:
+	var black: Material = w.material("plain", Color("222426"))
+	piece(Vector3(0.36, 0.1, 0.36), at + Vector3(0, 0.05, 0), w.material("concrete", Color("a9a59b")))
+	var post: Array[Vector3] = [Vector3(0.1, 0.13, 0), Vector3(0.2, 0.13, 0), Vector3(0.26, 0.09, 0), Vector3(0.62, 0.075, 0), Vector3(0.66, 0.1, 0), Vector3(0.72, 0.1, 0), Vector3(0.76, 0.055, 0),
+		Vector3(height - 0.78, 0.04, 0), Vector3(height - 0.76, 0.07, 0), Vector3(height - 0.72, 0.07, 0), Vector3(height - 0.7, 0.04, 0), Vector3(height - 0.6, 0.05, 0)]
+	turned(at, post, black, 0, 10)
+	lantern(at + Vector3(0, height - 0.6, 0), 0.46, black)
+	if reach > 0.0:
+		omni(at + Vector3(0, height - 0.75, 0), energy, reach)
+
+## The lantern itself, its foot at `at`, `tall` to its eaves.
+func lantern(at: Vector3, tall: float, black: Material) -> void:
+	var low := tall * 0.24
+	var high := tall * 0.42
+	var spot := Vector2(at.x, at.z)
+	taper(spot, at.y, at.y + 0.04, low * 0.8, low * 1.15, black)
+	taper(spot, at.y + 0.04, at.y + tall, low, high, w.glow(Color("f6e3b8"), 0.12, 2.4))
+	for k in 4:
+		var way := Vector3(1 if k in [0, 3] else -1, 0, 1 if k < 2 else -1)
+		rod(at + way * low + Vector3(0, 0.04, 0), at + way * high + Vector3(0, tall, 0), 0.016, Color("222426"))
+	taper(spot, at.y + tall, at.y + tall + 0.035, high * 1.3, high * 1.3, black)
+	taper(spot, at.y + tall + 0.035, at.y + tall * 1.36, high * 1.24, 0.03, black)
+	cylinder(0.02, 0.1, at + Vector3(0, tall * 1.36 + 0.04, 0), black, 6)
+
+## A low garden fence along a line on the ground (x, z) at y: thin pointed pickets through one rail, a stouter
+## post every couple of metres, on a low curb.
+func picket_fence(a: Vector2, b: Vector2, y: float, height: float, paint: Material, curb: Material) -> void:
+	var length := a.distance_to(b)
+	var way := atan2(-(b.y - a.y), b.x - a.x)
+	var mid := (a + b) / 2.0
+	piece(Vector3(length, 0.16, 0.14), Vector3(mid.x, y + 0.06, mid.y), curb, way)
+	piece(Vector3(length, 0.028, 0.02), Vector3(mid.x, y + height * 0.76, mid.y), paint, way)
+	var count := maxi(1, roundi(length / 0.2))
+	for k in count + 1:
+		var at := a.lerp(b, float(k) / count)
+		var stout := k % 11 == 0 or k == count
+		var tall := height + (0.06 if stout else 0.0) - 0.12
+		piece(Vector3(0.05, tall, 0.05) if stout else Vector3(0.024, tall, 0.024), Vector3(at.x, y + 0.12 + tall / 2.0, at.y), paint, way)
+		if not stout:
+			piece(Vector3(0.05, 0.03, 0.02), Vector3(at.x, y + height - 0.05, at.y), paint, way)
 
 ## A big round-bellied terracotta pot, `radius` to its rolled rim and 1.15 times that high, earth in it.
 func bowl_pot(at: Vector3, radius: float, made: Material) -> void:
@@ -976,6 +1118,55 @@ func balls(places: Array, seed_value: int, colors: Array[Color] = HEDGE_GREENS) 
 		shape.rings = 5
 		mesh(shape, middle, body)
 	w._clusters(spots, 0.4, w._sprig_material(colors, 0.4, 4, 3, 34, seed_value % 2), random)
+
+## Conifers clipped to cones, each [foot, height, radius at the foot]. One draw.
+func cones(places: Array, seed_value: int, colors: Array[Color] = CONIFERS) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var body: Material = w.material("plain", colors[0].lerp(colors[1], 0.5))
+	var spots := []
+	for place in places:
+		var at: Vector3 = place[0]
+		var height: float = place[1]
+		var radius: float = place[2]
+		var count := clampi(roundi(height * radius * 150.0), 24, 140)
+		for i in count:
+			var t := 1.0 - sqrt(1.0 - (i + 0.3) / count) # (even over the cone's skin)
+			var a := i * 2.39996 + random.randf_range(-0.25, 0.25)
+			var out := Vector3(cos(a), 0, sin(a)) * maxf(0.03, radius * (1.0 - t) * minf(1.0, 0.72 + t * 6.0) - 0.07)
+			spots.append([frame * (at + out + Vector3(0, t * (height - 0.12) + 0.05, 0)), random.randf_range(0.75, 1.0) * lerpf(1.0, 0.72, t), frame * (at + Vector3(0, t * height - radius * 0.5, 0))])
+		cylinder(maxf(radius - 0.08, 0.05), height * 0.94, at + Vector3(0, height * 0.47, 0), body, 10, 0.02)
+	w._clusters(spots, 0.32, w._sprig_material(colors, 0.32, 3, 3, 30, seed_value % 2), random)
+
+## Young palms, each [foot, height of the stem]: one slim ringed stem, a short green shaft, a crown of a few
+## long arching fronds. Stems one mesh, fronds one draw.
+func young_palms(places: Array, seed_value: int, colors: Array[Color] = PALM_GREENS) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fronds: Array = []
+	for place in places:
+		var at: Vector3 = place[0]
+		var height: float = place[1]
+		var lean := Vector3(random.randf_range(-0.12, 0.12), 0, random.randf_range(-0.12, 0.12))
+		var rings := maxi(3, roundi(height / 0.2))
+		for k in rings:
+			var low := at + lean * pow(float(k) / rings, 2.0) + Vector3(0, height * k / rings - 0.05, 0)
+			var high := at + lean * pow(float(k + 1) / rings, 2.0) + Vector3(0, height * (k + 1) / rings - 0.05, 0)
+			var thick := lerpf(0.13, 0.085, float(k) / rings)
+			_tube(tool, low, high, thick * 1.1, thick * 0.94, Color("4a4138"), Color("8b8171"))
+		var tip := at + lean + Vector3(0, height - 0.05, 0)
+		var crown := tip + Vector3(0, 0.42, 0)
+		_tube(tool, tip, crown, 0.11, 0.05, colors[3], colors[2])
+		var count := 10
+		for k in count:
+			var t := float(k) / (count - 1)
+			var tilt := lerpf(0.85, -0.3, pow(t, 0.8)) + random.randf_range(-0.12, 0.12)
+			var basis := Basis(Vector3.UP, k * 2.39996 + random.randf_range(-0.25, 0.25)) * Basis(Vector3.RIGHT, -tilt) * Basis(Vector3.BACK, random.randf_range(-0.3, 0.3))
+			fronds.append([frame * Transform3D(basis.scaled(Vector3.ONE * random.randf_range(0.46, 0.56)), crown - Vector3(0, 0.06, 0)), Vector3(0, -0.6, 0)])
+	mesh(w.commit(tool), Vector3.ZERO, _tinted()).name = "PalmStems"
+	_crowns(fronds, colors)
 
 ## A cloud-pruned tree about `height` tall: a crooked stem and three to five balls, the biggest lowest; its
 ## balls go to `into` for one call of balls().
