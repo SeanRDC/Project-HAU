@@ -91,6 +91,10 @@ const MIDDLE_PITCH := 16.0
 ## the road fades instead (MiddleRoad.NORTH_GROUP), so the ground up to the plot stays.
 ## Facing north it cuts everything south of the Main Building's face (MGN, the plots).
 const MIDDLE_CUT_Z := 50.4
+## The most that cut moves in for the view's turn, and how high over the ground its edge leaves the
+## frame's foot, clear of the benches and hedges it runs through.
+const MIDDLE_SWING := 6.0
+const MIDDLE_CLEAR := 1.0
 ## Sprite texels per metre (85 px over 1.83 m). Auto mode renders near this density.
 const SPRITE_DENSITY := 46.4
 const PIXEL_MODES := ["auto", "crisp", "pixel"]
@@ -879,10 +883,11 @@ func _update_camera(delta: float) -> void:
 		camera.near = maxf(camera.near, sjh_edge * smoothstep(0.0, 1.0, gym) * Aero.cut_for(follow.y))
 
 	# Facing south at the gym from the lane (or inside it), the camera stands over the
-	# Covered Court: its roof and columns, north of the lane, are cut away.
-	if forward.z > 0.3 and focus.z > CoveredCourt.CUT_Z and camera.position.z < CoveredCourt.CUT_Z:
+	# Covered Court: its roof and columns, north of the lane, are cut away. (Only at the gym: the
+	# boulevard's south view stands on this line too, and it sliced the hedge along PGN's lane.)
+	if gym > 0.0 and forward.z > 0.3 and focus.z > CoveredCourt.CUT_Z and camera.position.z < CoveredCourt.CUT_Z:
 		var court_edge := (Vector3(focus.x, focus.y, CoveredCourt.CUT_Z) - camera.position).dot(forward)
-		camera.near = maxf(camera.near, court_edge)
+		camera.near = maxf(camera.near, court_edge * smoothstep(0.0, 1.0, gym))
 	# In the lane behind the canteen, facing Sacred Heart the camera stands inside APS, facing
 	# APS's back inside Sacred Heart: everything behind the student's side of the lane is cut away.
 	if lane_east > 0.0:
@@ -931,13 +936,15 @@ func _update_camera(delta: float) -> void:
 	if rot_cut > 0.0:
 		var rim_edge := (Vector3(focus.x, 0.0, Rotonda.cut_z(follow.x, follow.y)) - camera.position).dot(forward)
 		camera.near = maxf(camera.near, rim_edge * smoothstep(0.0, 1.0, rot_cut))
+	# On the boulevard, both ways: through the ground line, as the plane leans with the camera (then
+	# nothing behind it stands above it), and moved in by what the view's turn swings it out at the
+	# frame's side, so it never slices the building behind the camera into the corner of the view.
+	var swing := minf(absf(sin(yaw)) * view_metres.x / 2.0, MIDDLE_SWING)
 	if middle > 0.0:
-		var north_edge := (Vector3(focus.x, focus.y, MIDDLE_CUT_Z) - camera.position).dot(forward)
+		var north_edge := (Vector3(focus.x, 0.0, MIDDLE_CUT_Z + swing) - camera.position).dot(forward)
 		camera.near = maxf(camera.near, north_edge * smoothstep(0.0, 1.0, middle))
 	if middle_north > 0.0:
-		# (through the ground line, as the plane leans with the camera: then nothing of MGN
-		# stands above it)
-		var south_edge := (Vector3(focus.x, 0.0, MiddleRoad.FACE_S - 0.2) - camera.position).dot(forward)
+		var south_edge := (Vector3(focus.x, 0.0, MiddleRoad.FACE_S - 0.2 - swing) - camera.position).dot(forward)
 		camera.near = maxf(camera.near, south_edge * smoothstep(0.0, 1.0, middle_north))
 	# Every framing keeps the student in the middle top to bottom too: the camera moves
 	# straight up or down the screen onto their middle (in whole render pixels; the cuts
@@ -956,7 +963,8 @@ func _update_camera(delta: float) -> void:
 	# screen, so the cut stays where it is) until the edge sits on its bottom.
 	if camera.near > inside_near + 0.01:
 		var level := Vector3(forward.x, 0.0, forward.z).normalized()
-		var below := -0.2 - camera.position.y
+		# (On the boulevard the edge's line is taken over the hedges and benches it runs through.)
+		var below := lerpf(-0.2, MIDDLE_CLEAR, clampf(middle + middle_north, 0.0, 1.0)) - camera.position.y
 		var ahead := (camera.near - below * forward.y) / level.dot(forward)
 		var edge := ahead * level.dot(up) + below * up.y
 		var raise := ceilf((edge + view_metres.y / 2.0) / pixel) * pixel
