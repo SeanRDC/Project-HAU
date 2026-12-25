@@ -324,6 +324,37 @@ func crack(at: Vector2, way: float, steps: int, seed_value: int, y: float, bound
 		piece(Vector3(length + 0.02, 0.004, 0.022 if k % 3 else 0.034), Vector3((at.x + to.x) / 2.0, y + 0.003, (at.y + to.y) / 2.0), dark, -way)
 		at = to
 
+## A long crack wandering about the line from a to b (x, z), as down the middle of a poured lane, a few
+## short ones running off it: one mesh.
+func long_crack(a: Vector2, b: Vector2, wander: float, seed_value: int, y: float) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var dark: Material = w.material("plain", Color("5a564f"))
+	var steps := maxi(3, roundi(a.distance_to(b) / 0.42))
+	var across := (b - a).normalized().orthogonal()
+	var line := PackedVector2Array()
+	var off := 0.0
+	for k in steps + 1:
+		off = clampf(off * 0.94 + random.randf_range(-0.13, 0.13), -wander, wander)
+		line.append(a.lerp(b, float(k) / steps) + across * off)
+	strip(line, 0.026, y + 0.004, dark)
+	for k in range(4, steps - 4, 9):
+		var side := 1.0 if random.randf() < 0.5 else -1.0
+		var run := PackedVector2Array([line[k]])
+		for j in random.randi_range(2, 5):
+			run.append(run[j] + across * side * random.randf_range(0.12, 0.3) + (b - a).normalized() * random.randf_range(-0.05, 0.28))
+		strip(run, 0.02, y + 0.004, dark)
+
+## A cast concrete kerb from a to b (x, z), 2 x `half` wide, y `foot` to `top`, its edge on the road's side
+## taken off; the road is on the left going from a to b, or on the right. `grown` stands it proud of
+## another one: paint on its ends.
+func kerb(a: Vector2, b: Vector2, foot: float, top: float, half: float, road_on_left: bool, made: Material, grown := 0.0) -> void:
+	var s := 1.0 if road_on_left else -1.0
+	var h := half + grown
+	var y1 := top + grown
+	var outline := PackedVector2Array([Vector2(-h * s, foot), Vector2(h * s, foot), Vector2(h * s, y1 - 0.045), Vector2((h - 0.035) * s, y1), Vector2(-h * s, y1)])
+	prism(outline, a.distance_to(b), Vector3((a.x + b.x) / 2.0, 0.0, (a.y + b.y) / 2.0), made, atan2(b.x - a.x, b.y - a.y))
+
 ## A painted arrow lying on the ground, 0.8 m long, pointing along `way` (radians from north to west).
 func arrow(at: Vector3, way: float, paint: Material) -> void:
 	var tool := SurfaceTool.new()

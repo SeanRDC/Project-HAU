@@ -115,7 +115,7 @@ const SacredHeart := preload("res://areas/sh.gd")
 const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
 	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "clay": 2.0, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
-	"octagon": 1.2, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
+	"octagon": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
 const WEATHERED := ["stucco", "concrete", "brick", "stone", "ledge"]
@@ -127,7 +127,7 @@ const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile
 	"brick": "a7957b", "wood": "8b6b4e", "glass": "455965", "metal": "8c9b9e", "grass": "7c8a5f",
 	"dirt": "9a8566", "pavers": "a69b8d", "floor": "d9bfa9", "ledge": "8a7d6a",
 	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "925f49", "stripes": "e9e1cc",
-	"octagon": "9f5a45", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
+	"octagon": "946352", "paint": "f4f4f2", "whitesheet": "d0cdc1", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
 	"diamond": "ebe3d3", "herringbone": "5f5c55"}
 
 var root: Node3D
@@ -571,6 +571,9 @@ func material(kind: String, tint := Color.WHITE) -> StandardMaterial3D:
 		made.metallic = 0.12
 	elif kind != "plain":
 		made.albedo_texture = _texture(kind)
+		if kind == "paint": # (worn through in places: the ground under it shows)
+			made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			made.alpha_scissor_threshold = 0.5
 		made.uv1_triplanar = true
 		made.uv1_world_triplanar = true
 		made.uv1_triplanar_sharpness = 40.0
@@ -760,28 +763,63 @@ func _texture(kind: String) -> Texture2D:
 			for i in 16:
 				_rect(image, random.randi_range(0, 110), random.randi_range(0, 126), random.randi_range(6, 16), 1, Color(0.42, 0.4, 0.37, 0.18))
 		"octagon":
-			# The boulevard's open walks: red octagon pavers, 30 cm across, with small dark
-			# squares where four meet, worn tones and moss in the joints.
-			var reds: Array[Color] = [Color("a85a43"), Color("b26a4f"), Color("98503d"), Color("b9785d"), Color("8f4b3a"), Color("a4644f")]
-			var tones := {}
+			# The boulevard's open walks: octagon pavers 30 cm across, 16 px each like the grey ones, fired
+			# red and gone brown and grey with wear, a small square where four meet, moss in some joints.
+			var reds: Array[Color] = [Color("a06a55"), Color("8d5b4a"), Color("b07c66"), Color("7d584b"), Color("96604d"), Color("6e554b"), Color("a8735c"), Color("85604f")]
+			var laid := []
+			var mossy := []
+			for cell in 64:
+				laid.append(reds[random.randi_range(0, reds.size() - 1)])
+				mossy.append(random.randf() < 0.34)
 			for y in 128:
 				for x in 128:
-					var u := absf(float(x % 32) - 15.5)
-					var v := absf(float(y % 32) - 15.5)
-					var cell := Vector2i(x / 32, y / 32)
-					if not tones.has(cell):
-						tones[cell] = reds[random.randi_range(0, reds.size() - 1)]
-					var tone: Color
-					if u + v >= 22.5:
-						tone = Color("6e4135") # the small square between four octagons
-					elif u + v > 20.5 or maxf(u, v) > 14.5:
-						tone = Color("6f6a4c") if random.randf() < 0.3 else Color("4f4136") # joint, mossy here and there
-					else:
-						tone = tones[cell]
-						if u + v > 18.5 or maxf(u, v) > 13.0:
-							tone = tone.darkened(0.12) # the paver's worn bevel
-					var noise := random.randf_range(-0.5, 0.5) * 7.0 / 255.0
+					var cx := x % 16
+					var cy := y % 16
+					var u := absf(cx - 7.5)
+					var v := absf(cy - 7.5)
+					var cell := (y / 16) * 8 + x / 16
+					var tone: Color = laid[cell]
+					if u + v > 12.5:
+						tone = Color("6a4d42")
+					elif u + v > 10.5 or cx == 0 or cy == 0:
+						tone = Color("5c6536") if mossy[cell] and random.randf() < 0.6 else Color("41362d")
+					elif cy == 1 or (cy < 6 and u + v > 9.5):
+						tone = tone.lightened(0.12)
+					elif cy == 15 or (cy > 9 and u + v > 9.5):
+						tone = tone.darkened(0.16)
+					elif random.randf() < 0.05:
+						tone = tone.darkened(0.12) # the rough face
+					var noise := random.randf_range(-0.5, 0.5) * 9.0 / 255.0
 					image.set_pixel(x, y, Color(tone.r + noise, tone.g + noise, tone.b + noise))
+		"paint":
+			# Road paint: rubbed thin in patches, chipped through to the ground in specks and flakes that
+			# gather together (the holes are cut out: see material()).
+			for i in 34:
+				_rect(image, random.randi_range(-4, 120), random.randi_range(-4, 120), random.randi_range(6, 26), random.randi_range(2, 8), Color(0.62, 0.6, 0.56, random.randf_range(0.12, 0.3)))
+			for i in 46:
+				var cx := random.randi_range(0, 127)
+				var cy := random.randi_range(0, 127)
+				var spread := random.randf_range(2.0, 7.0)
+				for p in random.randi_range(6, 26):
+					var px := posmod(cx + roundi(random.randfn(0.0, spread)), 128)
+					var py := posmod(cy + roundi(random.randfn(0.0, spread * 0.5)), 128)
+					for dx in random.randi_range(1, 3):
+						image.set_pixel(posmod(px + dx, 128), py, Color(0.8, 0.78, 0.72, 0.0))
+		"whitesheet":
+			# The boulevard's covered walks from above: white corrugated sheets gone cream, a rib every
+			# 12.5 cm down the slope, laps across, dirt washed down the pans and lichen along the laps.
+			for i in 90:
+				_rect(image, random.randi_range(0, 126), random.randi_range(-16, 120), random.randi_range(1, 4), random.randi_range(8, 44), Color(0.42, 0.4, 0.33, random.randf_range(0.06, 0.2)))
+			for i in 14:
+				_rect(image, random.randi_range(0, 15) * 8 + 2, random.randi_range(-10, 100), 5, random.randi_range(16, 60), Color(1.0, 0.99, 0.95, 0.35))
+			for x in range(0, 128, 8):
+				_rect(image, x, 0, 1, 128, Color("e8e6dc"))
+				_rect(image, x + 1, 0, 1, 128, Color("aaa799"))
+			for y in [40, 104]:
+				_rect(image, 0, y, 128, 1, Color("8f8b7d"))
+				_rect(image, 0, y + 1, 128, 1, Color("e4e1d6"))
+				for i in 26:
+					_rect(image, random.randi_range(0, 124), y - random.randi_range(1, 5), random.randi_range(1, 3), random.randi_range(1, 3), Color(0.33, 0.33, 0.27, 0.45))
 		"herringbone":
 			# Sacred Heart's square: dark grey concrete pavers 20 x 10 cm laid in a herringbone
 			# (16 x 8 px, turned alternately along the diagonals), weathered tones, moss in the joints.
