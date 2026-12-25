@@ -21,6 +21,7 @@ extends RefCounted
 ## widths are read off the photos (tiles, pavers, a car per lane) and fit the 30.6 m
 ## between PGN's and the Main Building's faces; plan.ts moves those plots to make room.
 
+const Kit := preload("res://campus_kit.gd")
 const Chapel := preload("res://areas/chapel.gd")
 const StudentCenter := preload("res://areas/student_center.gd")
 
@@ -263,13 +264,16 @@ static func covered_middle(z: float) -> float:
 	return (FRONT_N + BACK_N) / 2.0 if z < CENTRE else (FRONT_S + BACK_S) / 2.0
 
 var w: RefCounted
+var kit: Kit
 
 func build(world_builder: RefCounted) -> void:
 	w = world_builder
+	kit = Kit.new(w)
 	w._flush()
 	_lanes()
 	_paint()
 	_walks()
+	_kerbs()
 	_hedges()
 	_median()
 	_shrub_beds()
@@ -346,90 +350,176 @@ func _sphere(radius: float, at: Vector3, made: Material, squash := 1.0) -> MeshI
 
 # --- The road surface -------------------------------------------------------------------
 
-## The concrete lanes from the loop's kerb to the apron, the apron round the fountain, the
-## slab joints, and concrete under the median.
-func _lanes() -> void:
-	var concrete: Material = w.material("concrete", Color("f2f1ea"))
-	_rect(LANE_END_X, MOUTH_X, LANE_N.x, LANE_S.y, -0.19, concrete)
-	var disc := PackedVector2Array()
-	var steps := 48
-	for i in steps:
-		var a := TAU * i / steps
-		var b := TAU * (i + 1) / steps
-		disc.append_array([FOUNTAIN, FOUNTAIN + Vector2(cos(a), sin(a)) * APRON, FOUNTAIN + Vector2(cos(b), sin(b)) * APRON])
-	w._ground(disc, -0.19, concrete)
-	var joint: Material = w.material("plain", Color("a19f97"))
-	var x := MOUTH_X - 4.5
-	while x > LANE_END_X:
-		for lane in [LANE_N, LANE_S]:
-			w.box(Vector3(0.04, 0.006, lane.y - lane.x), Vector3(x, -0.186, (lane.x + lane.y) / 2.0), joint)
-		x -= 4.5
-	for z in [(LANE_N.x + LANE_N.y) / 2.0, (LANE_S.x + LANE_S.y) / 2.0]:
-		w.box(Vector3(MOUTH_X - LANE_END_X, 0.006, 0.04), Vector3((MOUTH_X + LANE_END_X) / 2.0, -0.186, z), joint)
+## The lanes' level, and the walks'.
+const ROAD_Y := -0.19
+const PAVE_Y := -0.04
+const YELLOW := Color("f2b632")
+const YELLOW_OLD := Color("dcb45e")
 
-## The yellow zebras (stripes along the road) and the yellow arrows, one way per lane:
-## the north lane runs west, the south lane east.
+func _concrete() -> Material:
+	return w.worn("broomed", Color("fbf8f1"))
+
+func _pavers() -> Material:
+	return w.worn("octagon")
+
+## The brushed concrete lanes from the loop's kerb to the apron and the apron round the fountain: joints
+## across them, a paler gutter along each outer kerb, and down the middle of each lane the long crack
+## that wanders the whole way ("much view of the aisle of cars.jpg").
+func _lanes() -> void:
+	var concrete := _concrete()
+	_rect(LANE_END_X, MOUTH_X, LANE_N.x, LANE_S.y, ROAD_Y, concrete)
+	kit.ground_ring(FOUNTAIN, 0.0, APRON, ROAD_Y, concrete)
+	var joint: Material = w.material("plain", Color("6d6a62"))
+	var gutter: Material = w.worn("washed", Color("e2ddd2"))
+	for lane in [LANE_N, LANE_S]:
+		var x := MOUTH_X - 4.5
+		while x > LANE_END_X:
+			kit.block(x - 0.011, x + 0.011, ROAD_Y, ROAD_Y + 0.004, lane.x, lane.y, joint)
+			x -= 4.5
+		var edge: float = lane.x if lane == LANE_N else lane.y
+		var inward := 1.0 if lane == LANE_N else -1.0
+		var east := MOUTH_X if lane == LANE_N else CORNER.x
+		_rect(END_X, east, minf(edge, edge + inward * 0.42), maxf(edge, edge + inward * 0.42), ROAD_Y + 0.006, gutter)
+		_rect(END_X, east, edge + inward * 0.42 - 0.011, edge + inward * 0.42 + 0.011, ROAD_Y + 0.008, joint)
+		var middle: float = (lane.x + lane.y) / 2.0
+		kit.long_crack(Vector2(MOUTH_X - 1.0, middle), Vector2(LANE_END_X - 1.0, middle + inward * 0.3), 0.75, 8300 + int(lane.x), ROAD_Y)
+	# The apron: joints out from the basin, and cracks between them.
+	for i in 12:
+		var a := TAU * (i + 0.5) / 12.0
+		var way := Vector2.from_angle(a)
+		kit.piece(Vector3(APRON - BASIN - 0.1, 0.004, 0.022), _on_apron(way * (APRON + BASIN) / 2.0, ROAD_Y + 0.002), joint, -a)
+	kit.strip(Kit.arc(FOUNTAIN, 7.2), 0.022, ROAD_Y + 0.0045, joint)
+	var bounds := Rect2(FOUNTAIN - Vector2(APRON, APRON) * 0.7, Vector2(APRON, APRON) * 1.4)
+	for crack in [[Vector2(3.6, -4.4), -0.4, 9, 8311], [Vector2(-4.8, 3.6), 2.2, 8, 8312], [Vector2(2.2, 5.4), 0.7, 8, 8313], [Vector2(-5.4, -3.4), 3.6, 7, 8314]]:
+		kit.crack(FOUNTAIN + crack[0], crack[1], crack[2], crack[3], ROAD_Y + 0.001, bounds)
+
+func _on_apron(from_middle: Vector2, y: float) -> Vector3:
+	return Vector3(FOUNTAIN.x + from_middle.x, y, FOUNTAIN.y + from_middle.y)
+
+## The road paint, worn through in places: the yellow zebras' close stripes, some gone paler than others
+## ("crossroads pgn side before the church.jpg"), an arrow each way in the lanes, and two round the fountain.
 func _paint() -> void:
-	var yellow: Material = w.material("plain", Color("e3c13b"))
+	var fresh := PackedVector2Array()
+	var old := PackedVector2Array()
+	var random := RandomNumberGenerator.new()
+	random.seed = 8320
 	for crossing in CROSSINGS:
-		var length: float = crossing.y - crossing.x - 0.3
-		var middle: float = (crossing.x + crossing.y) / 2.0
 		for lane in [LANE_N, LANE_S]:
-			var z: float = lane.x + 0.45
+			var z: float = lane.x + 0.34
 			while z < lane.y - 0.3:
-				w.box(Vector3(length, 0.008, 0.4), Vector3(middle, -0.183, z), yellow)
-				z += 0.8
+				var stripe := _quad(crossing.x + 0.12, crossing.y - 0.12, z - 0.1, z + 0.1)
+				if random.randf() < 0.36:
+					old.append_array(stripe)
+				else:
+					fresh.append_array(stripe)
+				z += 0.36
 	for x in [-84.0, -118.0, -139.0, -151.0]:
 		for lane in [LANE_N, LANE_S]:
-			var z: float = (lane.x + lane.y) / 2.0
-			var way := -1.0 if lane == LANE_N else 1.0
-			w.box(Vector3(1.5, 0.008, 0.2), Vector3(x, -0.183, z), yellow)
-			for side in [-1.0, 1.0]:
-				w.box(Vector3(0.75, 0.008, 0.2), Vector3(x + way * 0.82, -0.183, z + side * 0.24), yellow, side * way * 0.65)
+			old.append_array(_arrow(Vector2(x, (lane.x + lane.y) / 2.0), Vector2.LEFT if lane == LANE_N else Vector2.RIGHT, 1.25))
+	# (keeping right round the fountain)
+	for a in [0.95, 2.6, 4.2]:
+		fresh.append_array(_arrow(FOUNTAIN + Vector2.from_angle(a) * 7.0, Vector2.from_angle(a - PI / 2.0), 1.7))
+	w._ground(fresh, ROAD_Y + 0.009, w.material("paint", YELLOW))
+	w._ground(old, ROAD_Y + 0.009, w.material("paint", YELLOW_OLD))
+
+static func _quad(x0: float, x1: float, z0: float, z1: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z0), Vector2(x1, z1), Vector2(x0, z1)])
+
+## An arrow's triangles: a short broad tail and a wide head, `long` from end to end.
+static func _arrow(at: Vector2, way: Vector2, long: float) -> PackedVector2Array:
+	var side := way.orthogonal()
+	var put := func(along: float, across: float) -> Vector2: return at + way * along * long + side * across * long
+	return PackedVector2Array([put.call(-0.5, -0.13), put.call(0.08, -0.13), put.call(0.08, 0.13), put.call(-0.5, -0.13), put.call(0.08, 0.13), put.call(-0.5, 0.13),
+		put.call(0.08, -0.36), put.call(0.5, 0.0), put.call(0.08, 0.36)])
 
 # --- The walks ------------------------------------------------------------------------------
 
-## The walks' surfaces: cream tiles under each roof, the concrete edging, red octagon
-## pavers on the open walks, across the mouth's plazas, through every crossing's gaps
-## and past the roofs' west ends.
+## The walks' surfaces: cream tiles under each roof between two strips of dark pebble wash the pillars
+## stand on, bare earth beside them, red octagon pavers on the open walks, across the mouth's plazas,
+## through every crossing's gaps and past the roofs' west ends.
 func _walks() -> void:
-	var tiles: Material = w.material("slab")
-	var pavers: Material = w.material("octagon")
-	var edging: Material = w.material("concrete", Color("c9c8c0"))
+	var tiles: Material = w.worn("slab", Color("fffaf0"))
+	var pavers := _pavers()
+	var strip: Material = w.worn("washed", Color("a8a49c"))
+	var earth: Material = w.worn("dirt", Color("c9b697"))
 	for walk in [WALK_N, WALK_S]:
 		_slab(EAST_X, ROOF_WEST, walk.x, walk.y, WALK_Y, 0.2, tiles)
-		_slab(ROOF_WEST, END_X, walk.x, walk.y, -0.04, 0.16, pavers)
+		_slab(ROOF_WEST, END_X, walk.x, walk.y, PAVE_Y, 0.16, pavers)
+		_slab(EAST_X, ROOF_WEST, walk.x, walk.x + 0.5, WALK_Y + 0.006, 0.05, strip)
+		_slab(EAST_X, ROOF_WEST, walk.y - 0.5, walk.y, WALK_Y + 0.006, 0.05, strip)
+		_slab(ROOF_WEST + 0.05, ROOF_WEST - 0.25, walk.x, walk.y, WALK_Y + 0.007, 0.05, strip)
 	for edge in [EDGE_N, EDGE_S]:
-		_slab(EAST_X, END_X, edge.x, edge.y, -0.03, 0.16, edging)
+		_slab(EAST_X, END_X, edge.x, edge.y, -0.03, 0.16, earth)
+		for crossing in CROSSINGS: # (the pavers run up to the tiles where people cross)
+			_slab(crossing.x, crossing.y, edge.x, edge.y, -0.024, 0.16, pavers)
 	# (on the south side, the bands in the corner's square start west of it: _corner paves it)
-	_slab(EAST_X, END_X, PAVE_N.x, PAVE_N.y, -0.04, 0.16, pavers)
-	_slab(CORNER.x, END_X, PAVE_S.x, CORNER.y, -0.04, 0.16, pavers)
-	_slab(EAST_X, END_X, CORNER.y, PAVE_S.y, -0.04, 0.16, pavers)
+	_slab(EAST_X, END_X, PAVE_N.x, PAVE_N.y, PAVE_Y, 0.16, pavers)
+	_slab(CORNER.x, END_X, PAVE_S.x, CORNER.y, PAVE_Y, 0.16, pavers)
+	_slab(EAST_X, END_X, CORNER.y, PAVE_S.y, PAVE_Y, 0.16, pavers)
 	# The plazas at the mouth: the shrub and hedge bands paved up to the lane's kerb.
 	for band in [SHRUB_N, Vector2(HEDGE_N.x, HEDGE_N.y - 2.0 * KERB), SHRUB_S]:
-		_slab(EAST_X, PLAZA_X, band.x, band.y, -0.04, 0.16, pavers)
-	_slab(CORNER.x, PLAZA_X, HEDGE_S.x + 2.0 * KERB, HEDGE_S.y, -0.04, 0.16, pavers)
+		_slab(EAST_X, PLAZA_X, band.x, band.y, PAVE_Y, 0.16, pavers)
+	_slab(CORNER.x, PLAZA_X, HEDGE_S.x + 2.0 * KERB, HEDGE_S.y, PAVE_Y, 0.16, pavers)
 	_corner(pavers)
 	# The crossings' gaps through the strips and the median, and the walkways' west ends.
 	for crossing in CROSSINGS.slice(1):
 		for band in [SHRUB_N, Vector2(HEDGE_N.x, HEDGE_N.y - 2.0 * KERB), Vector2(HEDGE_S.x + 2.0 * KERB, HEDGE_S.y), SHRUB_S, MEDIAN]:
-			_slab(crossing.x, crossing.y, band.x, band.y, -0.04, 0.16, pavers)
+			_slab(crossing.x, crossing.y, band.x, band.y, PAVE_Y, 0.16, pavers)
 	for shrub in [SHRUB_N, SHRUB_S]:
-		_slab(SHRUB_WEST, END_X, shrub.x, shrub.y, -0.04, 0.16, pavers)
-	# The kerb round the walks' west ends, where they step down onto the apron.
-	var kerb: Material = w.material("stucco", Color("bfc4bc"))
-	w.box(Vector3(0.27, 0.21, LANE_N.x - FACE_N), Vector3(END_X, -0.105, (FACE_N + LANE_N.x) / 2.0), kerb)
-	w.box(Vector3(0.27, 0.21, FACE_S - LANE_S.y), Vector3(END_X, -0.105, (FACE_S + LANE_S.y) / 2.0), kerb)
-	# A mosaic set in the tiles every few bays, as in the photos.
-	var red: Material = w.material("plain", Color("9a4a35"))
-	var cream: Material = w.material("plain", Color("efe4cf"))
-	var green: Material = w.material("plain", Color("3d5a45"))
+		_slab(SHRUB_WEST, END_X, shrub.x, shrub.y, PAVE_Y, 0.16, pavers)
+	# The mosaic set in the tiles every few bays ("sidewalk 1 beside the main building.jpg").
+	var made: StandardMaterial3D = w.material("plain", Color.WHITE).duplicate()
+	made.albedo_texture = ImageTexture.create_from_image(_mosaic_picture())
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(1.12, 0.82)
 	for k in range(3, PILLARS - 1, 7):
-		var x := PILLAR_EAST - (k + 0.5) * BAY
 		for middle in [(FRONT_N + BACK_N) / 2.0, (FRONT_S + BACK_S) / 2.0]:
-			w.box(Vector3(0.95, 0.012, 0.7), Vector3(x, WALK_Y + 0.004, middle), red)
-			w.box(Vector3(0.75, 0.014, 0.5), Vector3(x, WALK_Y + 0.006, middle), cream)
-			w.box(Vector3(0.32, 0.016, 0.32), Vector3(x, WALK_Y + 0.008, middle), green, PI / 4.0)
+			kit.mesh(sheet, Vector3(PILLAR_EAST - (k + 0.5) * BAY, WALK_Y + 0.007, middle), made)
+
+## The mosaic, a pixel a tessera: a dark green border with a star in each corner, white scrolls along a
+## terracotta field, and in the middle a white and green flower in a black frame.
+func _mosaic_picture() -> Image:
+	var wide := 52
+	var high := 38
+	var image := Image.create(wide, high, false, Image.FORMAT_RGB8)
+	var green := Color("3e5646")
+	var red := Color("a24a31")
+	var white := Color("ece5d6")
+	var black := Color("2c2b29")
+	for y in high:
+		for x in wide:
+			var e := mini(mini(x, wide - 1 - x), mini(y, high - 1 - y))
+			var tone := red
+			if e == 0 or e == 7:
+				tone = black
+			elif e < 7:
+				var corner := mini(x, wide - 1 - x) < 8 and mini(y, high - 1 - y) < 8
+				tone = green if corner else red
+				var c := Vector2(mini(x, wide - 1 - x), mini(y, high - 1 - y))
+				if corner and (absf(c.x - 4.0) + absf(c.y - 4.0) <= 2.0):
+					tone = white
+				elif not corner:
+					var along := x if mini(y, high - 1 - y) < 8 else y
+					if roundi(3.5 + 1.7 * sin(along * 0.78)) == e:
+						tone = white
+			else:
+				var p := Vector2(x - (wide - 1) / 2.0, (y - (high - 1) / 2.0) * 1.25)
+				var a := p.angle()
+				var petal := absf(cos(a * 2.0))
+				var r := p.length()
+				if r < 2.2:
+					tone = red
+				elif r < 3.2:
+					tone = black
+				elif r < 5.5 + 6.5 * petal:
+					tone = white if absf(sin(a * 4.0)) > 0.35 else green
+				elif r < 7.0 + 6.5 * petal:
+					tone = black
+				elif absf(p.x) > 13.0 and int(absf(p.x) + absf(p.y)) % 5 == 0:
+					tone = white
+			image.set_pixel(x, y, tone.darkened(0.06 if (x * 7 + y * 3) % 5 == 0 else 0.0))
+	image.generate_mipmaps()
+	return image
 
 ## The corner on MGN's side: inside the curve red pavers, outside it the lane's road, the
 ## curved kerb painted yellow; and the pavers on over the west road's sidewalk to MGN.
@@ -447,7 +537,8 @@ func _corner(pavers: Material) -> void:
 		outside.append_array([Vector2(LOOP_KERB_X + 0.2, LANE_S.y), p0, p1])
 		var middle := (p0 + p1) / 2.0
 		var turn := atan2(-(p1 - p0).y, (p1 - p0).x)
-		w.box(Vector3(p0.distance_to(p1) + 0.06, 0.21, 2.0 * KERB), Vector3(middle.x, -0.105, middle.y), w.material("plain", Color("e3c13b")), turn)
+		w.box(Vector3(p0.distance_to(p1) + 0.06, 0.21, 2.0 * KERB), Vector3(middle.x, -0.105, middle.y), _cast(), turn)
+		w.box(Vector3(p0.distance_to(p1) + 0.064, 0.2, 2.0 * KERB + 0.008), Vector3(middle.x, -0.096, middle.y), w.material("paint", YELLOW), turn)
 	# the square's edges past the curve's ends
 	outside.append_array([Vector2(LOOP_KERB_X + 0.2, LANE_S.y), CORNER + Vector2(CORNER_R, 0.0), Vector2(LOOP_KERB_X + 0.2, CORNER.y)])
 	outside.append_array([Vector2(LOOP_KERB_X + 0.2, LANE_S.y), Vector2(CORNER.x, LANE_S.y), CORNER + Vector2(0.0, -CORNER_R)])
@@ -457,7 +548,63 @@ func _corner(pavers: Material) -> void:
 		Vector2(LOOP_KERB_X, CORNER.y), Vector2(EAST_X, PAVED_TO), Vector2(LOOP_KERB_X, PAVED_TO)])
 	w._ground(strip, -0.035, pavers)
 	# the west road's kerb from the curve down to MGN, its first metres yellow as in the photo
-	w.box(Vector3(2.0 * KERB, 0.21, 2.0), Vector3(LOOP_KERB_X - KERB, -0.105, CORNER.y + 1.0), w.material("plain", Color("e3c13b")))
+	kit.kerb(Vector2(LOOP_KERB_X - KERB, CORNER.y), Vector2(LOOP_KERB_X - KERB, CORNER.y + 2.0), -0.21, 0.001, KERB, true, w.material("paint", YELLOW), 0.004)
+
+# --- Kerbs ------------------------------------------------------------------------------------
+
+func _cast() -> Material:
+	return w.material("concrete", Color("d9d5c9"))
+
+## Every kerb: cast concrete with its road edge taken off, a joint every couple of metres, a worn lip on
+## top; yellow only at the crossings and the median's noses, and worn there; the slots of the drains.
+func _kerbs() -> void:
+	var cast := _cast()
+	var lip: Material = w.worn("washed", Color("efe9dc"))
+	var joint: Material = w.material("plain", Color("5b5850"))
+	var paint: Material = w.material("paint", YELLOW)
+	var line := func(east: float, west: float, z: float, road_south: bool) -> void:
+		# (from east to west the road to the south is on the left)
+		kit.kerb(Vector2(east, z), Vector2(west, z), -0.21, 0.0, KERB, road_south, cast)
+		var back := -1.0 if road_south else 1.0
+		_rect(west, east, minf(z, z + back * (KERB - 0.02)), maxf(z, z + back * (KERB - 0.02)), 0.005, lip)
+		var x := east - 1.8
+		while x > west + 0.6:
+			kit.block(x - 0.009, x + 0.009, -0.2, 0.006, z - KERB - 0.003, z + KERB + 0.003, joint)
+			x -= 2.4
+	var yellow := func(east: float, west: float, z: float, road_south: bool) -> void:
+		kit.kerb(Vector2(east, z), Vector2(west, z), -0.21, 0.004, KERB, road_south, paint, 0.005)
+	line.call(MOUTH_X, END_X, LANE_N.x, true)
+	line.call(CORNER.x, END_X, LANE_S.y, false) # (the south one starts at the corner's curve)
+	for crossing in CROSSINGS:
+		yellow.call(crossing.y + 0.6, crossing.x - 0.6, LANE_N.x, true)
+		yellow.call(minf(crossing.y + 0.6, CORNER.x), crossing.x - 0.6, LANE_S.y, false)
+	for run in _runs(NOSE_E, NOSE_W):
+		var x0: float = run[0]
+		var x1: float = run[1]
+		line.call(x0, x1, MEDIAN.x + KERB, false)
+		line.call(x0, x1, MEDIAN.y - KERB, true)
+		for end in [x0, x1]:
+			var nose: bool = end == NOSE_E or end == NOSE_W
+			var out := 1.0 if end == x0 else -1.0
+			kit.kerb(Vector2(end - out * KERB, MEDIAN.x), Vector2(end - out * KERB, MEDIAN.y), -0.21, 0.001, KERB, out > 0.0, cast)
+			kit.kerb(Vector2(end - out * KERB, MEDIAN.x), Vector2(end - out * KERB, MEDIAN.y), -0.21, 0.005, KERB, out > 0.0, paint, 0.005)
+			if nose: # The noses are yellow round their first two metres.
+				for z in [MEDIAN.x + KERB, MEDIAN.y - KERB]:
+					yellow.call(maxf(end, end - out * 2.0), minf(end, end - out * 2.0), z, z > CENTRE)
+	# The kerb round the walks' west ends, where they step down onto the apron.
+	kit.kerb(Vector2(END_X, FACE_N), Vector2(END_X, LANE_N.x), -0.21, 0.0, KERB, false, cast)
+	kit.kerb(Vector2(END_X, LANE_S.y), Vector2(END_X, FACE_S), -0.21, 0.0, KERB, false, cast)
+	# The drains: a dark slot in the kerb's face, an iron bar across it, its plate let into the kerb's top.
+	var hole: Material = w.material("plain", Color("23221f"))
+	var plate: Material = w.material("metal", Color("8d8b84"))
+	for x in [-76.5, -99.0, -121.5, -138.0]:
+		for z in [LANE_N.x, LANE_S.y]:
+			var road := 1.0 if z == LANE_N.x else -1.0
+			var face: float = z + road * (KERB + 0.001)
+			kit.block(x - 0.62, x + 0.62, ROAD_Y + 0.008, -0.075, face - 0.004, face + 0.004, hole)
+			for k in 6:
+				kit.block(x - 0.5 + k * 0.2 - 0.012, x - 0.5 + k * 0.2 + 0.012, ROAD_Y + 0.008, -0.075, face - 0.008, face + 0.008, plate)
+			kit.block(x - 0.5, x + 0.5, -0.01, 0.009, z - 0.09, z + 0.07, plate)
 
 # --- Hedge strips, the median, the shrub strips and the planters -----------------------------
 
@@ -468,11 +615,6 @@ func _hedges() -> void:
 	var yellow: Material = w.material("plain", Color("e3c13b"))
 	var soil: Material = w.material("dirt", Color("c4b294"))
 	var hedge: Material = w.material("grass", Color("8fb06a"))
-	# The lane-edge kerbs, from the loop's kerb line to the walks' end, yellow at each crossing.
-	for z in [LANE_N.x, LANE_S.y]:
-		_kerb(MOUTH_X if z == LANE_N.x else CORNER.x, END_X, z, kerb) # the south one starts at the corner's curve
-		for crossing in CROSSINGS:
-			w.box(Vector3(crossing.y - crossing.x + 1.2, 0.215, 2.0 * KERB + 0.01), Vector3((crossing.x + crossing.y) / 2.0, -0.1, z), yellow)
 	for strip in [HEDGE_N, HEDGE_S]:
 		var north: bool = strip == HEDGE_N
 		var walk_side: float = strip.x if north else strip.y
@@ -500,18 +642,8 @@ func _median() -> void:
 	for run in _runs(NOSE_E, NOSE_W):
 		var x0: float = run[0]
 		var x1: float = run[1]
-		_kerb(x0, x1, MEDIAN.x + KERB, kerb)
-		_kerb(x0, x1, MEDIAN.y - KERB, kerb)
 		_slab(x0, x1, MEDIAN.x + 2.0 * KERB, MEDIAN.y - 2.0 * KERB, 0.04, 0.24, soil)
 		_slab(x0 - 0.15, x1 + 0.15, MEDIAN.x + 2.0 * KERB, MEDIAN.y - 2.0 * KERB, 0.1, 0.06, cover)
-		for end in [x0, x1]:
-			var nose: bool = end == NOSE_E or end == NOSE_W
-			w.box(Vector3(0.27, 0.215, width), Vector3(end, -0.1, middle), yellow)
-			if nose:
-				# The noses' kerbs are yellow round their first two metres.
-				var inward := -1.0 if end == NOSE_E else 1.0
-				for z in [MEDIAN.x + KERB, MEDIAN.y - KERB]:
-					w.box(Vector3(2.0, 0.216, 2.0 * KERB + 0.01), Vector3(end + inward * 1.0, -0.1, z), yellow)
 
 ## The shrub strips between each covered walkway and its open walk: soil in a grey
 ## edging, a red-tipped shrub hedge, broken at the crossings.
