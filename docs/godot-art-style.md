@@ -117,9 +117,9 @@ start; an older one is brought to it when it is next worked on.
    | Roads | `w.worn("broomed", ...)` with joints and a `long_crack` down each lane; `kerb` (cast, its road edge taken off, joints, a worn lip); markings laid flat in `w.material("paint", ...)` |
    | Covered walks | `walk_pillar` (waist moulding, dark carved panels), `hip_roof` and `slope` with `covering("clay")` or `covering("sheet")`, rafters' ends under the eaves |
    | Fences and gates | `pier`, `iron_line`, `curved_iron`, `chain` |
-   | Things standing about | `slab_bench`, `bollard`, `swan_lamp` (its light is in `world.lamps`), `flag` |
-   | Clipped plants | `hedges` in the photos' colours (`HEDGE_GREENS`, `RED_TIPS`, `LIME`), `clipped_tree` (`WHITE_TOPS`), `ground_cover` |
-   | Trees and wild plants | `royal_palms`; in `world.gd` `_spreading_tree`, `_bush`, `_strap_bed` |
+   | Things standing about | `bowl_urn` (carved stone), `bowl_pot` (terracotta), `slab_bench`, `bollard`, `swan_lamp` (its light is in `world.lamps`), `flag` |
+   | Clipped plants | `hedges` in the photos' colours (`HEDGE_GREENS`, `RED_TIPS`, `LIME`), `clipped_tree` (`WHITE_TOPS`), `balls` and `cloud_tree` (balls on one stem), `ground_cover` |
+   | Trees and wild plants | `royal_palms`, `clump_palms` (arecas, MacArthur palms), `bougainvilleas`; `_strap_bed` in `TI_REDS` for ti plants; in `world.gd` `_spreading_tree`, `_bush`, `_strap_bed` |
    | Lawns | `w.worn("lawn", Color("dcebb4"))` with `tufts` at the edges and fallen leaves (`_litter`) |
    | Water | `water` and `jets` |
 

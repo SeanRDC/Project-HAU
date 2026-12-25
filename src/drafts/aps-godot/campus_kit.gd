@@ -17,6 +17,11 @@ const WHITE_TOPS: Array[Color] = [Color("3f5a30"), Color("6b8550"), Color("a3b48
 const HEDGE_GREENS: Array[Color] = [Color("1f3a1f"), Color("2f542a"), Color("457536"), Color("629444"), Color("88b558")]
 const COVER_GREENS: Array[Color] = [Color("27431d"), Color("3a6227"), Color("527f31"), Color("739c3d"), Color("9ab84f")]
 const PALM_GREENS: Array[Color] = [Color("1d3420"), Color("2b4d2a"), Color("40693a"), Color("5f8a48"), Color("8fae5e")]
+## Areca palms' yellow-greens; ti plants' reds; bougainvillea's bracts and its thin leaves.
+const ARECA_GREENS: Array[Color] = [Color("3c5a22"), Color("587c2b"), Color("7a9d35"), Color("a2bd48"), Color("cbd76c")]
+const TI_REDS: Array[Color] = [Color("2f1420"), Color("4c1c2b"), Color("6f2638"), Color("94364c"), Color("b9606c")]
+const PINKS: Array[Color] = [Color("7a1f4c"), Color("a82a6a"), Color("cf3f88"), Color("e465a4"), Color("f3a0c6")]
+const VINE_GREENS: Array[Color] = [Color("3b5526"), Color("56752f"), Color("78963b"), Color("9cb54e"), Color("c0cf74")]
 ## Laid cobbles: mostly pale, a few greyer ones.
 const COBBLES: Array[Color] = [Color("efeae0"), Color("e5dfd3"), Color("dad3c6"), Color("ece2d2"), Color("cfc8bb"), Color("b9b4ab")]
 const IRON := Color("1f2022")
@@ -625,6 +630,26 @@ func slab_bench(at: Vector3, along_x := false, length := 1.9) -> void:
 		var middle: float = end * (length / 2.0 - 0.27)
 		put.call(middle - 0.13, middle + 0.13, -0.03, 0.34, 0.18, under)
 
+## A wide stone bowl on a turned foot, `size` across its rim, shallow gadroons round its belly, earth in it
+## at half its size over `at`.
+func bowl_urn(at: Vector3, size: float, made: Material) -> void:
+	var rings: Array[Vector3] = []
+	for ring: Vector3 in [Vector3(0.0, 0.3, 0), Vector3(0.055, 0.3, 0), Vector3(0.07, 0.265, 0), Vector3(0.1, 0.25, 0), Vector3(0.125, 0.16, 0), Vector3(0.17, 0.115, 0),
+			Vector3(0.215, 0.11, 0), Vector3(0.235, 0.15, 0), Vector3(0.262, 0.15, 0), Vector3(0.29, 0.21, 0.9), Vector3(0.36, 0.35, 1), Vector3(0.44, 0.445, 0.6),
+			Vector3(0.485, 0.475, 0), Vector3(0.51, 0.51, 0), Vector3(0.555, 0.515, 0), Vector3(0.57, 0.5, 0), Vector3(0.565, 0.455, 0), Vector3(0.49, 0.43, 0)]:
+		rings.append(Vector3(ring.x * size, ring.y * size, ring.z))
+	turned(at, rings, made, 18, 36)
+	cylinder(0.44 * size, 0.02, at + Vector3(0, 0.5 * size, 0), w.material("dirt", Color("8a7558")), 18)
+
+## A big round-bellied terracotta pot, `radius` to its rolled rim and 1.15 times that high, earth in it.
+func bowl_pot(at: Vector3, radius: float, made: Material) -> void:
+	var rings: Array[Vector3] = []
+	for ring: Vector3 in [Vector3(0.0, 0.52, 0), Vector3(0.05, 0.56, 0), Vector3(0.35, 0.76, 0), Vector3(0.7, 0.89, 0), Vector3(0.94, 0.92, 0), Vector3(0.96, 0.99, 0),
+			Vector3(1.04, 1.02, 0), Vector3(1.13, 1.0, 0), Vector3(1.15, 0.95, 0), Vector3(1.12, 0.88, 0), Vector3(0.95, 0.86, 0)]:
+		rings.append(Vector3(ring.x * radius, ring.y * radius, 0))
+	turned(at, rings, made, 0, 28)
+	cylinder(0.87 * radius, 0.02, at + Vector3(0, radius * 0.97, 0), w.material("dirt", Color("8a7558")), 18)
+
 ## A low black bollard light: a tapering post, the amber lens under its cap, lit at night (it glows; no
 ## light of its own, so a row of them costs nothing).
 func bollard(at: Vector3, height := 0.72) -> void:
@@ -779,6 +804,119 @@ func clipped_tree(at: Vector3, stem: float, size: Vector2, seed_value: int, colo
 		rod(knee, at + Vector3(cos(a) * size.x * 0.3, stem + size.y * 0.25, sin(a) * size.x * 0.3), 0.022, Color("6b5a49"))
 	w._bush(frame * (at + Vector3(0, stem, 0)), Vector3(size.x, size.y, size.x), seed_value, colors)
 
+## Bushes and small trees clipped to balls, each [middle, radius]: close leaves over a round body. A few of
+## them on one stem, one over the other, make the boulevard's cloud-pruned trees. One draw.
+func balls(places: Array, seed_value: int, colors: Array[Color] = HEDGE_GREENS) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var body: Material = w.material("plain", colors[0].lerp(colors[1], 0.5))
+	var spots := []
+	for place in places:
+		var middle: Vector3 = place[0]
+		var radius: float = place[1]
+		var count := clampi(roundi(radius * radius * 205.0), 9, 120)
+		for i in count:
+			var y := 1.0 - 1.75 * (i + 0.5) / count
+			var a := i * 2.39996 + random.randf_range(-0.25, 0.25)
+			var flat := sqrt(maxf(0.0, 1.0 - y * y))
+			var out := Vector3(cos(a) * flat, y, sin(a) * flat)
+			spots.append([frame * (middle + out * (radius - 0.12 + random.randf_range(-0.03, 0.03))), random.randf_range(0.78, 1.0), frame * middle])
+		var shape := SphereMesh.new()
+		shape.radius = maxf(radius - 0.1, 0.08)
+		shape.height = shape.radius * 2.0
+		shape.radial_segments = 10
+		shape.rings = 5
+		mesh(shape, middle, body)
+	w._clusters(spots, 0.4, w._sprig_material(colors, 0.4, 4, 3, 34, seed_value % 2), random)
+
+## A cloud-pruned tree about `height` tall: a crooked stem and three to five balls, the biggest lowest; its
+## balls go to `into` for one call of balls().
+func cloud_tree(at: Vector3, height: float, seed_value: int, into: Array) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var count := 3 + seed_value % 3
+	var before := at
+	for k in count:
+		var t := (k + 0.5) / count
+		var radius := height * lerpf(0.29, 0.17, t) * random.randf_range(0.92, 1.08)
+		var a := random.randf() * TAU
+		var off := height * (0.15 if k % 2 == 0 else 0.2) * (1.0 if k < count - 1 else 0.3)
+		var middle := at + Vector3(cos(a) * off, lerpf(height * 0.27, height - radius, t * 1.12 - 0.06), sin(a) * off)
+		rod(before, middle, 0.04 * (1.0 - t * 0.5), Color("5f5546"))
+		into.append([middle, radius])
+		before = Vector3(at.x, middle.y, at.z).lerp(middle, 0.4)
+
+## Bougainvilleas, each [foot, size]: a few thin arching twigs, thin leaves along them and bright bracts at
+## their ends, small leaves trailing over the edge of what they stand in. One draw for the leaves, one for
+## the bracts.
+func bougainvilleas(places: Array, seed_value: int) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var leaves := []
+	var bracts := []
+	for place in places:
+		var at: Vector3 = place[0]
+		var size: float = place[1]
+		var heart := frame * (at + Vector3(0, size * 0.1, 0))
+		var twigs := 7
+		for k in twigs:
+			var a := TAU * k / twigs + random.randf_range(-0.4, 0.4)
+			var out := Vector3(cos(a), 0, sin(a)) * size
+			var p1 := at + out * 0.12 + Vector3(0, size * random.randf_range(0.28, 0.42), 0)
+			var p2 := p1 + out * random.randf_range(0.14, 0.26) + Vector3(0, size * random.randf_range(0.16, 0.42), 0)
+			var p3 := p2 + out * random.randf_range(0.16, 0.3) + Vector3(0, size * random.randf_range(-0.2, 0.08), 0)
+			var points: Array[Vector3] = [frame * at, frame * p1, frame * p2, frame * p3]
+			var radii: Array[float] = [0.022 * size, 0.016 * size, 0.01 * size, 0.005 * size]
+			w._limb(tool, points, radii, 5)
+			for spot in [p1, p1.lerp(p2, 0.5), p2, p2.lerp(p3, 0.5)]:
+				leaves.append([frame * (spot + Vector3(random.randf_range(-0.05, 0.05), 0.02, random.randf_range(-0.05, 0.05))), random.randf_range(0.6, 0.95), heart])
+			if k % 3 < 2:
+				for spot in [p2.lerp(p3, 0.35), p3]:
+					bracts.append([frame * spot, random.randf_range(0.55, 0.95), heart])
+		for k in 14:
+			var a := TAU * k / 14.0 + random.randf_range(-0.2, 0.2)
+			var out := Vector3(cos(a), 0, sin(a)) * size * random.randf_range(0.42, 0.54)
+			leaves.append([frame * (at + out + Vector3(0, random.randf_range(-0.16, 0.05) * size, 0)), random.randf_range(0.6, 0.9), heart])
+	mesh(w.commit(tool), Vector3.ZERO, w.material("plain", Color("6d5a45"))).transform = Transform3D.IDENTITY
+	w._clusters(leaves, 0.36, w._sprig_material(VINE_GREENS, 0.36, 3, 3, 20), random)
+	w._clusters(bracts, 0.34, w._sprig_material(PINKS, 0.34, 3, 3, 17, 1), random)
+
+## Clumps of slender palms (arecas, MacArthur palms), each [foot, height]: ringed stems leaning out of one
+## foot, each under a few arching fronds of its own. Stems one mesh, fronds one draw.
+func clump_palms(places: Array, seed_value: int, colors: Array[Color] = ARECA_GREENS, stem := Color("a7a045"), stems := 6) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fronds: Array = []
+	for place in places:
+		var at: Vector3 = place[0]
+		var height: float = place[1]
+		for s in stems:
+			var a := TAU * s / stems + random.randf_range(-0.35, 0.35)
+			var out := Vector3(cos(a), 0, sin(a))
+			var tall := height * (random.randf_range(0.22, 0.4) if s % 2 else random.randf_range(0.46, 0.6))
+			var foot := at + out * random.randf_range(0.03, 0.09) * sqrt(height)
+			var tip := foot + out * tall * random.randf_range(0.1, 0.24) + Vector3(0, tall, 0)
+			var thick := 0.016 + height * 0.007
+			var rings := maxi(2, roundi(tall / 0.24))
+			for k in rings:
+				_tube(tool, foot.lerp(tip, float(k) / rings), foot.lerp(tip, float(k + 1) / rings), thick * 1.12, thick * 0.92, stem.darkened(0.32), stem)
+			var crown := tip + (tip - foot).normalized() * height * 0.09
+			_tube(tool, tip, crown, thick * 1.35, thick * 0.6, colors[2], colors[3])
+			var long := random.randf_range(0.115, 0.15) * height / (1.0 + height * 0.06) + 0.12
+			for k in 6:
+				var t := k / 5.0
+				var tilt := lerpf(0.95, -0.4, pow(t, 0.85)) + random.randf_range(-0.12, 0.12)
+				# (more of them out over the clump's side than back into its middle)
+				var way := a + (k * 2.39996 if k % 2 == 0 else random.randf_range(-1.1, 1.1))
+				var basis := Basis(Vector3.UP, PI / 2.0 - way) * Basis(Vector3.RIGHT, -tilt) * Basis(Vector3.BACK, random.randf_range(-0.4, 0.4))
+				fronds.append([frame * Transform3D(basis.scaled(Vector3.ONE * long * random.randf_range(0.88, 1.12)), crown), Vector3(0, -height * 0.18, 0)])
+	mesh(w.commit(tool), Vector3.ZERO, _tinted()).name = "PalmStems"
+	_crowns(fronds, colors)
+
 const FROND := Vector2(1.3, 3.7) ## a frond's drawn width and length
 
 ## Royal palms, each [foot, height]: a straight ringed trunk, dark with moss below and pale above, wound
@@ -821,10 +959,20 @@ func royal_palms(places: Array, seed_value: int, rope := true) -> void:
 			var basis := Basis(Vector3.UP, k * 2.39996 + random.randf_range(-0.2, 0.2)) * Basis(Vector3.RIGHT, -tilt)
 			basis = basis * Basis(Vector3.BACK, random.randf_range(-0.35, 0.35))
 			fronds.append([frame * Transform3D(basis.scaled(Vector3.ONE * random.randf_range(0.86, 1.08) * clampf(height / 10.0, 0.7, 1.1)), crown), Vector3(0, -0.9, 0)])
-	var made: StandardMaterial3D = w.material("plain", Color.WHITE).duplicate()
-	made.vertex_color_use_as_albedo = true
-	made.vertex_color_is_srgb = true
-	mesh(w.commit(tool), Vector3.ZERO, made).name = "PalmTrunks"
+	mesh(w.commit(tool), Vector3.ZERO, _tinted()).name = "PalmTrunks"
+	_crowns(fronds, PALM_GREENS)
+
+## A plain material in the mesh's own vertex colours.
+func _tinted() -> StandardMaterial3D:
+	if not w._materials.has("tinted"):
+		var made: StandardMaterial3D = w.material("plain", Color.WHITE).duplicate()
+		made.vertex_color_use_as_albedo = true
+		made.vertex_color_is_srgb = true
+		w._materials["tinted"] = made
+	return w._materials["tinted"]
+
+## Fronds, each [transform, to the crown's middle], as one draw.
+func _crowns(fronds: Array, colors: Array[Color]) -> void:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_custom_data = true
@@ -836,7 +984,7 @@ func royal_palms(places: Array, seed_value: int, rope := true) -> void:
 		multi.set_instance_custom_data(i, Color(to.x, to.y, to.z, 1.0))
 	var crowns := MultiMeshInstance3D.new()
 	crowns.multimesh = multi
-	crowns.material_override = _frond_material()
+	crowns.material_override = _frond_material(colors)
 	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	w.root.add_child(crowns)
 
@@ -906,9 +1054,10 @@ func _frond_mesh() -> ArrayMesh:
 		w._cluster_meshes["frond"] = w.commit(tool)
 	return w._cluster_meshes["frond"]
 
-func _frond_material() -> ShaderMaterial:
-	if w._sprigs.has("frond"):
-		return w._sprigs["frond"]
+func _frond_material(colors: Array[Color] = PALM_GREENS) -> ShaderMaterial:
+	var key := "frond" + colors[2].to_html()
+	if w._sprigs.has(key):
+		return w._sprigs[key]
 	var wide := roundi(FROND.x * w.SPRITE_TEXELS)
 	var tall := roundi(FROND.y * w.SPRITE_TEXELS)
 	var image := Image.create(wide, tall, false, Image.FORMAT_RGBA8)
@@ -927,7 +1076,7 @@ func _frond_material() -> ShaderMaterial:
 				var s := step / reach
 				var x: int = wide / 2 + side * step
 				var up := y + roundi(step * 0.62 - s * s * reach * 0.12)
-				var shade: Color = PALM_GREENS[clampi(tone + (1 if s > 0.6 else 0) - (1 if s < 0.2 else 0), 0, 4)]
+				var shade: Color = colors[clampi(tone + (1 if s > 0.6 else 0) - (1 if s < 0.2 else 0), 0, 4)]
 				for thick in (2 if s < 0.8 else 1):
 					var row := tall - 1 - up - thick
 					if x >= 0 and x < wide and row >= 0:
@@ -942,7 +1091,7 @@ func _frond_material() -> ShaderMaterial:
 	made.set_shader_parameter("roundness", 0.6)
 	made.set_shader_parameter("edge_fade", Vector2(-1.0, -2.0)) # (a frond is a shape of its own: never faded)
 	made.set_shader_parameter("sway", 0.07)
-	w._sprigs["frond"] = made
+	w._sprigs[key] = made
 	return made
 
 # --- Water ------------------------------------------------------------------------------------
