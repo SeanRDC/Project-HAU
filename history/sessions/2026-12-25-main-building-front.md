@@ -1,6 +1,6 @@
 # 2026-12-25: the Main Building's front and grounds brought to the campus standard
 
-**Who:** Sean, with Claude Code. Waiting for Sean's review, on branch `polish-main-building` (not pushed).
+**Who:** Sean, with Claude Code. Sean had it pushed to `main` on 2026-12-26.
 
 ## What was asked
 
@@ -58,5 +58,6 @@
 
 ## Next session: start here
 
-Sean's review of the pairs. After it, nothing is decided: the Main Building's inside, the Student Center, PGN or
-MGN are the old areas beside the finished ones.
+**Ask Sean which area is next**; nothing is decided. The Main Building's inside, the Student Center, PGN and MGN
+are the old areas beside the finished ones. The same way as before: a branch, photos, before pictures, part by part
+from the kit, after pictures, frame rates, then stop for review.

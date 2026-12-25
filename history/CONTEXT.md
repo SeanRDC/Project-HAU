@@ -1,6 +1,6 @@
 # Project Context
 
-**Graphics polish, step 4: the Main Building's front and grounds, 2026-12-25.** The outside of `areas/djdn.gd` rebuilt from its photos to the campus standard: the wings, pavilion, porch, portico and steps, the drive, forecourt and bays, the garden, its lamps and the lit walls at night. The porch reaches 1.6 m further out than before. Inside (lobby, courtyard, galleries) is still the old look, so `djdn` stays in `BEFORE_STANDARD`. **On branch `polish-main-building`, waiting for Sean's review; not pushed.** See `sessions/2026-12-25-main-building-front.md`.
+**Graphics polish, step 4: the Main Building's front and grounds, 2026-12-25.** The outside of `areas/djdn.gd` rebuilt from its photos to the campus standard: the wings, pavilion, porch, portico and steps, the drive, forecourt and bays, the garden, its lamps and the lit walls at night. The porch reaches 1.6 m further out than before. Inside (lobby, courtyard, galleries) is still the old look, so `djdn` stays in `BEFORE_STANDARD`. On `main` (Sean, 2026-12-26). **The next area is not chosen yet.** See `sessions/2026-12-25-main-building-front.md`.
 
 **Graphics polish, step 3: HAU Boulevard, 2026-12-25.** `areas/middle_road.gd` rebuilt from its photos to the campus standard, with the angel fountain's basin and plinth (the statue is unchanged); on `main`. See `sessions/2026-12-25-boulevard-polish.md`.
 
