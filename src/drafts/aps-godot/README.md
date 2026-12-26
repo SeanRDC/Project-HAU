@@ -23,8 +23,9 @@ built yet is a reserved plot, and a building is merged on its plot as
 - **MGN** from outside, walkable up to the turnstile, and **HAU Boulevard** (the
   middle road) between PGN and the Main Building out to the angel fountain.
 - **The Student Center**, the open arcade along the Main Building beside the
-  boulevard: Cafe Juan's front, the courtyard gate, study tables, the BDO ATM, and
-  a brick apron at its west end out to the fountain.
+  boulevard, from its photos: the floor of terracotta circles, Cafe Juan behind its glass, the
+  courtyard gate, study desks, the BDO ATM, and a brick apron with a vine arch at its west
+  end out to the fountain.
 - **The Main Building (DJDN)**, from the photos: its symmetric front with the portico,
   the terrazzo steps, the drive, the empty grass-paved parking and the garden (its walls lit from
   the lawn at night); walk in through the doors to the lobby
@@ -210,7 +211,7 @@ because their kernel grows with zoom.
 | `areas/side_gate.gd` | The side gate: the flag circle, the walk, the lawns and parking beside it, the gatehouse, the colonnade, the pavilions, the fence, the car gate, the guardhouse and the angel; the fence's frame and the gate view |
 | `areas/epiphany.gd` | The Epiphany of Angels: the road with its seal, the curb walks, the eight angels, benches and lamps; the Sto. Rosario Gate and street fence; the north covered walk and pavilion; the Main Gate covered walk, the avenue fence, the swing and Guardian Angel gates, the crossing and the steps from the side gate; its camera (north with a cut, west at the gate) |
 | `areas/rotonda.gd` | Rotonda 2, the fountain plaza by SFJ: the round drive with its star and rings, the lawn, the pool with its bowl and jets, the bollards and lamps; the apron to the Epiphany's road and the flag circle's west flight down to it |
-| `areas/student_center.gd` | The Student Center, the open arcade between the boulevard and the Main Building: the planter and rail (open at the crossings), the cream posts and the roof (it fades while you are under it), Cafe Juan's windows and doorway, the courtyard gate, the offices, the study tables, the ATM and cafe tables at the west end, the brick apron out to the fountain, the lawn at the east end. Its camera weights |
+| `areas/student_center.gd` | The Student Center, the open arcade between the boulevard and the Main Building: the planter of lady palms and rail (open at the crossings), the cream posts and the sheet roof with its vault (they fade while you are under it), Cafe Juan's glass, room, steps and carved sign, the courtyard gate, the offices, the study desks, the ATM and iron tables at the west end, the brick apron with its vine arch out to the fountain, the lawn at the east end. Its camera weights and fade groups |
 | `areas/pgn.gd` | The Peter G. Nepomuceno Building: the tall white L along the boulevard and beside APS, its dark ground floor, nine banded floors with blue windows and grey louvres, the stair screen, the gold name, the box on the roof, the blue glass stair tower and the paver lane with potted trees along its west end |
 | `areas/formation.gd` | The Sister Josefina G. Nepomuceno Formation Center, facing the east road behind the chapel: the colonnade under the steel name, two window floors, the roof canopy, the stair tower with its green strips, the curved wings, the drop-off round the tree island (with the bell post, the RESERVED CMO GUEST-PRIEST board and a rock at its north end), the north lawn's kiosk, the lawn-side sidewalk round the bend and down the road, and its camera view |
 | `areas/aero.gd` | Aero Hall, between SJH and the gym: the navy corrugated hall in front of the gym's south end (gabled front block with the HAU seal, windows with aircon units, the NO PARKING sign, a planter), the signs on the concrete, and the yard behind the green wall with the skip, bins and shelter |

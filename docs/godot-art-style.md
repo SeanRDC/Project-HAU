@@ -44,7 +44,7 @@ Files:
 | `areas/hallway.gd` | The APS ground-floor hallway, the bust and the campus map, and its cutaway zone |
 | `areas/sjh.gd` | St. Joseph Hall under its own pivot (facing north), set back 12 m (`SETBACK`) from its OSM outline to match the team's map and leave room for its front, and 2 m east of it (`EAST_SHIFT`) so the drive to MGN is ~4.7 m wide as in the photos; its raised ground floor (the walkway on a plinth; in front, along the whole building, grass with shrubs and bamboo at 0.5 m from the plinth to a low stone wall at the kerb (the front row of cars parks against it), and through it the brown paver sidewalk winding from side to side and sloping to the ground at both ends; at the centre tower the long stair out to the kerb: the steps up to the elevator lobby across the tower, a deep brown landing where the sidewalk meets it, the flight down between its handrails with grass and shrubs either side, and a planter box; clad piers, bar tables and bins, the diamond-tiled floor), the west end (the passage through the terracotta block and its steps, the ramp, the yard, the lane to MGN under the bridge), the Mary statue (a square white pedestal with a moulded cap and the black plaque, a white rose with a blush-pink heart on her chest, a pale-blue mantle) on one big lawn behind a rounded yellow-painted kerb (`lawn()`), the concrete drive off the road's bend round it along MGN's garden into the lane (`DRIVE`, ~4.4 m), and two rows of parked cars (by the chapel, and in front of SJH); the back from the rear photos (`assets/SJH BUILDING/rear/`) and the lane behind it, reached round the east end |
 | `areas/mgn.gd` | The Mamerto G. Nepomuceno Building from outside, under its own pivot (facing east onto the west road): the open-corridor long block, the box-window wing over the entrance and open stair, the north block, the south wing with its service block and roof tank (its front flush with the long block's, ~9 m from SJH under the bridge, which joins the two buildings' third floors and rises 0.5 m to SJH's taller storeys), the raised garden in front, running on past the south wing, with the brown paver walk from the drive opposite the Mary statue angled north in to the corridor (`WALK_X`, `WALK_SLANT` 3 m), the garden split into two beds either side of it (grass wedges filling the slant), the walk sunk between their white-kerbed faces and rising from the drive's level to the corridor floor (`WALK_Y`), the north entrance on the north block's road face (a raised forecourt of pale grey squares in dark grout bands at 0.25 m behind a white kerb, under the overhang on two pillars, a grated drain, bins and potted plants; red octagon pavers beside it to the boulevard's covered walkway, running on over the west road's sidewalk to the boulevard's corner, where the kerb curves into the south lane (`MiddleRoad.CORNER_R` 2.5 m, painted yellow)); walkable up to the turnstile |
-| `areas/student_center.gd` | The Student Center: the open arcade between the boulevard's south covered walkway and the Main Building, its planter and rail (open at the crossings), posts, roof (a fade group), Cafe Juan's front, the courtyard gate, the offices, the tables, the ATM end, the brick apron past its west end and the lawn at its east end; its camera weights (`view_for`, `covered_for`) |
+| `areas/student_center.gd` | The Student Center: the open arcade between the boulevard's south covered walkway and the Main Building, all from the campus kit: the floor, the planter of lady palms, the posts and pipes, the sheet roof with the vault over Cafe Juan's door, the cafe (its glass, the room behind it, the steps and carved sign), the courtyard gate, the offices, the study desks, the west end, the brick apron with its vine arch and garden fence, the lawn at its east end; its camera weights (`view_for`, `covered_for`) and its fade groups (`ROOF_GROUP`, `FRONT_GROUP`, `FADES`) |
 | `areas/djdn.gd` | The Main Building (DJDN), from `assets/MAIN BUILDINGS DJDN/`: the front (`_front`, `_pavilion`, `_porch`, `_portico`, `_steps`: two storeys of sash pairs between cornices, the pavilion 2.5 m proud with its attic, four Ionic columns, terrazzo steps), the drive, the forecourt and the empty bays (their edge slopes up from the drive over `RAMP`, no kerb), the garden with its lamps (`LAMPS`, `LANTERNS`) and the floodlights on the walls at night, all from the campus kit; inside, still in the old look, the lobby, the courtyard (stage, theatre front, masts, glass roof), the galleries on both storeys, the three stairs and the mezzanine; its storeys (`floors`, `floor_at`), its views (`front_for`, `inside_for`, `width_cap`, `focus_lift`) and its fade groups |
 | `areas/side_gate.gd` | The side entrance, all from the campus kit. The flag circle: a grass bank with a low kerb (yellow by the steps) up to a round plaza of pale and dark washed stone, white cobble rings and an eight-point star of ground cover, the flag on its granite pedestal, six yellow and black posts on chains, clipped hedges, royal palms wound with rope; four flights of washed-stone steps between sloped cheeks. The walk to the gate: diamonds of pale stone in dark bands with a white stone at each crossing, slab benches, bollard lights, low iron fences. The gatehouse (white piers, the band with its words, stepped cornice, glass pyramid in a diagonal lattice, turnstiles, iron gates), the colonnade and its two clay-roofed pavilions, the street fence, the car gate, the guardhouse, the empty parking, the bronze angel (a stand-in, one of the Epiphany's figures, until there are photos). The fence's frame (`fence_local`, `fence_world`), the gate view (`view_for`, `GATE_TURNS`, at least `GATE_BACK` 46 m back so the palms stay whole), its haze (`HAZE_LZ`) and its fade groups (`FADES`: palms another view would slice, the colonnade's inner row while the student is under it) |
 | `areas/epiphany.gd` | The Epiphany of Angels, from `assets/epiphany of angels/` and the gate's photos, square to the grid (axis z 86, `AXIS`): the road of dark octagon pavers (`octagon_grey`) from the Sto. Rosario fence (x -261, `WEST`) to the road by Rotonda 2 (x -213.5, `EAST`), pairs of white diamonds along its bands, the seal near the gate (`_seal_texture`, its top to the gate so it reads upright in the gate view); raised curb walks of pebble-wash slabs with ochre panels; the lawns with eight stone angels on panelled pedestals (four a side, sculpted in Blender, see "Statues from Blender"), carved benches on paved beds, rust-brown crook lamps, fluted urns; the Sto. Rosario Gate: carved piers (`_carving`, one relief surface of 2.8 cm steps built from little hills, shared by every pier) with lantern clusters, the double gate's leaves sweeping up to the middle, wings and pedestrian gates (`_curved_iron`, square bars), the street fence, papal flags, the dark LED board; north the bed of heliconias and the covered walk with its pavilion, both under low roofs of old red-brown sheets (`sheet`); south the spreading trees, wild bushes, the fallen trunk, the Memorare stone, the path, the planted gutter along the road by Rotonda 2, and the Main Gate covered walk along the avenue fence; the black swing gate, the Guardian Angel car gate, the hatched crossing and four yellow-nosed steps up to the side gate colonnade's west pavilion. Its camera: facing north with everything nearer than `cut_z` cut away (`view_for`), turning west to the gate near the street end (`west_for`). No cars |
@@ -103,7 +103,7 @@ The look is **Until Then-inspired**: crisp pixel art in a real 3D space.
 ## The campus standard
 
 The Epiphany of Angels set the look (approved by Sean, 2026-12-24), Rotonda 2, the side entrance,
-HAU Boulevard and the Main Building's front follow it, and **every further area, change or repair does too**. A new area is built this way from the
+HAU Boulevard, the Main Building's front and the Student Center follow it, and **every further area, change or repair does too**. A new area is built this way from the
 start; an older one is brought to it when it is next worked on.
 
 1. **Build from the campus kit** (`campus_kit.gd`): `const Kit := preload("res://campus_kit.gd")`, then
@@ -120,7 +120,7 @@ start; an older one is brought to it when it is next worked on.
    | Fences and gates | `pier`, `iron_line`, `curved_iron`, `chain`, `picket_fence` (low, for gardens) |
    | Things standing about | `bowl_urn` and `vase_urn` (carved stone), `bowl_pot` (terracotta), `slab_bench`, `bollard`, `swan_lamp`, `scroll_lamp` and `lantern_post` (their lights are in `world.lamps`), `lantern` (the old glass one, to hang), `steel_pole`, `bins`, `flag` |
    | Clipped plants | `hedges` in the photos' colours (`HEDGE_GREENS`, `RED_TIPS`, `LIME`), `clipped_tree` (`WHITE_TOPS`), `balls` and `cloud_tree` (balls on one stem), `cones` (small conifers), `ground_cover` |
-   | Trees and wild plants | `royal_palms`, `young_palms` (short stems, for beds under windows), `clump_palms` (arecas, MacArthur palms), `bougainvilleas`; `_strap_bed` in `TI_REDS` for ti plants; in `world.gd` `_spreading_tree`, `_bush`, `_strap_bed` |
+   | Trees and wild plants | `royal_palms`, `young_palms` (short stems, for beds under windows), `clump_palms` (arecas, MacArthur palms), `lady_palms` (fans on thin canes, for planters and pots), `bougainvilleas`; `_strap_bed` in `TI_REDS` for ti plants; in `world.gd` `_spreading_tree`, `_bush`, `_strap_bed` |
    | Lawns | `w.worn("lawn", Color("dcebb4"))` with `tufts` at the edges and fallen leaves (`_litter`) |
    | Water | `water`, `jets` (foaming columns) and `streams` (thin arcs) |
 
@@ -221,23 +221,24 @@ start; an older one is brought to it when it is next worked on.
   the Main Building's (z 88.4), x −156.2..−89.6 (the last 5 m of the plot, to MGN, are a
   lawn with a tree). Across it: a red tiled planter of lady palms 79.9..80.6 with a steel
   rail on its inner edge, open at the boulevard's three western crossings (the
-  boulevard's own south planter opens there too, tiled through); slim cream double posts
-  on z 80.75 every 6.4 m (orange and cream downpipes on every other pair); the floor
-  (`circles`, 0.12, one low step up from the walkway's tiles) to the back wall's face at
-  z 88.0; a flat roof whose ceiling (3.3) is white 60 cm tiles with fans, light panels and
-  three dark grey beams (one carries a TV). Along the back wall, the Main Building's
-  ground floor in cream (`#f4e6bf`) over a maroon dado: from the west, the BDO ATM and a
-  water dispenser, Cafe Juan's seven tall windows in warm glass (`#a3825f`, glowing at
-  night) between cream piers under a dark corrugated fascia sloping up to the ceiling,
-  its doorway at x −119.5..−115.1 under the carved sign with potted arecas beside it,
-  the courtyard gate at −107.1..−104.1 (where the courtyard crossing comes in), then
-  office windows behind iron grilles, grey lockers and stacked black chairs. White study
-  tables with dividers run along the wall (z 86.6, chairs at 85.8), leaving a 4 m walk
-  by the planter; the drinking fountain and the steel sink stand by the rail; iron cafe
-  tables and red-based benches at the west end. Past the west end a herringbone-brick
-  apron (−0.04) runs to x −166 and down beside the walks' end to the fountain's round
-  apron, cut round it with a kerb on the arc, hedged on its outer edges, with a granite
-  bench and a shade tree. Cafe Juan is a facade only.
+  boulevard's own south planter opens there too, tiled through); slim cream posts with
+  their drain pipes on z 80.75 every 6.4 m; the floor (`circles` between plain red borders,
+  0.12, one low step up from the walkway's tiles) to the back wall's face at z 88.0; a
+  low roof of old white sheets (the ceiling, 3.3, is white 60 cm tiles with fans and light
+  panels), broken by an arched one on trusses over Cafe Juan's door (`VAULT`). The back
+  wall is the Main Building's ground floor in cream over a red tiled dado (to `DADO` 0.86).
+  Going west along it: grilled office windows, lockers, the courtyard gate at
+  −107.1..−104.1 (where the courtyard crossing comes in), Cafe Juan's steps and carved
+  sign at −119.5..−115.1 with potted arecas beside them, its three bays of glass with
+  the room behind (wood wall, shelves, high tables, bulbs on brass arms; back to
+  `CAFE_BACK` 91.6 in the Main Building's north wing), stacked black chairs, a fire
+  cabinet, pigeonholes under glass-block vents, a closet, more grilled windows, the teal
+  screen, the BDO machine and the water dispenser. Study desks with dividers run
+  along the wall (z 86.6) with white monobloc chairs; iron cafe tables and a red bench at
+  the west end. Past it a herringbone-brick apron (−0.04) with a ring of dark pavers runs
+  to x −166 and down to the fountain's round apron: a shade tree, the vine arch, iron
+  chairs, clipped hedges on its outer edges, and the Main Building's garden fence with
+  its urns at the back. **There are no photos east of the courtyard gate: that part is a guess.**
 - **Local frames:** a wing that is not aligned with the frontage is built in its
   own straight coordinates under a turned `Node3D` (see `CanteenWing` in
   `world.gd` and `canteen_local()` / `canteen_world()`). Collision for it is
@@ -362,7 +363,7 @@ fixed seed (`61015 + kind.hash()`), so every machine gets identical pixels.
 | sheet | 2.0 | `#8d6152` | old painted roof sheets: a raised rib every 25 cm down the slope, laps across, bleached and rusty patches (the Epiphany's covered walks) |
 | bark | 1.4 | `#77685a` | broken upright ridges of grey-brown bark, dark cracks, a few pale scales (spreading trees) |
 | herringbone | 1.6 | `#5f5c55` | dark grey concrete pavers 20 x 10 cm in a herringbone (16 x 8 px, turned alternately along the diagonals), five weathered tones, mossy joints (Sacred Heart's square) |
-| circles | 1.8 | `#a4523b` | small terracotta tiles in rows of overlapping circles 0.9 m across (each three bands, dark, light, dark, every row half a circle over the last), grout every 11 cm (the Student Center's floor) |
+| circles | 2.6 | `#a4523b` | small terracotta tiles in chains of circles 1.1 m across, each lying over the last (a dark middle, a wide pale ring, a dark rim): two chains, then a band of small dark squares. Drawn half as big again as the real ones, since smaller rings run together into streaks at the game's low angle (the Student Center's floor) |
 
 To add a kind: add it to `TILE_METRES`, `PALETTE` and a `match` branch in
 `_texture()`. Keep grain low (2–9/255). Keep colours slightly desaturated and
@@ -604,7 +605,8 @@ Night lights (in `world.lamps`, visible only at night):
 - Canopy strips: omni `#ffcf92`, 0.55, reach 4.6, plus emissive strips (also the
   Student Center's ceiling, one at every other light panel).
 - Student Center daylight fill, on at every hour while the student is under its roof:
-  omni `#fff1dc`, 0.8, reach 7, attenuation 1.2 (the gym's inside lights).
+  omni `#fff1dc`, 0.95, reach 7, attenuation 1.2 (the gym's inside lights, a little stronger), and with it
+  four lamps in Cafe Juan's room, omni `#ffb566`, 1.5, reach 3.9.
 - Omni attenuation is 1.4 everywhere.
 
 New areas use these presets as they are. Add new light types to this table
@@ -1117,9 +1119,11 @@ the world's sprites:
   like `covered`): the near plane cuts at `StudentCenter.CUT_OFFSET` in front of the
   arcade's middle (z 81.3 at chest height, so the posts, rail and planter fall away), the
   ceiling is 3.3, and the top band closes at the back wall (`BAND_BACK`), not just behind
-  the middle, so the whole wall shows. The roof is a fade group (`StudentCenterRoof`):
-  inside it fades out and keeps its shadow, and the daylight fill (`StudentCenterLights`)
-  comes on. Walking through an opening from the boulevard's walkway, the corridor's
+  the middle, so the whole wall shows. The roof (`StudentCenterRoof`) and what stands along
+  the front (`FRONT_GROUP`: the posts, pipes, rail, planter palms and the bench's back) are fade
+  groups: inside they fade out and keep their shadows, and the daylight fill
+  (`StudentCenterLights`) comes on. On the brick apron the vine arch (`StudentCenter.FADES`)
+  fades for a student within the 8 m behind it. Walking through an opening from the boulevard's walkway, the corridor's
   middle, cut, ceiling and band blend by the two weights, so the camera glides across.
   `--view=student-center` starts by Cafe Juan's door; F1 has it and the west end.
 - **Interiors (cutaway):** walking into a covered space like the APS hallway
@@ -1256,7 +1260,9 @@ Build an interior the same way:
   foot), so the theatre's front and its frieze read over the student. The glass roof
   (`DjdnGlassRoof`) fades while inside; its glass casts no shadow, its steel does. In
   the passage from the Student Center's courtyard gate the north wing's rooms west of
-  and over it fade (`DjdnNorthWingWest`). The Main Building's windows sit fully proud
+  and over it fade (`DjdnNorthWingWest`). Cafe Juan's room is a hole in that wing, so the wing is
+  built twice: open (`WING_OPEN`) for the arcade, solid (`WING_SOLID`) while the camera is inside the
+  building, whose cut would slice the hole open; the room (`StudentCenter.CAFE_GROUP`) hides with it. The Main Building's windows sit fully proud
   of their walls (`_window`), so a wing seen in section never shows them inside it.
   Upstairs (`UPPER_Y` 5.3) is a ring: both upper galleries, the upper corridor over
   the arcade and the lobby's mezzanine (west and south arms). Three stairs
