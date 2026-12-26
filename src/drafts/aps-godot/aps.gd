@@ -1719,8 +1719,8 @@ func _collect_cutaways() -> void:
 	# and its front block's rooms while the student is inside (those two are under the building).
 	_arcade_lights = scene.find_child(StudentCenter.LIGHTS_GROUP, false, false)
 	_djdn_lights = scene.find_child(Djdn.LIGHTS_GROUP, false, false)
-	for group in [MiddleRoad.NORTH_GROUP, MiddleRoad.SOUTH_GROUP, StudentCenter.ROOF_GROUP, CoveredCourt.ROOF_GROUP, SacredHeart.WALK_ROOF,
-			Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S] + Epiphany.FADES + SideGate.FADES:
+	for group in [MiddleRoad.NORTH_GROUP, MiddleRoad.SOUTH_GROUP, StudentCenter.ROOF_GROUP, StudentCenter.FRONT_GROUP, CoveredCourt.ROOF_GROUP, SacredHeart.WALK_ROOF,
+			Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S] + Epiphany.FADES + SideGate.FADES + StudentCenter.FADES:
 		var items := []
 		var stack: Array[Node] = [scene.find_child(group, group.begins_with("Djdn") or group in Epiphany.FADES or group in SideGate.FADES, false)]
 		while not stack.is_empty():
@@ -1744,7 +1744,7 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 		var hidden: bool
 		if cut["name"] == MiddleRoad.NORTH_GROUP or cut["name"] == MiddleRoad.SOUTH_GROUP:
 			hidden = on_middle and facing_south == (cut["name"] == MiddleRoad.NORTH_GROUP)
-		elif cut["name"] == StudentCenter.ROOF_GROUP:
+		elif cut["name"] == StudentCenter.ROOF_GROUP or cut["name"] == StudentCenter.FRONT_GROUP:
 			hidden = under_arcade
 		elif cut["name"] == CoveredCourt.ROOF_GROUP:
 			hidden = CoveredCourt.under_roof(student.position.x, student.position.z)
@@ -1752,6 +1752,8 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 			hidden = SacredHeart.in_walk(student.position.x, student.position.z)
 		elif cut["name"] in Epiphany.FADES:
 			hidden = Epiphany.roof_hidden(cut["name"], student.position.x, student.position.z)
+		elif cut["name"] in StudentCenter.FADES:
+			hidden = StudentCenter.roof_hidden(cut["name"], student.position.x, student.position.z)
 		elif cut["name"] in SideGate.FADES:
 			hidden = SideGate.roof_hidden(cut["name"], student.position.x, student.position.z, djdn_front > 0.5)
 		elif cut["name"] in [Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S]:

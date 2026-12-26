@@ -32,7 +32,7 @@ const IRON := Color("1f2022")
 ## every other file in areas/ to it (`off_standard`): take an area off this list when it is redone, never
 ## add one.
 const BEFORE_STANDARD: Array[String] = ["aero", "beside_aps", "chapel", "chapel_south", "court", "djdn", "formation", "gym",
-	"gym_interior", "hallway", "mgn", "pgn", "plots", "sh", "sjh", "student_center"]
+	"gym_interior", "hallway", "mgn", "pgn", "plots", "sh", "sjh"]
 ## world.gd's plants from before it, and what to use now.
 const OLD_PARTS := {"_tree": "_spreading_tree or royal_palms", "_shrub": "_bush, hedges or clipped_tree", "_cards": "tufts or ground_cover"}
 
