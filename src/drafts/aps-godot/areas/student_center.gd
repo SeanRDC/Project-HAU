@@ -761,19 +761,24 @@ func _desks() -> void:
 			x -= TABLE
 			k += 1
 
-## A thing or two on some of the desks: a bag, a laptop, paper, a tumbler.
+## What is left on the desks, one letter a desk from the east end: a bag, a laptop, paper on a book, a tumbler.
+const LEFT := "b-lt--p-b--tl-p--bt-l--pb-l-t"
+
 func _left_behind(at: Vector3, k: int) -> void:
-	match k % 6:
-		1:
-			kit.piece(Vector3(0.32, 0.36, 0.2), at + Vector3(0.28, 0.18, 0.12), _plain("23252b"), 0.2)
-			kit.piece(Vector3(0.22, 0.16, 0.05), at + Vector3(0.26, 0.13, 0.0), _plain("30333b"), 0.2)
-		2:
-			kit.piece(Vector3(0.34, 0.015, 0.24), at + Vector3(-0.1, 0.01, -0.02), _plain("a9adb0"))
-			kit.piece(Vector3(0.34, 0.22, 0.012), at + Vector3(-0.1, 0.12, 0.13), _plain("3c4148"))
-		4:
-			kit.piece(Vector3(0.21, 0.008, 0.29), at + Vector3(0.05, 0.004, -0.05), _plain("fbfaf4"), 0.25)
-			kit.piece(Vector3(0.19, 0.03, 0.26), at + Vector3(-0.28, 0.015, 0.0), _plain("3f6a8c"), -0.15)
-			kit.cylinder(0.04, 0.2, at + Vector3(0.42, 0.1, 0.12), _plain("dc9aa6"), 8)
+	var off := fmod(k * 0.37, 0.44) - 0.22
+	var turn := fmod(k * 0.71, 0.6) - 0.3
+	match LEFT[k % LEFT.length()]:
+		"b":
+			kit.piece(Vector3(0.32, 0.36, 0.2), at + Vector3(off, 0.18, 0.12), _plain(["23252b", "5b2230", "2c3f57"][k % 3]), turn)
+			kit.piece(Vector3(0.22, 0.16, 0.05), at + Vector3(off, 0.13, 0.12) + Vector3(-sin(turn), 0, -cos(turn)) * 0.12, _plain(["30333b", "6d2c3b", "38506d"][k % 3]), turn)
+		"l":
+			kit.piece(Vector3(0.34, 0.015, 0.24), at + Vector3(off, 0.01, -0.02), _plain("a9adb0"))
+			kit.piece(Vector3(0.34, 0.22, 0.012), at + Vector3(off, 0.12, 0.13), _plain("3c4148"))
+		"p":
+			kit.piece(Vector3(0.21, 0.008, 0.29), at + Vector3(off + 0.3, 0.004, -0.05), _plain("fbfaf4"), turn)
+			kit.piece(Vector3(0.19, 0.03, 0.26), at + Vector3(off, 0.015, 0.0), _plain(["3f6a8c", "8a5a3a"][k % 2]), -turn)
+		"t":
+			kit.cylinder(0.04, 0.2, at + Vector3(off, 0.1, 0.12), _plain(["dc9aa6", "7fa9b5"][k % 2]), 8)
 
 ## A monobloc chair at `at`, its sitter looking along z by `way` (1 or -1).
 func _monobloc(at: Vector3, way: float, made: Material) -> void:
