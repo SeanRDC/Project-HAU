@@ -1,6 +1,6 @@
 # 2026-12-26: the Student Center brought to the campus standard
 
-**Who:** Sean, with Claude Code. On the branch `polish-student-center`, waiting for Sean's review; not pushed.
+**Who:** Sean, with Claude Code. Sean approved it and had it pushed to `main` the same day.
 
 ## What was asked
 
@@ -57,6 +57,5 @@
 
 ## Next session: start here
 
-**Sean reviews the before and after pictures first.** If he approves, push when he asks. Then ask him which area is
-next: the Main Building's inside, PGN and MGN are the old areas beside the finished ones. The same way as before: a
+**Ask Sean which area is next**; nothing is decided. The Main Building's inside, PGN and MGN are the old areas beside the finished ones. The same way as before: a
 branch, photos, before pictures, part by part from the kit, after pictures, frame rates, then stop for review.
