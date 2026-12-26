@@ -310,6 +310,8 @@ func _ready() -> void:
 	scene.add_child(atmosphere)
 	atmosphere.build()
 	atmosphere.shelter(StudentCenter.roofed())
+	for space in MiddleRoad.roofed():
+		atmosphere.shelter(space)
 	if _args.has("rain"):
 		atmosphere.start_raining() # --rain starts in a shower, for captures
 	if Atmosphere.WEATHER.has(_args.get("weather", "")):
@@ -3178,11 +3180,15 @@ func _verify_and_capture() -> void:
 		atmosphere.update(0.1)
 		sound.rain = 0.0
 		checks.rain_wets_then_dries = raining and atmosphere.wet_count() == 0 and not atmosphere.puddles[0].visible
-		# It stays dry under the Student Center's roof, end to end and up to the back wall, and rains on beside it.
-		var dry: AABB = AABB(atmosphere.shelters[0].position - atmosphere.shelters[0].size / 2.0, atmosphere.shelters[0].size)
-		checks.arcade_dry_in_rain = dry.has_point(Vector3(-156.0, 0.15, 81.0)) and dry.has_point(Vector3(-90.0, 3.2, 87.9)) \
-			and dry.has_point(Vector3(-125.0, 1.0, StudentCenter.CAFE_BACK - 0.1)) \
-			and not dry.has_point(Vector3(-121.0, 1.0, 77.3)) and not dry.has_point(Vector3(-160.0, 1.0, 82.0)) \
+		# It stays dry under the Student Center's roof (end to end, back through the cafe's room) and under both of the
+		# boulevard's covered walkways, and rains on the road, the crossings' pavers and the brick apron.
+		var dry := func(x: float, y: float, z: float) -> bool:
+			return atmosphere.shelters.any(func(box: GPUParticlesCollisionBox3D) -> bool:
+				return AABB(box.position - box.size / 2.0, box.size).has_point(Vector3(x, y, z)))
+		checks.roofs_dry_in_rain = dry.call(-156.0, 0.15, 81.0) and dry.call(-90.0, 3.2, 87.9) \
+			and dry.call(-125.0, 1.0, StudentCenter.CAFE_BACK - 0.1) \
+			and dry.call(-151.0, 0.1, 76.0) and dry.call(-65.0, 3.0, 79.0) and dry.call(-151.0, 0.1, 53.3) and dry.call(-65.0, 3.0, 50.0) \
+			and not dry.call(-160.0, 1.0, 82.0) and not dry.call(-106.0, 1.0, 72.0) and not dry.call(-106.0, 1.0, 57.0) and not dry.call(-106.0, 1.0, 64.6) \
 			and [atmosphere.rain_fx, atmosphere.splash_fx].all(func(fx: GPUParticles3D) -> bool:
 				return (fx.process_material as ParticleProcessMaterial).collision_mode == ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT)
 		# The weathers: a storm flashes lightning and blows hard, overcast dims the sun; G

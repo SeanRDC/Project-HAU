@@ -264,6 +264,14 @@ static func covered_for(x: float, z: float) -> float:
 	var south := smoothstep(FRONT_S + 0.45, FRONT_S + 1.15, z) * (1.0 - smoothstep(FACE_S, FACE_S + 0.5, z))
 	return along * maxf(north, south)
 
+## The spaces the rain stays out of (Atmosphere.shelter): under each covered walkway's roof, from the building's
+## face to the sheets' front edge, and 1.1 m over it (drops fall 0.6 m into the space before they go).
+static func roofed() -> Array[AABB]:
+	var size := Vector3(ROOF_EAST - ROOF_WEST, 5.1, 0.0)
+	var out := 0.67 # the sheets, past the front pillars' middle
+	return [AABB(Vector3(ROOF_WEST, -0.5, FACE_N), size + Vector3(0, 0, FRONT_N + out - FACE_N)),
+		AABB(Vector3(ROOF_WEST, -0.5, FRONT_S - out), size + Vector3(0, 0, FACE_S - FRONT_S + out))]
+
 ## The middle line of the covered walkway on the student's side.
 static func covered_middle(z: float) -> float:
 	return (FRONT_N + BACK_N) / 2.0 if z < CENTRE else (FRONT_S + BACK_S) / 2.0
