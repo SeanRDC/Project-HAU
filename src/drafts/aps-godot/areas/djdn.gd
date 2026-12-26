@@ -18,6 +18,7 @@ extends RefCounted
 ## vocabulary without the portico.
 
 const Kit := preload("res://campus_kit.gd")
+const StudentCenter := preload("res://areas/student_center.gd")
 
 ## The front: the wings' face, the wall with the doors at the back of the porch, the face of the pavilion's two
 ## sides (they stand 2.5 m proud of the wings, the porch between them), the porch's edge at the steps; the
@@ -225,6 +226,9 @@ const ROOMS_GROUP := "DjdnFrontRooms"
 ## The north wing's rooms west of the passage from the Student Center's gate and over it: in the
 ## passage they stand between the camera and the student.
 const WING_GROUP := "DjdnNorthWingWest"
+## In it, the wing solid (seen from inside the building) and with Cafe Juan's room open (from everywhere else).
+const WING_SOLID := "DjdnNorthWingSolid"
+const WING_OPEN := "DjdnNorthWingOpen"
 ## Past the arcade the cutaway opens out to YARD_WIDTH, so the courtyard and the theatre's front read.
 const YARD_WIDTH := 30.0
 
@@ -668,7 +672,19 @@ func _masses() -> void:
 	w._flush()
 	var building: Node3D = w.root
 	w.root = _group(building, WING_GROUP)
+	# Cafe Juan's room stands open behind its glass (areas/student_center.gd builds what is in it); while the
+	# camera is inside the building, whose cut would slice that hole open, aps.gd shows the solid wing.
+	var wing: Node3D = w.root
+	w.root = _group(wing, WING_SOLID)
 	_block(CORRIDOR, PASSAGE.x, 0.0, CORNICE, NORTH, NORTH_ROOMS, wall)
+	w._flush()
+	w.root = _group(wing, WING_OPEN)
+	_block(CORRIDOR, PASSAGE.x, StudentCenter.CAFE_TOP, CORNICE, NORTH, NORTH_ROOMS, wall)
+	_block(CORRIDOR, PASSAGE.x, 0.0, StudentCenter.CAFE_TOP, StudentCenter.CAFE_BACK, NORTH_ROOMS, wall)
+	_block(CORRIDOR, StudentCenter.CAFE.x, 0.0, StudentCenter.CAFE_TOP, NORTH, StudentCenter.CAFE_BACK, wall)
+	_block(StudentCenter.CAFE_DOOR.y, PASSAGE.x, 0.0, StudentCenter.CAFE_TOP, NORTH, StudentCenter.CAFE_BACK, wall)
+	w._flush()
+	w.root = wing
 	_block(PASSAGE.x, PASSAGE.y, PASSAGE_TOP, CORNICE, NORTH, NORTH_ROOMS, wall)
 	w._flush()
 	w.root = building

@@ -161,6 +161,10 @@ var _was_perched := false
 var _zoom_before_perch := -1.0
 ## The gym's cut-away groups: {name, alpha, items: [[GeometryInstance3D, its own cast_shadow]]}.
 var _cutaways: Array = []
+## The Main Building's north wing solid, and with Cafe Juan's room open; what is in that room.
+var _wing_solid: Node3D
+var _wing_open: Node3D
+var _cafe_room: Node3D
 ## The Student Center's daylight fill, on while the student is under its roof.
 var _arcade_lights: Node3D
 var _djdn_lights: Node3D
@@ -1719,6 +1723,9 @@ func _collect_cutaways() -> void:
 	# and its front block's rooms while the student is inside (those two are under the building).
 	_arcade_lights = scene.find_child(StudentCenter.LIGHTS_GROUP, false, false)
 	_djdn_lights = scene.find_child(Djdn.LIGHTS_GROUP, false, false)
+	_wing_solid = scene.find_child(Djdn.WING_SOLID, true, false)
+	_wing_open = scene.find_child(Djdn.WING_OPEN, true, false)
+	_cafe_room = scene.find_child(StudentCenter.CAFE_GROUP, true, false)
 	for group in [MiddleRoad.NORTH_GROUP, MiddleRoad.SOUTH_GROUP, StudentCenter.ROOF_GROUP, StudentCenter.FRONT_GROUP, CoveredCourt.ROOF_GROUP, SacredHeart.WALK_ROOF,
 			Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S] + Epiphany.FADES + SideGate.FADES + StudentCenter.FADES:
 		var items := []
@@ -1775,6 +1782,10 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 	_interior_lights.visible = GymInterior.inside(p.x, p.y)
 	_arcade_lights.visible = under_arcade
 	_djdn_lights.visible = Djdn.inside(student.position.x, student.position.z)
+	var closed := djdn_in > 0.5 and not free_cam.active
+	_wing_solid.visible = closed
+	_wing_open.visible = not closed
+	_cafe_room.visible = not closed
 	var sectioned := Djdn.sectioned(student.position.x, student.position.z) and not free_cam.active
 	if sectioned != _djdn_sectioned:
 		_djdn_sectioned = sectioned
@@ -2534,6 +2545,20 @@ func _verify_and_capture() -> void:
 		for i in 60:
 			_update_camera(1.0 / 30.0)
 		checks.student_center_west_end = middle > 0.95 and chapel < 0.05 and arcade < 0.05
+		# Cafe Juan's room is a hole in the Main Building's north wing: shut while the camera is inside the
+		# building (its cut would slice the hole open), open from the arcade.
+		student.place(-125.0, 108.0)
+		_snap_follow()
+		_update_cutaways(0.0, true)
+		var shut := _wing_solid.visible and not _wing_open.visible and not _cafe_room.visible
+		student.place(-125.0, 83.4)
+		_snap_follow()
+		_update_cutaways(0.0, true)
+		checks.cafe_shut_from_inside = shut and _wing_open.visible and _cafe_room.visible and not _wing_solid.visible
+		# Back out from under the roof, whose cap on the view would else hold for the next check's zoom.
+		student.place(-158.0, 84.0)
+		_snap_follow()
+		_update_cutaways(0.0, true)
 		# The Main Building and the side gate's plots: built, and the flag circle, the walk, the
 		# gate and Rotonda 2 moved 5.4 m west of the layout picture (the photos' spacing from the
 		# portico); Rotonda 2 is built on its plot (areas/rotonda.gd, 2026-11-21).
