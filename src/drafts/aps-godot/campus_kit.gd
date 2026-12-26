@@ -22,6 +22,7 @@ const ARECA_GREENS: Array[Color] = [Color("3c5a22"), Color("587c2b"), Color("7a9
 const TI_REDS: Array[Color] = [Color("2f1420"), Color("4c1c2b"), Color("6f2638"), Color("94364c"), Color("b9606c")]
 const PINKS: Array[Color] = [Color("7a1f4c"), Color("a82a6a"), Color("cf3f88"), Color("e465a4"), Color("f3a0c6")]
 const CONIFERS: Array[Color] = [Color("16281c"), Color("213a26"), Color("305031"), Color("45693d"), Color("668a4e")]
+const LADY_GREENS: Array[Color] = [Color("16281b"), Color("213d25"), Color("30562f"), Color("47733b"), Color("6c944c")]
 const VINE_GREENS: Array[Color] = [Color("3b5526"), Color("56752f"), Color("78963b"), Color("9cb54e"), Color("c0cf74")]
 ## Laid cobbles: mostly pale, a few greyer ones.
 const COBBLES: Array[Color] = [Color("efeae0"), Color("e5dfd3"), Color("dad3c6"), Color("ece2d2"), Color("cfc8bb"), Color("b9b4ab")]
@@ -1221,6 +1222,70 @@ func bougainvilleas(places: Array, seed_value: int) -> void:
 	mesh(w.commit(tool), Vector3.ZERO, w.material("plain", Color("6d5a45"))).transform = Transform3D.IDENTITY
 	w._clusters(leaves, 0.36, w._sprig_material(VINE_GREENS, 0.36, 3, 3, 20), random)
 	w._clusters(bracts, 0.34, w._sprig_material(PINKS, 0.34, 3, 3, 17, 1), random)
+
+## Lady palms (rhapis) for planters and pots, each [foot, height]: thin canes close together, fans of a few
+## broad dark fingers all the way up them. Canes one mesh, fans one draw.
+func lady_palms(places: Array, seed_value: int, colors: Array[Color] = LADY_GREENS) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fans := []
+	for place in places:
+		var at: Vector3 = place[0]
+		var height: float = place[1]
+		for s in 4:
+			var a := TAU * s / 4.0 + random.randf_range(-0.5, 0.5)
+			var out := Vector3(cos(a), 0, sin(a))
+			var tall := height * (random.randf_range(0.5, 0.7) if s % 2 else random.randf_range(0.78, 1.0))
+			var foot := at + out * random.randf_range(0.03, 0.12)
+			var tip := foot + out * tall * 0.16 + Vector3(0, tall - 0.12, 0)
+			_tube(tool, foot, tip, 0.013, 0.01, Color("3f3a28"), Color("5d6b38"))
+			for k in 3:
+				var way := a + (k - 1) * 1.9 + random.randf_range(-0.4, 0.4)
+				var leaf := foot.lerp(tip, 1.0 - 0.27 * k) + Vector3(cos(way), 0.0, sin(way)) * (0.05 + 0.1 * k)
+				fans.append([frame * leaf, random.randf_range(0.8, 1.15), frame * (at + Vector3(0, height * 0.3, 0))])
+	mesh(w.commit(tool), Vector3.ZERO, _tinted())
+	w._clusters(fans, FAN, _fan_material(colors), random)
+
+const FAN := 0.62 ## a lady palm's fan, across
+
+## Four fans in one picture (2 x 2) for _clusters: seven to nine blunt fingers from one point, folded along
+## the middle (a lit half and a dark one).
+func _fan_material(colors: Array[Color]) -> ShaderMaterial:
+	var key := "fan" + colors[2].to_html()
+	if w._sprigs.has(key):
+		return w._sprigs[key]
+	var cell := roundi(FAN * w.SPRITE_TEXELS)
+	var image := Image.create(cell * 2, cell * 2, false, Image.FORMAT_RGBA8)
+	var random := RandomNumberGenerator.new()
+	random.seed = 9120
+	for fan in 4:
+		var middle := (Vector2(fan % 2, fan / 2) + Vector2(0.5, 0.55)) * cell
+		var fingers := 7 + fan % 3
+		for i in fingers:
+			var a := -PI / 2.0 + (float(i) / (fingers - 1) - 0.5) * 4.9 + random.randf_range(-0.1, 0.1)
+			var way := Vector2.from_angle(a)
+			var side := way.orthogonal()
+			var long := cell * random.randf_range(0.36, 0.47)
+			var tone := clampi(roundi(1.6 - way.y * 1.3 + random.randf_range(-0.6, 0.6)), 0, 3)
+			for step in ceili(long * 2.0):
+				var s := step / (long * 2.0)
+				var half := 1.7 * clampf(sin(PI * (0.1 + s * 0.8)) * 1.3, 0.35, 1.0)
+				for d in range(-4, 5):
+					var off := d * 0.5
+					if absf(off) > half:
+						continue
+					var p := Vector2i(middle + way * s * long + side * off + Vector2(0, s * s * 2.5))
+					if p.x > fan % 2 * cell and p.x < (fan % 2 + 1) * cell - 1 and p.y > fan / 2 * cell and p.y < (fan / 2 + 1) * cell - 1:
+						image.set_pixelv(p, colors[mini(tone + (1 if off * side.y < 0.0 else 0), 4)])
+	image.generate_mipmaps()
+	var made: ShaderMaterial = w._foliage(image, 7, Vector3.ZERO)
+	made.set_shader_parameter("lumps", 0.8)
+	made.set_shader_parameter("edge_fade", Vector2(0.5, 0.25))
+	made.set_shader_parameter("sway", 0.02)
+	w._sprigs[key] = made
+	return made
 
 ## Clumps of slender palms (arecas, MacArthur palms), each [foot, height]: ringed stems leaning out of one
 ## foot, each under a few arching fronds of its own. Stems one mesh, fronds one draw.
