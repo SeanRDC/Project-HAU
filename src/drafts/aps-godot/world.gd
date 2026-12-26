@@ -115,7 +115,7 @@ const SacredHeart := preload("res://areas/sh.gd")
 const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
 	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "clay": 2.0, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
-	"octagon": 2.4, "turfstone": 2.4, "setts": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 1.8, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
+	"octagon": 2.4, "turfstone": 2.4, "setts": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 2.6, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
 const WEATHERED := ["stucco", "concrete", "brick", "stone", "ledge"]
@@ -863,26 +863,42 @@ func _texture(kind: String) -> Texture2D:
 						tone = tone.darkened(0.12)
 					image.set_pixel(x, y, tone)
 		"circles":
-			# The Student Center's floor: small terracotta tiles laid in rows of overlapping
-			# circles (a fish-scale run), each circle rings of dark and light tiles round a dark
-			# centre (three bands), 0.9 m across, every row half a circle over the last; grout every
-			# 8 px (11 cm).
-			var rings: Array[Color] = [Color("8e4532"), Color("cf8d6a"), Color("8a4130")]
-			for row in range(-1, 5):
-				for col in range(-1, 3):
-					var cx := col * 64 + (32 if posmod(row, 2) == 1 else 0)
-					var cy := row * 32
-					for dy in range(-30, 31):
-						for dx in range(-30, 31):
-							var d := sqrt(float(dx * dx + dy * dy))
-							if d <= 29.5:
-								image.set_pixel(posmod(cx + dx, 128), posmod(cy + dy, 128), rings[mini(int(d / 10.0), 2)])
+			# The Student Center's floor, from its photos: small terracotta tiles in chains of circles running along
+			# the arcade, each lying over the last one: a dark middle, a wide pale ring, a dark rim. Two chains, then a
+			# band of small dark squares. (Drawn 1.1 m across, half as big again as the real ones: seen as flat as the
+			# game sees them, smaller rings run together into streaks.)
+			var dark: Array[Color] = [Color("8a3d2b"), Color("924331"), Color("813827"), Color("8e402e")]
+			var pale: Array[Color] = [Color("c67f59"), Color("cd8760"), Color("be7751")]
+			var grout := Color("a9674d")
+			for ty in 13:
+				for tx in 16:
+					_rect(image, tx * 8, ty * 10 - 2, 8, 10, dark[random.randi_range(0, 3)])
+			for line in range(0, 128, 8):
+				_rect(image, line, 110, 1, 18, grout)
+			for line in [110, 119, 127]:
+				_rect(image, 0, line, 128, 1, grout)
+			for chain in 2:
+				for k in range(-1, 5):
+					var middle := Vector2(k * 128.0 / 3.0, 27.0 + chain * 55.0)
+					for y in range(int(middle.y) - 27, int(middle.y) + 28):
+						for x in range(maxi(0, floori(middle.x) - 28), mini(128, ceili(middle.x) + 29)):
+							var out := Vector2(x, y) - middle
+							var r := out.length()
+							if r > 27.3:
+								continue
+							var wedge := floori((out.angle() + PI) / TAU * 20.0)
+							var tone: Color = dark[posmod(wedge * 7 + chain, 4)]
+							if r > 26.2:
+								tone = pale[2]
+							elif r > 9.0 and r < 19.0:
+								tone = pale[posmod(wedge * 5, 3)]
+							elif r < 3.5:
+								tone = pale[0]
+							image.set_pixel(x, y, tone)
 			for y in 128:
 				for x in 128:
-					var noise := random.randf_range(-0.5, 0.5) * 6.0 / 255.0
+					var noise := random.randf_range(-0.5, 0.5) * 5.0 / 255.0
 					var tone := image.get_pixel(x, y)
-					if x % 8 == 0 or y % 8 == 0:
-						tone = tone.darkened(0.08)
 					image.set_pixel(x, y, Color(tone.r + noise, tone.g + noise, tone.b + noise))
 		"turfstone":
 			# Parking pavers with grass in them (the Main Building's bays): dark weathered stones 11 cm square,
