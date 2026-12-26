@@ -47,11 +47,21 @@
   | Student Center, west end | 31.1 | 31.7 | 31.6 | 32.2 |
   | Main Building front | 30.5 | 31.0 | 32.2 | 33.3 |
 
+## The rain under the arcade
+
+Sean, after the push: "fix the rain under the arcade". Streaks and splashes fell under its roof, before this step too.
+`Atmosphere.shelter(space)` now puts a particle collision box in a roofed space, and drops vanish against it; the
+arcade's is `StudentCenter.roofed()`, back through Cafe Juan's room. It rains on outside, and the sound and the light
+shafts are unchanged. The box reaches 1.4 m over the vault, since the roof fades and drops over it showed before the
+wall. The cafe's floor no longer goes wet. Check `arcade_dry_in_rain`; 188 checks true. No cost: 11.0 ms with and
+without the box, 31.9 against 32.1 at the west end. On the branch `rain-under-arcade`, not pushed.
+
 ## Left unfinished / known problems
 
-- **Rain falls inside the arcade**, on `main` too: streaks and splashes show under its roof. `atmosphere.indoor`
-  is only set in the APS hallway, SJH's walkway and on raised floors. It also changes the sound and the light
-  shafts, so it was left for Sean to decide.
+- **Rain still falls under the boulevard's covered walkways.** `Atmosphere.shelter()` (below) would keep it out
+  of any roofed space it is given; only the arcade has one so far.
+- Ground made with `w.worn(...)` does not go wet and glossy in the rain (`_wet` in `atmosphere.gd` only knows the
+  plain kinds), so the redone areas' roads stay matte.
 - The scattered cats and flocks may have new spots, because the walkable ground changed.
 - PGN, MGN and the Main Building's inside still have their old look.
 
