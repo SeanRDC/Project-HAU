@@ -586,7 +586,7 @@ func _cafe_room() -> void:
 	var step: Material = w.worn("washed", Color("cfc6b4"))
 	kit.block(west - 0.1, east + 0.12, FLOOR_Y - 0.1, FLOOR_Y + 0.13, WALL - 0.42, WALL, step)
 	kit.block(west, east, 0.0, FLOOR_Y + 0.26, WALL, BACK, step)
-	kit.block(west, east, 0.0, FLOOR_Y + 0.255, BACK, CAFE_BACK, w.material("slate", Color("b9bcc0")))
+	kit.block(west, east, 0.0, FLOOR_Y + 0.255, BACK, CAFE_BACK, w.worn("slate", Color("b9bcc0"))) # (plain slate goes wet in the rain)
 	kit.block(west, east, 0.0, CEILING + 0.1, CAFE_BACK - 0.08, CAFE_BACK - 0.01, w.material("ledge", Color("e9e4d8")))
 	kit.block(west, west + 1.5, 0.0, CEILING + 0.1, CAFE_BACK - 0.5, CAFE_BACK - 0.08, grey)
 	kit.block(west + 0.45, west + 1.15, FLOOR_Y + 0.25, 2.35, CAFE_BACK - 0.53, CAFE_BACK - 0.49, dark)
