@@ -164,6 +164,12 @@ static func blocked(x: float, z: float) -> bool:
 			return true
 	return absf(z - ARCH_Z) < 0.4 and (absf(x - ARCH.x) < 0.25 or absf(x - ARCH.y) < 0.25)
 
+## The space the rain stays out of (Atmosphere.shelter): under the arcade's roof, to 1.4 m over its vault (the roof
+## fades, and drops still over it would show before the wall; they also fall 0.6 m into the space before they
+## go), and back through Cafe Juan's room.
+static func roofed() -> AABB:
+	return AABB(Vector3(WEST, -0.5, EAVE), Vector3(EAST - WEST, VAULT_FOOT + VAULT_RISE + 1.9, CAFE_BACK - EAVE))
+
 ## Whether a fade group stands between the camera and a student at x, z: the arch, seen from the fountain
 ## (as high as it is, it covers the 8 m behind it).
 static func roof_hidden(_group: String, x: float, z: float) -> bool:

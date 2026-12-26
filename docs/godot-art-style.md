@@ -631,10 +631,11 @@ anything is wet or has specular other than glass.
   lightning every 5-14 s: a double flash that lifts the ambient light and whitens the sky,
   and the thunder (`audio.gd` `thunder`) 0.6-2.2 s later. The time badge names the weather
   when it is not clear.
-- **Rain** fades in and out over about 6 s. It
-  fades in and out over about 6 s. Streaks are `QuadMesh` 0.03 x 0.55 at alpha
+- **Rain** fades in and out over about 6 s. Streaks are `QuadMesh` 0.03 x 0.55 at alpha
   0.24 (4000 at full rain), splashes 0.1 x 0.035 at alpha 0.28 (320). Both
-  follow the student.
+  follow the student, and both vanish against a roofed space given to `Atmosphere.shelter()`
+  (a particle collision box: the Student Center's arcade, `StudentCenter.roofed()`), so it
+  stays dry under that roof also while the roof is faded.
 - **Wet ground** only while it rains, on `road`, `stone`, `brick`, `pavers`,
   `concrete` and `slate`: albedo down to 70%, roughness 0.18, Schlick-GGX
   specular, `metallic_specular` 0.6. The sun dims, ambient and sky go grey, the clouds close over in greys near the sky's own, and where

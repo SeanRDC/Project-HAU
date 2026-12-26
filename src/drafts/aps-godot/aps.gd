@@ -309,6 +309,7 @@ func _ready() -> void:
 	atmosphere.sound = sound
 	scene.add_child(atmosphere)
 	atmosphere.build()
+	atmosphere.shelter(StudentCenter.roofed())
 	if _args.has("rain"):
 		atmosphere.start_raining() # --rain starts in a shower, for captures
 	if Atmosphere.WEATHER.has(_args.get("weather", "")):
@@ -3177,6 +3178,13 @@ func _verify_and_capture() -> void:
 		atmosphere.update(0.1)
 		sound.rain = 0.0
 		checks.rain_wets_then_dries = raining and atmosphere.wet_count() == 0 and not atmosphere.puddles[0].visible
+		# It stays dry under the Student Center's roof, end to end and up to the back wall, and rains on beside it.
+		var dry: AABB = AABB(atmosphere.shelters[0].position - atmosphere.shelters[0].size / 2.0, atmosphere.shelters[0].size)
+		checks.arcade_dry_in_rain = dry.has_point(Vector3(-156.0, 0.15, 81.0)) and dry.has_point(Vector3(-90.0, 3.2, 87.9)) \
+			and dry.has_point(Vector3(-125.0, 1.0, StudentCenter.CAFE_BACK - 0.1)) \
+			and not dry.has_point(Vector3(-121.0, 1.0, 77.3)) and not dry.has_point(Vector3(-160.0, 1.0, 82.0)) \
+			and [atmosphere.rain_fx, atmosphere.splash_fx].all(func(fx: GPUParticles3D) -> bool:
+				return (fx.process_material as ParticleProcessMaterial).collision_mode == ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT)
 		# The weathers: a storm flashes lightning and blows hard, overcast dims the sun; G
 		# steps through them; then clear again.
 		atmosphere.set_weather("clear", true)

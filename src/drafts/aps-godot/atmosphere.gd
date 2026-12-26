@@ -58,6 +58,8 @@ var leaves: Array[GPUParticles3D] = []
 var shafts := Node3D.new()
 ## Puddles that mirror the sky while it is wet, and the lamps' long reflections at night.
 var puddles: Array[Decal] = []
+## The roofs that keep the rain out (`shelter`).
+var shelters: Array[GPUParticlesCollisionBox3D] = []
 var glints: Array[MeshInstance3D] = []
 var _glint_base: Array[Vector3] = [] # where each lamp meets the ground
 var _glint_material := ShaderMaterial.new()
@@ -96,6 +98,7 @@ func _build_rain() -> void:
 	fall.initial_velocity_min = 16.0
 	fall.initial_velocity_max = 20.0
 	fall.gravity = Vector3(0, -6, 0)
+	fall.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT # at a roof (`shelter`)
 	rain_fx.name = "Rain"
 	rain_fx.process_material = fall
 	rain_fx.draw_pass_1 = drop
@@ -119,6 +122,7 @@ func _build_rain() -> void:
 	hop.initial_velocity_min = 0.4
 	hop.initial_velocity_max = 0.9
 	hop.gravity = Vector3(0, -6, 0)
+	hop.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
 	hop.scale_min = 0.6
 	hop.scale_max = 1.2
 	splash_fx.name = "Splashes"
@@ -131,6 +135,16 @@ func _build_rain() -> void:
 	splash_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	splash_fx.emitting = false
 	add_child(splash_fx)
+
+## Keeps the rain out from under a roof: streaks end at the top of `space` (world, roof to floor) and no drop
+## splashes in it. It rains on beside it, and the roof may fade.
+func shelter(space: AABB) -> void:
+	var box := GPUParticlesCollisionBox3D.new()
+	box.name = "Shelter"
+	box.size = space.size
+	box.position = space.get_center()
+	add_child(box)
+	shelters.append(box)
 
 ## The global shader value the foliage sways by; added once, before anything is built.
 static var _wind_added := false
