@@ -164,9 +164,10 @@ static func blocked(x: float, z: float) -> bool:
 			return true
 	return absf(z - ARCH_Z) < 0.4 and (absf(x - ARCH.x) < 0.25 or absf(x - ARCH.y) < 0.25)
 
-## Whether a fade group stands between the camera and a student at x, z: the arch, seen from the fountain.
+## Whether a fade group stands between the camera and a student at x, z: the arch, seen from the fountain
+## (as high as it is, it covers the 8 m behind it).
 static func roof_hidden(_group: String, x: float, z: float) -> bool:
-	return x > ARCH.x - 2.0 and x < ARCH.y + 2.0 and z > ARCH_Z - 0.6 and z < ARCH_Z + 5.0
+	return x > ARCH.x - 2.6 and x < ARCH.y + 2.6 and z > ARCH_Z - 0.6 and z < ARCH_Z + 8.4
 
 static func floor_height(x: float, z: float) -> float:
 	if in_arcade(x, z):

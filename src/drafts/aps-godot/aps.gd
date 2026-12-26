@@ -2555,6 +2555,10 @@ func _verify_and_capture() -> void:
 		_snap_follow()
 		_update_cutaways(0.0, true)
 		checks.cafe_shut_from_inside = shut and _wing_open.visible and _cafe_room.visible and not _wing_solid.visible
+		# The vine arch on the brick apron fades for whoever is behind it, seen from the fountain, and for no one else.
+		checks.vine_arch_fades = StudentCenter.roof_hidden(StudentCenter.ARCH_GROUP, -160.0, 82.0) \
+			and StudentCenter.roof_hidden(StudentCenter.ARCH_GROUP, -158.6, 77.0) and not StudentCenter.roof_hidden(StudentCenter.ARCH_GROUP, -160.0, 74.0) \
+			and not StudentCenter.roof_hidden(StudentCenter.ARCH_GROUP, -152.6, 84.4)
 		# Back out from under the roof, whose cap on the view would else hold for the next check's zoom.
 		student.place(-158.0, 84.0)
 		_snap_follow()
