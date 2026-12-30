@@ -30,8 +30,8 @@ built yet is a reserved plot, and a building is merged on its plot as
   the terrazzo steps, the drive, the empty grass-paved parking and the garden (its walls lit from
   the lawn at night); walk in through the doors to the lobby
   (the bust, the display boards), on through the arcade into the courtyard (the stage,
-  the LAUS DEO SEMPER theatre front, the vine-wrapped masts under the glass roof), and
-  up the three stairs to the galleries and the lobby's mezzanine. The Student Center's
+  the LAUS DEO SEMPER theatre front, the ivy-hung masts under the glass roof), and
+  up the four stairs to the galleries and the lobby's mezzanine. The Student Center's
   courtyard gate leads through into it.
 - **The side gate**: the flag circle across the drive (the star, the flag, the chained
   posts, the royal palms), the walk square to the fence, the gatehouse with its glass
@@ -207,7 +207,7 @@ because their kernel grows with zoom.
 | `areas/hallway.gd` | The APS ground-floor hallway (walk in from the sidewalk: the outside cuts away), the bust and the campus map |
 | `areas/sjh.gd` | St. Joseph Hall: the slab, its raised ground floor (the walkway behind its railing, the planter, brown sidewalk and grass strip in front, the elevator lobby up the long stair in the middle, the side entrance and ramp at the west end, the lane to MGN under the bridge), the Mary statue garden, the parking and cars; the back facade and the lane behind it (sheds, carports, the HAU vans, the basement ramp), reached round the east end |
 | `areas/mgn.gd` | The Mamerto G. Nepomuceno Building from outside: the open-corridor block, the box-window wing over the entrance (walk in up to the turnstile), the open stair, the north block, the south wing with its roof tank, the raised garden. The camera turns to face it on the west road |
-| `areas/djdn.gd` | The Main Building (DJDN): the front, the portico and steps, the drive, forecourt, parking bays and garden (from the campus kit); the lobby, the arcade, the courtyard (stage, theatre front, masts, glass roof), the galleries on both storeys, the three stairs and the mezzanine; its storeys, views and fade groups |
+| `areas/djdn.gd` | The Main Building (DJDN): the front, the portico and steps, the drive, forecourt, parking bays and garden; the lobby, the arcade, the courtyard (stage, theatre front, masts, glass roof), the galleries on both storeys, the four stairs and the mezzanine, all from the campus kit; its storeys, views and fade groups |
 | `areas/side_gate.gd` | The side gate: the flag circle, the walk, the lawns and parking beside it, the gatehouse, the colonnade, the pavilions, the fence, the car gate, the guardhouse and the angel; the fence's frame and the gate view |
 | `areas/epiphany.gd` | The Epiphany of Angels: the road with its seal, the curb walks, the eight angels, benches and lamps; the Sto. Rosario Gate and street fence; the north covered walk and pavilion; the Main Gate covered walk, the avenue fence, the swing and Guardian Angel gates, the crossing and the steps from the side gate; its camera (north with a cut, west at the gate) |
 | `areas/rotonda.gd` | Rotonda 2, the fountain plaza by SFJ: the round drive with its star and rings, the lawn, the pool with its bowl and jets, the bollards and lamps; the apron to the Epiphany's road and the flag circle's west flight down to it |
