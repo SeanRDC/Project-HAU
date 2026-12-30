@@ -75,6 +75,8 @@ static func arena_floor(tall: float) -> float:
 const OUTSIDE_MASK := 0xFFFFF & ~GymInterior.LAYER_ONLY
 const INSIDE_MASK := GymInterior.LAYER | GymInterior.LAYER_ONLY
 const CUT_COLOR := Color(0.075, 0.068, 0.062)
+## What the sky behind the gym's hall is painted, to come out of the grading as CUT_COLOR.
+const DARK_SKY := Color(0.37, 0.355, 0.345)
 ## Seconds the picture takes to melt from one to the other.
 const MELT := 0.45
 ## Up on the stage, the stands or the balcony it closes in to a low side view.
@@ -1770,7 +1772,7 @@ func _update_indoors(immediate: bool) -> void:
 			_melt = 1.0
 	camera.cull_mask = INSIDE_MASK if now else OUTSIDE_MASK
 	environment.background_mode = Environment.BG_COLOR if now else Environment.BG_SKY
-	environment.background_color = CUT_COLOR
+	environment.background_color = DARK_SKY
 	edges.set_shader_parameter("open_air", 0.0 if now else 1.0)
 
 func _collect_cutaways() -> void:
