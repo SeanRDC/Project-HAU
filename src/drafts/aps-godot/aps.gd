@@ -243,6 +243,8 @@ var djdn_cap := 18.0
 var _control_direction := Vector2.ZERO
 var _control_south := 0.0
 var _control_lane_east := 0.0
+var _control_hall := 0.0
+var _control_hall_kept := false
 ## 0..1: how far the student is inside SJH's covered walkway (the same cutaway as the hallway).
 var walkway := 0.0
 ## 0..1: how far the student is inside the APS hallway (the cutaway and glide).
@@ -645,8 +647,15 @@ func _turns() -> float:
 ## The turn the controls use: the camera's, except that on the boulevard the side it faces
 ## stays the one it faced when the current direction was pressed, until it is let go or
 ## changed. Holding S from PGN's side then walks straight across to the Main Building's,
-## although the camera turns round to face that side on the way.
+## although the camera turns round to face that side on the way. The gym does the same at its doors
+## and across the hall's middle line, where the camera swings half way round.
 func _control_turns(direction: Vector2) -> float:
+	var in_hall := gable + arena * face
+	if direction == Vector2.ZERO or direction != _control_direction:
+		_control_hall_kept = false
+	_control_hall_kept = _control_hall_kept or arena > 0.01
+	if not _control_hall_kept or direction == Vector2.ZERO or direction != _control_direction:
+		_control_hall = in_hall
 	var on_middle := middle + middle_north
 	var on_lane := lane_east + lane_west
 	var pressed := direction == Vector2.ZERO or direction != _control_direction
@@ -656,7 +665,7 @@ func _control_turns(direction: Vector2) -> float:
 	if pressed or on_lane < 0.01:
 		_control_lane_east = lane_east / on_lane if on_lane > 0.01 else 0.0
 	_control_direction = direction
-	return _turns() - 2.0 * middle + 2.0 * on_middle * _control_south - lane_east + lane_west \
+	return _turns() - in_hall + _control_hall - 2.0 * middle + 2.0 * on_middle * _control_south - lane_east + lane_west \
 		+ on_lane * (2.0 * _control_lane_east - 1.0)
 
 func _update_camera(delta: float) -> void:
@@ -1905,6 +1914,13 @@ func _walk_until(direction: Vector2, done: Callable) -> void:
 			return
 		student.move(direction, false, 1.0 / 30.0, 0.0)
 
+## Walks with a direction key held for some frames, steered as the game steers it (checks).
+func _hold(direction: Vector2, frames: int) -> void:
+	for i in frames:
+		var turn := -PI / 2.0 * _control_turns(direction)
+		student.move(Vector2(cos(turn), -sin(turn)) * direction.x + Vector2(sin(turn), cos(turn)) * direction.y, false, 1.0 / 30.0, 0.0)
+		_update_camera(1.0 / 30.0)
+
 func _all_visible(xs: Array, ys: Array, zs: Array) -> bool:
 	for x in xs:
 		for y in ys:
@@ -2060,6 +2076,29 @@ func _gym_inside_checks(checks: Dictionary, gym_node: Node3D) -> void:
 		and camera.cull_mask == OUTSIDE_MASK and environment.background_mode == Environment.BG_SKY \
 		and gym_node.find_child(GymInterior.ONLY_INSIDE, true, false) != null
 	student.place(entrance.x, entrance.y)
+	# Holding one key walks straight in at the left door, on across the hall's middle line and, turned
+	# round, straight out again, although the camera swings round on the way.
+	var outside := _gym_world(Gym.LEFT_DOOR, 3.0)
+	student.place(outside.x, outside.y)
+	_snap_follow()
+	_control_turns(Vector2.ZERO)
+	_hold(Vector2(0, -1), 90)
+	var came_in := Gym.gym_local(student.position.x, student.position.z)
+	var mid_hall := _gym_world(100.5, -14.0)
+	student.place(mid_hall.x, mid_hall.y)
+	_snap_follow()
+	_control_turns(Vector2.ZERO)
+	_hold(Vector2(0, 1), 170) # (the camera faces west here: S walks east)
+	var went_over := Gym.gym_local(student.position.x, student.position.z)
+	var by_door := _gym_world(Gym.LEFT_DOOR, -3.0)
+	student.place(by_door.x, by_door.y)
+	_snap_follow()
+	_control_turns(Vector2.ZERO)
+	_hold(Vector2(0, -1), 110)
+	var went_out := Gym.gym_local(student.position.x, student.position.z)
+	_control_turns(Vector2.ZERO)
+	checks.gym_keys_hold_straight = came_in.y < -3.0 and absf(came_in.x - Gym.LEFT_DOOR) < 0.6 \
+		and went_over.y < -26.0 and absf(went_over.x - 100.5) < 0.6 and went_out.y > 3.0 and absf(went_out.x - Gym.LEFT_DOOR) < 0.6
 	# The hall's side view takes in the court's edge, the far stand and its windows; on the stage the
 	# floor before the student stays, and the hoop in front of the banner goes.
 	student.place(east_half.x, east_half.y)
