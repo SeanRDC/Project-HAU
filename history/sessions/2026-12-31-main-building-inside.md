@@ -1,6 +1,6 @@
 # 2026-12-31: the Main Building's inside brought to the campus standard
 
-**Who:** Sean, with Claude Code. On the branch `polish-main-building-inside`, waiting for Sean's before/after review.
+**Who:** Sean, with Claude Code. Sean approved it and had it pushed to `main` the same day.
 
 ## What was asked
 
@@ -67,6 +67,5 @@
 
 ## Next session: start here
 
-If Sean has approved this step, push it to `main` as he asks, then **ask which area is next** (PGN and MGN are the old
-ones beside the finished areas). If he has changes, make them on this branch first. The same way as before: a branch,
+**The gymnasium, outside and in** (Sean, 2026-12-31). PGN and MGN are the old areas after it. The same way as before: a branch,
 photos, before pictures, part by part from the kit, after pictures, frame rates, then stop for review.
