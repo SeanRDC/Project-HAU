@@ -1,6 +1,6 @@
 # 2026-12-31: the gymnasium, outside and in, brought to the campus standard
 
-**Who:** Sean, with Claude Code. On the branch `polish-gym`, waiting for Sean's review.
+**Who:** Sean, with Claude Code. Sean approved it and had it pushed to `main` the same day.
 
 ## What was asked
 
@@ -70,4 +70,4 @@
 
 ## Next session: start here
 
-Sean's review of the gymnasium on `polish-gym`. Nothing is pushed. PGN and MGN still have their old look and come after it.
+The gymnasium is approved and on `main`. PGN and MGN still have their old look; Sean has not chosen the next area yet.
