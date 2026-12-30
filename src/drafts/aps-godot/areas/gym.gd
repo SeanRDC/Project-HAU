@@ -186,7 +186,7 @@ static func floor_height(x: float, z: float, level := NAN) -> float:
 			return 0.15 + 0.15 * (door[2] - step)
 	if p.x >= NORTH and p.x <= STRIP_END and p.y >= 0.0 and p.y <= STRIP:
 		return 0.15
-	if p.x >= Interior.RAMP_FOOT and p.x < NORTH and absf(p.y - SIDE_DOOR) < Interior.RAMP_FLARE:
+	if p.x >= Interior.RAMP_FOOT and p.x <= NORTH and absf(p.y - SIDE_DOOR) < Interior.RAMP_FLARE:
 		return Interior.ramp_y(p.x, p.y)
 	if on_apron(x, z):
 		return lane_y(x) if z >= LANE_Z else APRON_Y

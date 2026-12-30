@@ -2034,6 +2034,52 @@ func _gym_inside_checks(checks: Dictionary, gym_node: Node3D) -> void:
 	student.place(78.5, 64.0)
 	_snap_follow()
 	_walk(Vector2(0, 1), 60)
+	# The ramp up to it is one slope, its sides let down to the lane: no step anywhere on it.
+	var smooth := true
+	for lz: float in [Gym.SIDE_DOOR, Gym.SIDE_DOOR - 2.7, Gym.SIDE_DOOR + 2.7]:
+		for k in 40:
+			var here := _gym_world(66.0 + k * 0.2, lz)
+			var next := _gym_world(66.2 + k * 0.2, lz)
+			smooth = smooth and absf(World.floor_height(next.x, next.y) - World.floor_height(here.x, here.y)) < 0.06
+	var flare := _gym_world(70.0, Gym.SIDE_DOOR + 4.3)
+	checks.gym_side_ramp = smooth and is_equal_approx(World.floor_height(78.5, 62.0), Gym.APRON_Y) \
+		and World.floor_height(flare.x, flare.y) < Gym.APRON_Y + 0.1
+	# Inside, only the gym is drawn, against the dark; outside, all but what belongs in there.
+	_update_cutaways(0.0, true)
+	var hall_node := gym_node.get_node("Interior").get_child(0) as VisualInstance3D
+	var only_gym := camera.cull_mask == INSIDE_MASK and environment.background_mode == Environment.BG_COLOR
+	for shown: VisualInstance3D in [student.sprite, student.contact, sun, camera.get_node("PixelEdges"), _interior_lights.get_child(0)]:
+		only_gym = only_gym and shown.layers & INSIDE_MASK != 0
+	var elsewhere := scene.find_child("PGN", false, false)
+	for part in ([] if elsewhere == null else elsewhere.find_children("*", "VisualInstance3D", true, false)):
+		only_gym = only_gym and (part as VisualInstance3D).layers & INSIDE_MASK == 0
+	var entrance := Vector2(student.position.x, student.position.z)
+	student.place(GYM_SPOT.x, GYM_SPOT.y)
+	_update_cutaways(0.0, true)
+	checks.gym_alone_inside = only_gym and (hall_node == null or hall_node.layers & INSIDE_MASK != 0) \
+		and camera.cull_mask == OUTSIDE_MASK and environment.background_mode == Environment.BG_SKY \
+		and gym_node.find_child(GymInterior.ONLY_INSIDE, true, false) != null
+	student.place(entrance.x, entrance.y)
+	# The hall's side view takes in the court's edge, the far stand and its windows; on the stage the
+	# floor before the student stays, and the hoop in front of the banner goes.
+	student.place(east_half.x, east_half.y)
+	_snap_follow()
+	_set_zoom(ARENA_WIDTH, true)
+	_update_camera(1.0)
+	var top_window := _gym_world(100.5, GymInterior.E_IN)
+	var hall_framed := _all_visible([student.position.x], [student.position.y, student.position.y + 1.83], [student.position.z]) \
+		and _all_visible([top_window.x], [6.0, 10.3], [top_window.y])
+	var on_stage := _gym_world(133.0, Gym.SIDE_DOOR)
+	student.place(on_stage.x, on_stage.y, GymInterior.STAGE_TOP)
+	_snap_follow()
+	_update_camera(1.0)
+	_update_cutaways(0.0, true)
+	var before_stage := _gym_world(125.0, Gym.SIDE_DOOR)
+	checks.gym_views_framed = hall_framed and _cut_alpha("SouthHoop") == 0.0 \
+		and (Vector3(before_stage.x, GymInterior.FLOOR, before_stage.y) - camera.position).dot(-camera.global_basis.z) > camera.near + 1.0
+	student.place(78.5, 64.0)
+	_snap_follow()
+	_walk(Vector2(0, 1), 60)
 	checks.gym_side_entrance = Gym.inside(student.position.x, student.position.z) \
 		and is_equal_approx(student.level(), GymInterior.FLOOR) and arena > 0.9 and gable < 0.1
 	# Key 0: centre court, the low view facing the stage.
