@@ -5,6 +5,7 @@
 ## What was asked
 
 - "Continue working on the main building's inside": step 6 of the graphics polish.
+- After a look at it in the game: six trees in the courtyard, three on the left and three on the right, not two.
 
 ## Decisions
 
@@ -14,6 +15,9 @@
   stage. The old one by the lobby, at the courtyard's north-west corner, is gone.
 - **A guess, no photo of it:** a short gallery behind each lobby stair joins the mezzanine to the upper corridor. The
   second stair stands where the mezzanine's south arm used to run.
+- **Six trees, three a side** (Sean). They stand before and between the ivy masts, which the photos show and which
+  stay. The four new ones are lower, so their crowns sit under the ivy. Each tree, and each pair of planters, fades on
+  its own as the student passes it.
 - **Two yellow columns, not six.** Only the wide middle opening of the arcade has them; past it are cream piers
   with arches.
 - **The camera inside is a little closer and lower** (`INSIDE_WIDTH` 16 m from 18, `BELOW_FLOOR` 1.7 m from 2.86):
@@ -40,19 +44,20 @@
 - All 188 headless checks true, `npm run check` and `npm run build` pass.
 - 21 views before and after at 8:00, 12:00, 16:30 and 21:00
   (`builds/aps-godot-review/main-building-inside/pairs/`, not in git), four views in rain, three at dawn and dusk,
-  and the front by day and night, which is unchanged but for more ivy in the gap over the pavilion. "mi lobby south" is
-  taken 0.7 m further north than its before picture: a display board stands on the old spot.
-- Milliseconds a frame on this PC, `main` and this branch run in turn, twice each (the two runs' mean):
+  and the front by day and night, which is unchanged but for more ivy in the gap over the pavilion. "mi lobby south" and
+  "mi yard north" are taken 0.7 and 1.5 m from their before pictures' spots: a display board and a tree stand there now.
+- Milliseconds a frame on this PC, `main` and this branch run in turn, once each with the six
+  trees in (two earlier rounds without the last four agreed within 0.6 ms):
 
   | View | 16:30 `main` | 16:30 now | 21:00 `main` | 21:00 now |
   | --- | --- | --- | --- | --- |
-  | Lobby | 10.3 | 11.3 | 10.0 | 11.3 |
-  | Courtyard, middle | 24.5 | 27.9 | 22.8 | 25.8 |
-  | Courtyard, west end | 25.0 | 29.0 | 24.2 | 27.8 |
-  | Upper north gallery | 25.1 | 25.9 | 23.8 | 24.7 |
-  | Main Building front | 30.3 | 31.0 | 32.6 | 33.2 |
+  | Lobby | 10.2 | 11.4 | 9.9 | 11.5 |
+  | Courtyard, middle | 24.3 | 28.4 | 22.6 | 26.9 |
+  | Courtyard, west end | 24.8 | 31.3 | 23.7 | 29.7 |
+  | Upper north gallery | 24.9 | 26.6 | 23.7 | 25.6 |
+  | Main Building front | 30.2 | 31.2 | 32.3 | 33.3 |
 
-  The courtyard costs 3 to 4 ms more; every view inside stays under the front's.
+  The courtyard costs 4 to 6.5 ms more, about 2 of them the four trees; its west end is now level with the front.
 
 ## Left unfinished / known problems
 
