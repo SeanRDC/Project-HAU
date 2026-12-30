@@ -24,6 +24,7 @@ const PINKS: Array[Color] = [Color("7a1f4c"), Color("a82a6a"), Color("cf3f88"), 
 const CONIFERS: Array[Color] = [Color("16281c"), Color("213a26"), Color("305031"), Color("45693d"), Color("668a4e")]
 const LADY_GREENS: Array[Color] = [Color("16281b"), Color("213d25"), Color("30562f"), Color("47733b"), Color("6c944c")]
 const VINE_GREENS: Array[Color] = [Color("3b5526"), Color("56752f"), Color("78963b"), Color("9cb54e"), Color("c0cf74")]
+const IVY_GREENS: Array[Color] = [Color("1c3820"), Color("2c562c"), Color("447637"), Color("659645"), Color("97bb5c")]
 ## Laid cobbles: mostly pale, a few greyer ones.
 const COBBLES: Array[Color] = [Color("efeae0"), Color("e5dfd3"), Color("dad3c6"), Color("ece2d2"), Color("cfc8bb"), Color("b9b4ab")]
 const IRON := Color("1f2022")
@@ -170,6 +171,28 @@ func turned(at: Vector3, rings: Array[Vector3], made: Material, flutes := 0, sid
 			for p in [a, b, c, a, c, d]:
 				tool.add_vertex(p)
 	return mesh(w.commit(tool), at, made)
+
+## A modelled shape: oval rings from the foot up, each [height, half its width, half its depth, how far forward]:
+## a bust, a statue's robe. It faces z, turned by `spin`.
+func form(at: Vector3, rings: Array, made: Material, spin := 0.0, sides := 14) -> MeshInstance3D:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var point := func(ring: Array, k: int) -> Vector3:
+		var a := TAU * k / sides
+		return Vector3(cos(a) * ring[1], ring[0], sin(a) * ring[2] + ring[3])
+	for i in rings.size() - 1:
+		for k in sides:
+			var a: Vector3 = point.call(rings[i], k)
+			var b: Vector3 = point.call(rings[i], k + 1)
+			var c: Vector3 = point.call(rings[i + 1], k + 1)
+			var d: Vector3 = point.call(rings[i + 1], k)
+			var normal := (d - a).cross(b - a)
+			if normal.length_squared() < 1e-12:
+				normal = (c - a).cross(b - a)
+			tool.set_normal(normal.normalized())
+			for p in [a, b, c, a, c, d]:
+				tool.add_vertex(p)
+	return mesh(w.commit(tool), at, made, Basis(Vector3.UP, spin))
 
 # --- Ground -----------------------------------------------------------------------------------
 
@@ -395,9 +418,10 @@ func tufts(spots: Array[Vector3], seed_value: int, kind := 0, size := Vector2(0.
 
 ## A square bar of iron from a to b: at a pixel or two wide it looks like a round one, for a tenth of its
 ## triangles (a gate and its fences have about two thousand).
-func bar(a: Vector3, b: Vector3, half: float) -> void:
+func bar(a: Vector3, b: Vector3, half: float, made: Material = null) -> void:
 	var way := b - a
-	var made: Material = w.material("plain", IRON)
+	if made == null:
+		made = w.material("plain", IRON)
 	if Vector2(way.x, way.z).length() < 0.001:
 		piece(Vector3(half * 1.8, snappedf(way.length(), 0.02), half * 1.8), (a + b) / 2.0, made)
 	else:
@@ -657,10 +681,10 @@ func ionic(at: Vector3, top: float, radius: float, made: Material, turn_out := 0
 	ionic_head(at + Vector3(0, tall, 0), neck * 2.0, neck * 2.0, made, turn_out)
 
 ## The capital by itself, its top at `at`, for a shaft `wide` across and `deep`: the scrolls and their cushion
-## under a thin square slab. (On a pilaster too.)
-func ionic_head(at: Vector3, wide: float, deep: float, made: Material, turn_out := 0.0) -> void:
+## under a thin square slab. (On a pilaster too.) `eyes` is the scrolls' darker ring.
+func ionic_head(at: Vector3, wide: float, deep: float, made: Material, turn_out := 0.0, eyes := Color("c9c6ba")) -> void:
 	var facing := Basis(Vector3.UP, turn_out)
-	var eye: Material = w.material("plain", Color("c9c6ba"))
+	var eye: Material = w.material("plain", eyes)
 	piece(Vector3(wide * 1.42, 0.07, deep * 1.36), at + Vector3(0, -0.035, 0), made, turn_out)
 	piece(Vector3(wide * 1.2, 0.13, deep * 1.2), at + Vector3(0, -0.135, 0), made, turn_out)
 	for side in [-1.0, 1.0]:
@@ -703,6 +727,98 @@ func pierced_rail(a: Vector2, b: Vector2, y: float, tall: float, wall: Material,
 				var shape := BoxMesh.new()
 				shape.size = Vector3(side * 0.34, side * 0.13, 0.108)
 				w._mesh(shape, Vector3.ZERO, dark).transform = cut
+
+## The wall over an opening from a to b, up to `top`: a flattened arch that springs at `spring` and rises `rise`
+## round corners `corner` wide (half the opening: a full arch), from z0 to z1.
+func arch(a: float, b: float, spring: float, top: float, rise: float, corner: float, z0: float, z1: float, made: Material) -> void:
+	var outline := PackedVector2Array([Vector2(a, top), Vector2(b, top)])
+	for side in 2:
+		for k in 10:
+			var t := (k if side == 0 else 9 - k) / 9.0 * PI / 2.0
+			var into := corner * (1.0 - cos(t))
+			var p := Vector2(b - into if side == 0 else a + into, spring + rise * sin(t))
+			if p.distance_to(outline[outline.size() - 1]) > 0.002:
+				outline.append(p)
+	prism(outline, absf(z1 - z0), Vector3(0, 0, (z0 + z1) / 2.0), made)
+
+## Raised serif capitals on a wall, their middle at x `at`, standing on y, `tall` high (small letters are capitals
+## at four fifths), `out` thick. Only the letters in GLYPHS. For a sign carved or cast on a building; use
+## world.gd's panel() for printed ones.
+func letters(text: String, at: float, y: float, tall: float, out: float, made: Material) -> void:
+	var x := 0.0
+	var placed := []
+	for c in text:
+		if c == " ":
+			x += tall * 0.42
+			continue
+		var size := tall if c == c.to_upper() else tall * 0.8
+		var glyph: Array = GLYPHS[c.to_upper()]
+		placed.append([glyph, x, size])
+		x += (glyph[0] + 0.17) * size
+	x -= tall * 0.15
+	for letter in placed:
+		var glyph: Array = letter[0]
+		var size: float = letter[2]
+		for stroke: Array in glyph[1]:
+			var line := PackedVector2Array()
+			for k in range(1, stroke.size(), 2):
+				line.append(Vector2(at - x / 2.0 + letter[1] + stroke[k] * size, y + stroke[k + 1] * size))
+			for shape in Geometry2D.offset_polyline(line, stroke[0] * size / 2.0, Geometry2D.JOIN_MITER, Geometry2D.END_BUTT):
+				prism(shape, out, Vector3(0, 0, out / 2.0), made)
+
+## Letters for letters(): [width, its strokes], each stroke [thickness, x, y, x, y, ...] in letter heights.
+const GLYPHS := {
+	"A": [0.62, [[0.05, 0.08, 0.0, 0.3, 1.0], [0.11, 0.54, 0.0, 0.31, 1.0], [0.05, 0.16, 0.36, 0.46, 0.36], [0.04, 0.0, 0.02, 0.17, 0.02], [0.04, 0.42, 0.02, 0.64, 0.02]]],
+	"D": [0.6, [[0.11, 0.13, 0.0, 0.13, 1.0], [0.05, 0.0, 0.025, 0.3, 0.025, 0.42, 0.08], [0.05, 0.0, 0.975, 0.3, 0.975, 0.42, 0.92], [0.1, 0.38, 0.06, 0.5, 0.2, 0.54, 0.5, 0.5, 0.8, 0.38, 0.94]]],
+	"E": [0.5, [[0.11, 0.13, 0.0, 0.13, 1.0], [0.05, 0.0, 0.025, 0.48, 0.025], [0.05, 0.0, 0.975, 0.46, 0.975], [0.05, 0.13, 0.52, 0.38, 0.52], [0.04, 0.47, 0.0, 0.47, 0.2], [0.04, 0.45, 0.82, 0.45, 1.0], [0.04, 0.38, 0.43, 0.38, 0.61]]],
+	"L": [0.5, [[0.11, 0.13, 0.0, 0.13, 1.0], [0.05, 0.0, 0.025, 0.48, 0.025], [0.05, 0.0, 0.975, 0.26, 0.975], [0.04, 0.47, 0.0, 0.47, 0.22]]],
+	"M": [0.8, [[0.05, 0.1, 0.0, 0.12, 1.0], [0.11, 0.68, 0.0, 0.66, 1.0], [0.1, 0.13, 1.0, 0.38, 0.1], [0.05, 0.38, 0.1, 0.64, 1.0], [0.04, 0.0, 0.02, 0.2, 0.02], [0.04, 0.57, 0.02, 0.8, 0.02], [0.04, 0.02, 0.98, 0.16, 0.98], [0.04, 0.62, 0.98, 0.78, 0.98]]],
+	"O": [0.62, [[0.1, 0.31, 0.03, 0.15, 0.14, 0.08, 0.5, 0.15, 0.86, 0.31, 0.97], [0.1, 0.31, 0.03, 0.47, 0.14, 0.54, 0.5, 0.47, 0.86, 0.31, 0.97]]],
+	"P": [0.54, [[0.11, 0.13, 0.0, 0.13, 1.0], [0.04, 0.0, 0.02, 0.27, 0.02], [0.05, 0.0, 0.975, 0.32, 0.975], [0.09, 0.3, 0.96, 0.43, 0.88, 0.47, 0.72, 0.43, 0.56, 0.3, 0.48], [0.05, 0.13, 0.465, 0.32, 0.465]]],
+	"R": [0.6, [[0.11, 0.13, 0.0, 0.13, 1.0], [0.04, 0.0, 0.02, 0.27, 0.02], [0.05, 0.0, 0.975, 0.32, 0.975], [0.09, 0.3, 0.96, 0.42, 0.88, 0.46, 0.74, 0.42, 0.6, 0.3, 0.52], [0.05, 0.13, 0.5, 0.32, 0.5], [0.1, 0.28, 0.52, 0.52, 0.02], [0.04, 0.46, 0.02, 0.62, 0.02]]],
+	"S": [0.48, [[0.05, 0.42, 0.72, 0.42, 0.98], [0.05, 0.05, 0.02, 0.05, 0.3], [0.08, 0.41, 0.85, 0.32, 0.95, 0.2, 0.96, 0.09, 0.88, 0.07, 0.74, 0.16, 0.6], [0.11, 0.12, 0.63, 0.34, 0.4], [0.08, 0.31, 0.44, 0.41, 0.3, 0.39, 0.13, 0.28, 0.04, 0.15, 0.05, 0.06, 0.16]]],
+	"U": [0.64, [[0.11, 0.13, 1.0, 0.13, 0.28, 0.2, 0.1, 0.33, 0.04], [0.05, 0.33, 0.04, 0.46, 0.1, 0.52, 0.28, 0.52, 1.0], [0.04, 0.0, 0.98, 0.26, 0.98], [0.04, 0.42, 0.98, 0.62, 0.98]]],
+	"1": [0.34, [[0.11, 0.18, 0.0, 0.18, 1.0], [0.04, 0.03, 0.02, 0.33, 0.02], [0.05, 0.03, 0.84, 0.17, 0.97]]],
+	"3": [0.46, [[0.08, 0.06, 0.84, 0.14, 0.95, 0.27, 0.96, 0.37, 0.86, 0.36, 0.68, 0.2, 0.55], [0.1, 0.2, 0.56, 0.36, 0.46, 0.4, 0.28, 0.34, 0.1, 0.2, 0.03, 0.05, 0.14]]],
+	"5": [0.46, [[0.08, 0.1, 0.96, 0.4, 0.96], [0.05, 0.1, 1.0, 0.08, 0.52], [0.1, 0.08, 0.55, 0.22, 0.62, 0.36, 0.52, 0.4, 0.32, 0.34, 0.12, 0.2, 0.03, 0.05, 0.12]]],
+	"9": [0.48, [[0.09, 0.38, 0.74, 0.3, 0.93, 0.18, 0.95, 0.08, 0.84, 0.08, 0.62, 0.17, 0.5, 0.3, 0.53, 0.38, 0.66], [0.1, 0.39, 0.78, 0.37, 0.4, 0.27, 0.12, 0.1, 0.02]]]}
+
+## A garland of dark leaves hanging from a to b, `sag` deep in the middle: short cuffs of leaves, each coming out
+## of the next, in two tones.
+func garland(a: Vector3, b: Vector3, sag: float, thick: float, tones: Array[Color]) -> void:
+	var count := maxi(6, roundi(a.distance_to(b) / 0.2))
+	var before := a
+	for k in range(1, count + 1):
+		var t := float(k) / count
+		var at := a.lerp(b, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		rod(before, at + (at - before) * 0.3, thick, tones[k % tones.size()])
+		before = at
+
+## An iron balustrade in the Main Building's pattern along its foot from a to b (it may climb), `height` to its
+## handrail: pairs of uprights tied by short bars, and between them drops that end in a ring. `rail` is the
+## handrail's own material, `size` its width and depth.
+func patterned_rail(a: Vector3, b: Vector3, height: float, rail: Material, size := Vector2(0.075, 0.055)) -> void:
+	var way := b - a
+	var run := Vector2(way.x, way.z).length()
+	var normal := Vector3(way.z, 0, -way.x).normalized()
+	var point := func(d: float, h: float) -> Vector3: return a + way * (d / run) + Vector3(0, h, 0)
+	for h in [0.1, height - 0.07]:
+		bar(point.call(0.0, h), point.call(run, h), 0.013)
+	piece(Vector3(size.x, size.y, way.length() + 0.04), (a + b) / 2.0 + Vector3(0, height, 0), rail, atan2(way.x, way.z), -asin(way.normalized().y))
+	var count := maxi(1, roundi(run / 0.68))
+	var step := run / count
+	for k in count:
+		var d := step * k
+		for u in [0.0, 0.18, 0.5, 0.68]:
+			bar(point.call(d + u * step, 0.1), point.call(d + u * step, height - 0.07), 0.011)
+		for h in [0.36, 0.43, 0.5]:
+			bar(point.call(d, height * h), point.call(d + 0.18 * step, height * h), 0.01)
+		for h in [0.66, 0.73]:
+			bar(point.call(d + 0.5 * step, height * h), point.call(d + 0.68 * step, height * h), 0.01)
+		for drop in [[0.34, 0.5], [0.84, 0.36]]:
+			bar(point.call(d + drop[0] * step, height * drop[1]), point.call(d + drop[0] * step, height - 0.07), 0.01)
+			ring(point.call(d + drop[0] * step, height * drop[1] - 0.045), normal, 0.03, 0.05, 8)
+	bar(point.call(run, 0.0), point.call(run, height), 0.016)
 
 # --- Street furniture -------------------------------------------------------------------------
 
@@ -767,6 +883,24 @@ func lantern(at: Vector3, tall: float, black: Material) -> void:
 	taper(spot, at.y + tall, at.y + tall + 0.035, high * 1.3, high * 1.3, black)
 	taper(spot, at.y + tall + 0.035, at.y + tall * 1.36, high * 1.24, 0.03, black)
 	cylinder(0.02, 0.1, at + Vector3(0, tall * 1.36 + 0.04, 0), black, 6)
+
+## A six-sided iron lantern hanging `drop` under a ceiling at `at`, scrolled arms over it. No light of its own.
+func hung_lantern(at: Vector3, drop := 0.5) -> void:
+	var tone := Color("1f1f1f")
+	var black: Material = w.material("plain", tone)
+	var low := at - Vector3(0, drop, 0)
+	cylinder(0.1, 0.05, at, black, 10)
+	rod(at, low, 0.018, tone)
+	for k in 3: # (the scrolled arms over it)
+		var out := Vector3(cos(TAU * k / 3.0), 0, sin(TAU * k / 3.0))
+		rod(low + Vector3(0, 0.03, 0), low + Vector3(0, 0.17, 0) + out * 0.2, 0.02, tone)
+		rod(low + Vector3(0, 0.17, 0) + out * 0.2, low + Vector3(0, -0.09, 0) + out * 0.24, 0.02, tone)
+	cylinder(0.24, 0.1, low - Vector3(0, 0.11, 0), black, 6, 0.08)
+	cylinder(0.14, 0.44, low - Vector3(0, 0.38, 0), w.glow(Color("f2cc92"), 0.12, 2.2), 6, 0.2)
+	for k in 6:
+		var out := Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0))
+		rod(low + Vector3(0, -0.6, 0) + out * 0.15, low + Vector3(0, -0.16, 0) + out * 0.21, 0.016, tone)
+	cylinder(0.05, 0.1, low - Vector3(0, 0.65, 0), black, 6, 0.16)
 
 ## A low garden fence along a line on the ground (x, z) at y: thin pointed pickets through one rail, a stouter
 ## post every couple of metres, on a low curb.
@@ -1222,6 +1356,32 @@ func bougainvilleas(places: Array, seed_value: int) -> void:
 	mesh(w.commit(tool), Vector3.ZERO, w.material("plain", Color("6d5a45"))).transform = Transform3D.IDENTITY
 	w._clusters(leaves, 0.36, w._sprig_material(VINE_GREENS, 0.36, 3, 3, 20), random)
 	w._clusters(bracts, 0.34, w._sprig_material(PINKS, 0.34, 3, 3, 17, 1), random)
+
+## Ivy hanging in curtains, each [from, to, shortest, longest]: strands of small leaves falling from a line in the
+## air (a truss, a wall's top), long and short by turns, thinner towards their ends. One draw for all of them.
+func ivy(rows: Array, seed_value: int, colors: Array[Color] = IVY_GREENS) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var spots := []
+	for row in rows:
+		var a: Vector3 = row[0]
+		var b: Vector3 = row[1]
+		var length := a.distance_to(b)
+		var side := (b - a).cross(Vector3.UP).normalized()
+		var strands := maxi(3, roundi(length / 0.33))
+		var phase := random.randf() * TAU
+		for s in strands:
+			var t := (s + random.randf_range(0.2, 0.8)) / strands
+			var wave := 0.5 + 0.5 * sin(t * length * 0.85 + phase)
+			var hang := lerpf(row[2], row[3], clampf(wave * 0.7 + random.randf_range(-0.1, 0.4), 0.0, 1.0))
+			var y := random.randf_range(0.0, 0.2)
+			while y < hang:
+				var thin := y / hang
+				var off := random.randf_range(-0.26, 0.26) * (1.0 - thin * 0.6)
+				var at := a.lerp(b, t) + side * off + Vector3(0, -y, 0) + (b - a).normalized() * random.randf_range(-0.12, 0.12)
+				spots.append([frame * at, random.randf_range(0.78, 1.1) * (1.0 - 0.35 * thin), frame * (at - side * signf(off) * 0.7 - Vector3(0, 0.6, 0))])
+				y += random.randf_range(0.3, 0.42)
+	w._clusters(spots, 0.6, w._sprig_material(colors, 0.6, 5, 4, 44, 1), random)
 
 ## Lady palms (rhapis) for planters and pots, each [foot, height]: thin canes close together, fans of a few
 ## broad dark fingers all the way up them. Canes one mesh, fans one draw.
