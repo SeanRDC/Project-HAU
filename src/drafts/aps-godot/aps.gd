@@ -2683,7 +2683,8 @@ func _verify_and_capture() -> void:
 			and not World.blocked(-125.0, 119.5) and is_equal_approx(World.floor_height(-125.0, 119.5), Djdn.FLOOR_Y) \
 			and is_equal_approx(World.floor_height(-106.0, Djdn.CENTRE_Z), Djdn.STAGE_Y) \
 			and is_equal_approx(World.floor_height(Djdn.STAGE.position.x - Djdn.STAGE_TREAD * 0.5, Djdn.CENTRE_Z), Djdn.STAGE_Y - stage_rise) \
-			and World.blocked(Djdn.TREES[0].x, Djdn.TREES[0].y) and World.blocked(Djdn.MASTS[0].x, Djdn.MASTS[0].y) \
+			and Djdn.TREES.size() == 6 and Djdn.TREES.filter(func(at: Vector2) -> bool: return at.y < Djdn.CENTRE_Z).size() == 3 \
+			and Djdn.TREES.all(func(at: Vector2) -> bool: return World.blocked(at.x, at.y)) and World.blocked(Djdn.MASTS[0].x, Djdn.MASTS[0].y) \
 			and World.blocked(Djdn.BINS[0].get_center().x, Djdn.BINS[0].get_center().y) and World.blocked(Djdn.THEATRE_X - 0.1, Djdn.CENTRE_Z)
 		# Walking up onto the stage from the ring, one step at a time.
 		student.place(-116.0, Djdn.CENTRE_Z)

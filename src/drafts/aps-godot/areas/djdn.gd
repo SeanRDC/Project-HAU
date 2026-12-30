@@ -237,17 +237,19 @@ const WING_OPEN := "DjdnNorthWingOpen"
 ## What else would stand in the way or be sliced by the cut: the lobby's mezzanine with the galleries behind its
 ## stairs, while the student is under it (and what fills those galleries' place then, so they are not a hole in the
 ## rooms' section); the lobby's side walls once the student has left it; the upper corridor over the arcade; the arcade itself, once the student is out in the
-## courtyard; the two trees by it.
+## courtyard; each pair of trees as they pass it.
 const MEZZANINE_GROUP := "DjdnMezzanine"
 const FILL_GROUP := "DjdnBehindStairs"
 const BEHIND_GROUP := "DjdnStairGalleries"
 const LOBBY_GROUP := "DjdnLobbyWalls"
 const UPPER_W := "DjdnUpperCorridor"
 const ARCADE_GROUP := "DjdnArcade"
-const TREE_N := "DjdnTreeN"
-const TREE_S := "DjdnTreeS"
+const TREE_GROUPS: Array[String] = ["DjdnTreeN1", "DjdnTreeN2", "DjdnTreeN3", "DjdnTreeS1", "DjdnTreeS2", "DjdnTreeS3"]
+const BED_GROUPS: Array[String] = ["DjdnTreeBeds1", "DjdnTreeBeds2", "DjdnTreeBeds3"]
 const FADES: Array[String] = [FRONT_GROUP, ROOMS_GROUP, ROOF_GROUP, WING_GROUP, UPPER_N, UPPER_S, ROOF_N, ROOF_S,
-	MEZZANINE_GROUP, FILL_GROUP, BEHIND_GROUP, LOBBY_GROUP, UPPER_W, ARCADE_GROUP, TREE_N, TREE_S]
+	MEZZANINE_GROUP, FILL_GROUP, BEHIND_GROUP, LOBBY_GROUP, UPPER_W, ARCADE_GROUP,
+	"DjdnTreeN1", "DjdnTreeN2", "DjdnTreeN3", "DjdnTreeS1", "DjdnTreeS2", "DjdnTreeS3",
+	"DjdnTreeBeds1", "DjdnTreeBeds2", "DjdnTreeBeds3"] # (TREE_GROUPS and BED_GROUPS)
 ## Past the arcade the cutaway opens out to YARD_WIDTH, so the courtyard and the theatre's front read.
 const YARD_WIDTH := 30.0
 
@@ -262,7 +264,7 @@ static func width_cap(x: float, z: float) -> float:
 # From INSIDE DJN BUILDING.jpg and CLOSER VIEW INSIDE DJN.jpg (before the works), and the walk's photos of its west
 # end (152859 to 152902): red tiles in a frame of grey ones with a grey ring; the stage in front of the theatre,
 # its five steps rounding its corners; a stair up to each gallery either side of it; lattice masts joined by trusses,
-# hung with ivy; two trees by the lobby; bins and potted plants by the galleries.
+# hung with ivy, a tree before each of them, three a side (Sean); bins and potted plants by the galleries.
 
 ## The stage (Rect2: its plan box), its corners' radius, and its steps of STAGE_TREAD all round it.
 const STAGE := Rect2(-110.0, 100.0, 7.0, 15.4)
@@ -274,10 +276,11 @@ const STAGE_STEPS := 5
 const RING := Vector2(-122.6, CENTRE_Z)
 const RING_R := 4.0
 const FRAME := Rect2(-135.4, 102.1, 21.4, 11.2)
-## The lattice masts holding up the glass roof (hung with ivy), and the two trees.
+## The lattice masts holding up the glass roof (hung with ivy), and the six trees: north, then south.
 const MASTS: Array[Vector2] = [Vector2(-136.6, 100.0), Vector2(-127.2, 100.0), Vector2(-117.8, 100.0),
 	Vector2(-136.6, 115.4), Vector2(-127.2, 115.4), Vector2(-117.8, 115.4)]
-const TREES: Array[Vector2] = [Vector2(-141.0, 100.9), Vector2(-141.0, 114.5)]
+const TREES: Array[Vector2] = [Vector2(-141.0, 100.7), Vector2(-131.9, 100.7), Vector2(-122.5, 100.7),
+	Vector2(-141.0, 114.7), Vector2(-131.9, 114.7), Vector2(-122.5, 114.7)]
 const PLANTER_R := 1.1
 ## The bins (yellow, blue, green) and the potted plants along the galleries' steps.
 const BINS: Array[Rect2] = [Rect2(-134.6, 98.5, 1.66, 0.6), Rect2(-134.6, 116.3, 1.66, 0.6)]
@@ -404,8 +407,12 @@ static func hidden(group: String, x: float, z: float, level := NAN) -> bool:
 		return below and x > CORRIDOR - 0.3 and x < BACK + 7.5
 	if group == ARCADE_GROUP:
 		return x > BACK + 0.25 and x < BACK + 7.5
-	if group == TREE_N or group == TREE_S:
-		return x > TREES[0].x + 0.4 and x < TREES[0].x + 6.8
+	if group in TREE_GROUPS:
+		var tree := TREES[TREE_GROUPS.find(group)]
+		return x > tree.x + 0.4 and x < tree.x + 6.8
+	if group in BED_GROUPS: # (a pair of planters: later than their trees, as the cut reaches them)
+		var bed := TREES[BED_GROUPS.find(group)]
+		return x > bed.x + 1.7 and x < bed.x + 6.8
 	if group == ROOMS_GROUP:
 		return x > CORRIDOR - 0.5
 	if group == WING_GROUP:
@@ -629,8 +636,9 @@ func build(world_builder: RefCounted) -> void:
 	kit.grouped(BEHIND_GROUP, _stair_galleries)
 	kit.grouped(UPPER_W, _upper_corridor)
 	kit.grouped(ARCADE_GROUP, _arcade)
-	for i in 2:
-		kit.grouped([TREE_N, TREE_S][i], func() -> void: w._spreading_tree(Vector3(TREES[i].x, YARD_Y + 0.5, TREES[i].y), 8.6, 4300 + i * 7))
+	for i in TREES.size():
+		# (those between the masts lower, their crowns under the ivy on the trusses)
+		kit.grouped(TREE_GROUPS[i], func() -> void: w._spreading_tree(Vector3(TREES[i].x, YARD_Y + 0.5, TREES[i].y), 8.6 if i % 3 == 0 else 7.4, 4300 + i * 7))
 	kit.grouped(ROOF_GROUP, _glass_roof)
 	w.root = saved
 	_inside_lights(saved)
@@ -2235,7 +2243,7 @@ func _masts() -> void:
 				var x0 := lerpf(mast.x, next.x, k / 11.0)
 				var x1 := lerpf(mast.x, next.x, (k + 1) / 11.0)
 				kit.bar(Vector3(x0, top - (0.55 if k % 2 else 0.0), mast.y), Vector3(x1, top - (0.0 if k % 2 else 0.55), mast.y), 0.016, steel)
-			curtains.append([Vector3(mast.x + 0.4, top - 0.1, mast.y), Vector3(next.x - 0.4, top - 0.1, next.y), 0.9, 4.4])
+			curtains.append([Vector3(mast.x + 0.4, top - 0.1, mast.y), Vector3(next.x - 0.4, top - 0.1, next.y), 0.8, 3.4])
 			for k in 2:
 				pads.append([Vector3(lerpf(mast.x, next.x, 0.3 + 0.4 * k), top - 1.2, mast.y), 1.3])
 	w._mesh(w.commit(stems), Vector3.ZERO, w.material("bark"))
@@ -2248,12 +2256,14 @@ func _masts() -> void:
 ## bins, and the potted plants on the steps and by the theatre's columns.
 func _yard_props() -> void:
 	var stone: Material = w.worn("washed", EDGE)
-	var cover: Array[Vector3] = []
-	for at in TREES:
-		kit.cylinder(PLANTER_R, 0.5, Vector3(at.x, YARD_Y + 0.25, at.y), stone, 24)
-		kit.cylinder(PLANTER_R - 0.16, 0.02, Vector3(at.x, YARD_Y + 0.5, at.y), w.material("dirt", Color("5b4636")), 24)
-		cover.append_array(Kit.scatter(Rect2(at - Vector2.ONE * PLANTER_R, Vector2.ONE * PLANTER_R * 2.0), YARD_Y + 0.5, 0.3, 7810, func(p: Vector2) -> bool: return p.distance_to(at) < PLANTER_R - 0.25 and p.distance_to(at) > 0.3))
-	kit.ground_cover(cover, 7811)
+	for i in BED_GROUPS.size():
+		kit.grouped(BED_GROUPS[i], func() -> void:
+			var cover: Array[Vector3] = []
+			for at: Vector2 in [TREES[i], TREES[i + 3]]:
+				kit.cylinder(PLANTER_R, 0.5, Vector3(at.x, YARD_Y + 0.25, at.y), stone, 24)
+				kit.cylinder(PLANTER_R - 0.16, 0.02, Vector3(at.x, YARD_Y + 0.5, at.y), w.material("dirt", Color("5b4636")), 24)
+				cover.append_array(Kit.scatter(Rect2(at - Vector2.ONE * PLANTER_R, Vector2.ONE * PLANTER_R * 2.0), YARD_Y + 0.5, 0.3, 7810 + i, func(p: Vector2) -> bool: return p.distance_to(at) < PLANTER_R - 0.25 and p.distance_to(at) > 0.3))
+			kit.ground_cover(cover, 7811 + i))
 	for bin in BINS:
 		var c := bin.get_center()
 		kit.bins(Vector3(c.x, YARD_Y, c.y))

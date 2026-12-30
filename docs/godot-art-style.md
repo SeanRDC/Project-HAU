@@ -1278,7 +1278,8 @@ Build an interior the same way:
   rising west, and one either side of the stage rising east to a landing through a
   gap in the parapet. What the cut would leave as loose slices fades too, all listed in
   `Djdn.FADES`: the mezzanine while the student is under it, the lobby's side walls once they have
-  left it, the upper corridor and then the arcade as they walk out, the two trees as they pass. Each upper gallery's floor (`DjdnGalleryUpperN/S`) fades while
+  left it, the upper corridor and then the arcade as they walk out, each pair of trees
+  (six, three a side) as they pass it. Each upper gallery's floor (`DjdnGalleryUpperN/S`) fades while
   the student walks under it, and its roof (`DjdnGalleryRoofN/S`) while they are
   anywhere in that gallery: from the low west camera both stand in front of them.
   **Two faces on one plane** flicker where the cut opens a block: its dark inside and whatever lies on
