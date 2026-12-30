@@ -16,6 +16,7 @@ uniform float crease_light = 0.16;
 uniform float depth_gap = 0.45;
 // Cloud shadows: darkness (0 at night), the direction towards the sun, the drift (m/s).
 uniform float clouds = 0.0;
+uniform float open_air = 1.0; // 0 inside a building
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform vec2 wind = vec2(1.1, 0.45);
 // The clouds' cover, three octaves of soft noise drawn once over CLOUD_TILE decks (aps.gd _cloud_cover).
@@ -74,7 +75,7 @@ void fragment() {
 		}
 		vec3 world = (INV_VIEW_MATRIX * vec4(view, 1.0)).xyz;
 		// Clouds: follow the ray towards the sun up to a cloud deck, two hard steps.
-		if (clouds > 0.0) {
+		if (clouds * open_air > 0.0) {
 			float rise = (70.0 - world.y) / max(sun_dir.y, 0.25);
 			vec2 deck = (world.xz + sun_dir.xz * rise + wind * TIME) / 48.0;
 			float cover = textureLod(cloud_cover, deck / CLOUD_TILE, 0.0).r;

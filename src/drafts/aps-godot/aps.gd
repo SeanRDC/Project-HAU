@@ -42,7 +42,7 @@ const ActorViewer := preload("res://actor_viewer.gd")
 const HALL_WIDTH := 8.5
 const HOURS: Array[float] = [5.75, 8.0, 12.0, 16.5, 17.75, 18.5, 21.0]
 const FRAMINGS := [[112.0, "APS + canteen"], [56.0, "Whole building"], [36.0, "Corridor"], [28.0, "Canteen"], [10.0, "Close-up"], [32.0, "Chapel"],
-	[84.0, "IH Gym"], [44.0, "Gym side"], [64.0, "SJH"], [30.0, "Gym inside"]]
+	[84.0, "IH Gym"], [44.0, "Gym side"], [64.0, "SJH"], [ARENA_WIDTH, "Gym inside"]]
 ## Down to about the student and an arm's length around them.
 const MIN_WIDTH := 5.0
 ## The plane the canteen view frames (the wing's open front), as z = 0 frames the APS front.
@@ -64,8 +64,19 @@ const ARENA_PITCH := 12.0
 const ARENA_DISTANCE := 60.0
 ## The framing the camera glides to when the student walks in from a wide one, and
 ## the widest it goes inside (wider, a low view's lower edge would start under the floor).
-const ARENA_WIDTH := 30.0
+const ARENA_WIDTH := 33.0
 const ARENA_CAP := 40.0
+## How far towards the camera the hall's floor runs before the frame's lower edge, for a frame
+## `tall` metres high: more floor than that and the stands' windows and the roof would be out of it.
+static func arena_floor(tall: float) -> float:
+	return clampf(tall * 0.9, 12.0, 19.0)
+## The camera's layers: outside it draws everything but the gym's inside-only things; inside, only
+## the gym (GymInterior.LAYER) and those, the sky dark like a cutaway's cut (display.gdshader).
+const OUTSIDE_MASK := 0xFFFFF & ~GymInterior.LAYER_ONLY
+const INSIDE_MASK := GymInterior.LAYER | GymInterior.LAYER_ONLY
+const CUT_COLOR := Color(0.075, 0.068, 0.062)
+## Seconds the picture takes to melt from one to the other.
+const MELT := 0.45
 ## Up on the stage, the stands or the balcony it closes in to a low side view.
 const PERCH_PITCH := 10.0
 const PERCH_DISTANCE := 60.0
@@ -269,6 +280,8 @@ func _ready() -> void:
 	_collect_cutaways()
 	student = Student.new()
 	scene.add_child(student)
+	for part: VisualInstance3D in [student.sprite, student.contact]:
+		part.layers |= GymInterior.LAYER
 	sound = Sound.new()
 	add_child(sound)
 	student.stepped.connect(_on_step)
@@ -887,9 +900,10 @@ func _update_camera(delta: float) -> void:
 
 	# Facing the gym's front from beside Aero Hall it would stand inside SJH: everything west
 	# of SJH's east face is cut away (only out past the road's end, not on the road).
+	# (Not inside the gym: facing the stage the same line took the floor before the student away.)
 	if gym > 0.0 and Aero.cut_for(follow.y) > 0.0:
 		var sjh_edge := (Vector3(Aero.CUT_X, focus.y, focus.z) - camera.position).dot(forward)
-		camera.near = maxf(camera.near, sjh_edge * smoothstep(0.0, 1.0, gym) * Aero.cut_for(follow.y))
+		camera.near = maxf(camera.near, sjh_edge * smoothstep(0.0, 1.0, gym) * Aero.cut_for(follow.y) * (1.0 - arena))
 
 	# Facing south at the gym from the lane (or inside it), the camera stands over the
 	# Covered Court: its roof and columns, north of the lane, are cut away. (Only at the gym: the
@@ -966,7 +980,14 @@ func _update_camera(delta: float) -> void:
 	var middle_of := Vector3(follow.x, student.position.y + 0.9, follow.y)
 	var onto := (middle_of - camera.position).dot(up)
 	var lowest := (0.5 - camera.position.y + up.y * view_metres.y / 2.0) / up.y
-	onto = roundf(maxf(onto, lowest) / pixel) * pixel * (1.0 - inside)
+	onto = maxf(onto, lowest)
+	# In the gym's hall the frame's lower edge lies on the floor some way in front of the student (the
+	# hall's near side is cut away there), so the far stand, its windows and the roof fill the view.
+	var in_hall := arena * (1.0 - perch)
+	if in_hall > 0.001:
+		var near_floor := Vector3(follow.x, student.position.y, follow.y) + toward * arena_floor(view_metres.y)
+		onto = lerpf(onto, maxf(onto, (near_floor - camera.position).dot(up) + view_metres.y / 2.0), in_hall)
+	onto = roundf(onto / pixel) * pixel * (1.0 - inside)
 	camera.position += up * onto
 	# Those cuts take the near ground away too; zoomed out, the frame would reach past the
 	# cut's edge and show an empty band at the bottom. Raise the frame (straight up the
@@ -1022,8 +1043,10 @@ func _update_camera(delta: float) -> void:
 	if street > 0.0 and forward.y < -0.05:
 		var top := camera.position.y + up.y * view_metres.y / 2.0
 		far = lerpf(far, minf(far, (-1.5 - top) / forward.y), street)
+	# Inside the gym it ends past the hall's far wall.
+	far = lerpf(far, distance + GymInterior.SPAN, arena if _indoors else 0.0)
 	camera.far = far
-	_shadow_map(far, street > 0.5)
+	_shadow_map(far, street > 0.5 or _indoors)
 	edges.set_shader_parameter("haze", Vector2(environment.fog_depth_begin, environment.fog_depth_end) if haze > 0.5 else Vector2(1e5, 2e5))
 	sky_material.set_shader_parameter("horizon_at", horizon_at)
 	_haze_here(snappedf(haze, 0.01))
@@ -1707,9 +1730,44 @@ func _glide_zoom() -> void:
 
 # --- The gym's cutaway ----------------------------------------------------------------
 
+var _indoors := false
+var _melt := 0.0
+
+## Puts the gym on its own camera layer too, and what is always there with the student.
+func _layer_gym(gym_node: Node3D) -> void:
+	var stack: Array[Node] = [gym_node]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if str(node.name).begins_with(GymInterior.OUTDOORS):
+			continue
+		if node is VisualInstance3D:
+			(node as VisualInstance3D).layers = GymInterior.LAYER_ONLY if str(node.get_parent().name) == GymInterior.ONLY_INSIDE \
+				else (node as VisualInstance3D).layers | GymInterior.LAYER
+		stack.append_array(node.get_children())
+	for always: VisualInstance3D in [sun, camera.get_node("PixelEdges")]:
+		always.layers |= GymInterior.LAYER
+	camera.cull_mask = OUTSIDE_MASK
+
+## Inside the gym only the gym is drawn, against the dark. The change melts over from the last picture.
+func _update_indoors(immediate: bool) -> void:
+	var now := Gym.inside(student.position.x, student.position.z) and not free_cam.active
+	if now == _indoors:
+		return
+	_indoors = now
+	if not immediate and DisplayServer.get_name() != "headless":
+		var last := viewport.get_texture().get_image()
+		if last != null and not last.is_empty():
+			(display.material as ShaderMaterial).set_shader_parameter("last_view", ImageTexture.create_from_image(last))
+			_melt = 1.0
+	camera.cull_mask = INSIDE_MASK if now else OUTSIDE_MASK
+	environment.background_mode = Environment.BG_COLOR if now else Environment.BG_SKY
+	environment.background_color = CUT_COLOR
+	edges.set_shader_parameter("open_air", 0.0 if now else 1.0)
+
 func _collect_cutaways() -> void:
 	var gym_node := scene.find_child("IHGym", false, false) as Node3D
 	_interior_lights = gym_node.get_node("InteriorLights")
+	_layer_gym(gym_node)
 	_plot_labels = scene.find_children("Plot *", "Label3D", false, false)
 	_plot_marks = scene.find_children("Ground *", "Label3D", false, false)
 	_plot_marks.append(scene.get_node(Plots.OUTLINES))
@@ -1745,6 +1803,10 @@ func _collect_cutaways() -> void:
 ## Fades the groups standing between the camera and the student out (they keep casting
 ## shadows) and back in, and lights the hall while the student is in it.
 func _update_cutaways(delta: float, immediate := false) -> void:
+	_update_indoors(immediate)
+	if _melt > 0.0 or immediate:
+		_melt = 0.0 if immediate else maxf(0.0, _melt - delta / MELT)
+		(display.material as ShaderMaterial).set_shader_parameter("melt", smoothstep(0.0, 1.0, _melt))
 	var p := Gym.gym_local(student.position.x, student.position.z)
 	var y := student.level()
 	# Which side of the hall the camera is looking at now (it glides between them).
@@ -1797,7 +1859,7 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 		if _section_fill == null:
 			_section_fill = StandardMaterial3D.new()
 			_section_fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			_section_fill.albedo_color = Color(0.075, 0.068, 0.062) # display.gdshader's cut_color
+			_section_fill.albedo_color = CUT_COLOR
 			_section_fill.cull_mode = BaseMaterial3D.CULL_DISABLED
 			_section_fill.disable_fog = true
 		for cut in _cutaways:

@@ -69,6 +69,13 @@ const RAMP_FLARE := 4.4
 const LANE_Y := -0.185
 ## What only shows from outside goes in groups whose names start so.
 const OUTDOORS := "Outdoors"
+## The camera layers (aps.gd): the gym's own, which the view inside draws, and one for what only shows
+## in there (the daylight in the doorways), in nodes named ONLY_INSIDE.
+const LAYER := 2
+const LAYER_ONLY := 4
+const ONLY_INSIDE := "OnlyInside"
+## From the student to the farthest thing the view inside shows.
+const SPAN := 72.0
 const SIDE_DOOR := -20.5
 const NORTH := 71.0
 const BAY := 69.5 / 12.0
