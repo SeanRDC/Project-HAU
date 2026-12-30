@@ -765,22 +765,30 @@ func awning_grid(x: float, y: float, width: float, height: float, cols: int, row
 
 ## A mural of leaning bands over a wall: `area` in the wall's own (u, v), `place` (u, v) -> Vector3 and `out`
 ## u -> the way it faces, so a curved wall takes it too (in `slices`). `bands` is [[width, its paint], ...] over
-## and over; they lean `lean` metres along for every metre up.
-func mural(area: Rect2, place: Callable, out: Callable, bands: Array, lean: float, slices := 1, shift := 0.0) -> void:
+## and over from `origin` (so a wall painted in two pieces lines up); they lean `lean` metres along for
+## every metre up.
+func mural(area: Rect2, place: Callable, out: Callable, bands: Array, lean: float, slices := 1, origin := Vector2(INF, INF)) -> void:
 	var tools := {}
-	var tall := area.size.y
+	if origin.x == INF:
+		origin = area.position
+	var low := lean * (area.position.y - origin.y) # how far the bands have leant at the area's foot and top
+	var high := lean * (area.end.y - origin.y)
+	var period := 0.0
+	for band in bands:
+		period += band[0]
+	var first := origin.x + floorf((area.position.x - maxf(low, high) - origin.x) / period) * period
 	for s in slices:
 		var u0 := lerpf(area.position.x, area.end.x, float(s) / slices)
 		var u1 := lerpf(area.position.x, area.end.x, float(s + 1) / slices)
 		var rect := PackedVector2Array([Vector2(u0, area.position.y), Vector2(u1, area.position.y), Vector2(u1, area.end.y), Vector2(u0, area.end.y)])
 		var way: Vector3 = out.call((u0 + u1) / 2.0)
-		var u := area.position.x - absf(lean) * tall - shift
+		var u := first
 		var k := 0
-		while u < area.end.x + absf(lean) * tall:
+		while u < area.end.x - minf(low, high):
 			var width: float = bands[k % bands.size()][0]
 			var paint: Material = bands[k % bands.size()][1]
 			k += 1
-			var band := PackedVector2Array([Vector2(u, area.position.y), Vector2(u + width, area.position.y), Vector2(u + width + lean * tall, area.end.y), Vector2(u + lean * tall, area.end.y)])
+			var band := PackedVector2Array([Vector2(u + low, area.position.y), Vector2(u + width + low, area.position.y), Vector2(u + width + high, area.end.y), Vector2(u + high, area.end.y)])
 			u += width
 			for shape in Geometry2D.intersect_polygons(band, rect):
 				if not tools.has(paint):
@@ -796,6 +804,89 @@ func mural(area: Rect2, place: Callable, out: Callable, bands: Array, lean: floa
 						tool.add_vertex(corner)
 	for paint in tools:
 		mesh(w.commit(tools[paint]), Vector3.ZERO, paint)
+
+## The university's seal: a dark shield (`field`) edged in gold, the white angel with spread wings, the
+## book on its breast. Painted once a field colour, at the sprites' density.
+static var _shields := {}
+static func shield(field := Color("3a302b")) -> ImageTexture:
+	if _shields.has(field):
+		return _shields[field]
+	var size := Vector2i(88, 104)
+	var image := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	for py in size.y:
+		for px in size.x:
+			var u := (px + 0.5) / size.x * 2.0 - 1.0
+			var v := (py + 0.5) / size.y
+			var tone := _shield_tone(u, v, field)
+			if tone.a > 0.0:
+				image.set_pixel(px, py, tone)
+	image.generate_mipmaps()
+	_shields[field] = ImageTexture.create_from_image(image)
+	return _shields[field]
+
+## The seal's colour at u (-1 to 1 across) and v (0 the top, 1 the point); clear outside it.
+static func _shield_tone(u: float, v: float, field: Color) -> Color:
+	var a := absf(u)
+	var crown := 0.05 + 0.045 * cos(a * PI * 2.0) # the top edge dips between three points
+	if v < crown:
+		return Color(0, 0, 0, 0)
+	var half := 0.97 - 0.05 * sin(clampf(v / 0.5, 0.0, 1.0) * PI) if v < 0.5 else 0.97 * pow(maxf(0.0, 1.0 - pow((v - 0.5) / 0.5, 1.9)), 0.62)
+	var rim := minf(half - a, (v - crown) * 1.2)
+	if rim < 0.0:
+		return Color(0, 0, 0, 0)
+	if rim < 0.05:
+		return Color("2a2320")
+	if rim < 0.1:
+		return Color("c79a45")
+	var gold := Color("d9b65a")
+	var white := Color("f6f2e8")
+	# the wings: feathers in arcs from the shoulders up and out, their tips falling
+	var root := Vector2(0.12, 0.36)
+	var d := Vector2(a, v * 1.18) - root
+	var reach := d.length()
+	var way := atan2(d.y, d.x)
+	if way > -1.25 and way < 1.05 and reach < 0.66 - 0.12 * absf(way - 0.1) and a > 0.1:
+		return Color("cfc8b8") if fposmod(way * 5.5 + reach * 1.5, 1.0) < 0.22 or absf(reach - 0.4) < 0.025 else white
+	var head := Vector2(u, (v - 0.2) * 1.18).length()
+	if head < 0.105:
+		return Color("e9cfa8") if v > 0.185 else Color("a8793c")
+	if absf(head - 0.16) < 0.018 and v < 0.2:
+		return gold
+	# the robe, down to the point
+	if a < 0.13 + (v - 0.28) * 0.36 and v > 0.28 and v < 0.86:
+		if a < 0.17 and v > 0.4 and v < 0.6: # the book
+			return Color("7f8f2f") if (u * 1.2 + v) < 0.5 else Color("e0c33e")
+		return Color("d8cdb8") if fposmod(a * 9.0, 1.0) < 0.16 else white
+	return field.lerp(Color("8a7350"), clampf((v - 0.55) * 1.6, 0.0, 0.75))
+
+## The seal standing off a wall, `height` tall, its middle at `at`.
+func seal(at: Vector3, height: float, field := Color("3a302b")) -> void:
+	var made := StandardMaterial3D.new()
+	made.albedo_texture = shield(field)
+	made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	made.alpha_scissor_threshold = 0.4
+	made.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	made.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	made.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	var quad := QuadMesh.new()
+	quad.size = Vector2(height * 88.0 / 104.0, height)
+	mesh(quad, at, made).name = "Seal"
+
+## A white plastic chair, facing `spin` (0 out of the wall); `stack` of them set in one another.
+func plastic_chair(at: Vector3, spin := 0.0, stack := 1) -> void:
+	var kit = get_script().new(w, turn + spin, frame * at)
+	var white: Material = w.material("plain", Color("e6e5df"))
+	for x in [-0.19, 0.19]:
+		for z in [-0.18, 0.18]:
+			kit.bar(Vector3(x * 1.1, 0, z * 1.15), Vector3(x, 0.43, z), 0.018, white)
+	for k in stack:
+		var up := k * 0.1
+		kit.block(-0.22, 0.22, 0.42 + up, 0.455 + up, -0.21, 0.21, white)
+		for x in [-0.19, 0.19]: # the arms
+			kit.bar(Vector3(x, 0.63 + up, -0.22), Vector3(x, 0.63 + up, 0.18), 0.018, white)
+		for x in [-0.14, -0.047, 0.047, 0.14]: # the slatted back
+			kit.piece(Vector3(0.06, 0.4, 0.022), Vector3(x, 0.66 + up, -0.23), white, 0.0, -0.15)
+		kit.piece(Vector3(0.42, 0.06, 0.03), Vector3(0, 0.87 + up, -0.262), white, 0.0, -0.15)
 
 ## Dentils under a cornice from a to b: blocks of `size` (wide, tall, out), their tops at `top`, about `step`
 ## from one to the next.
@@ -889,7 +980,7 @@ func arch(a: float, b: float, spring: float, top: float, rise: float, corner: fl
 ## Raised serif capitals on a wall, their middle at x `at`, standing on y, `tall` high (small letters are capitals
 ## at four fifths), `out` thick. Only the letters in GLYPHS. For a sign carved or cast on a building; use
 ## world.gd's panel() for printed ones.
-func letters(text: String, at: float, y: float, tall: float, out: float, made: Material) -> void:
+func letters(text: String, at: float, y: float, tall: float, out: float, made: Material, bold := 1.0) -> void:
 	var x := 0.0
 	var placed := []
 	for c in text:
@@ -908,7 +999,7 @@ func letters(text: String, at: float, y: float, tall: float, out: float, made: M
 			var line := PackedVector2Array()
 			for k in range(1, stroke.size(), 2):
 				line.append(Vector2(at - x / 2.0 + letter[1] + stroke[k] * size, y + stroke[k + 1] * size))
-			for shape in Geometry2D.offset_polyline(line, stroke[0] * size / 2.0, Geometry2D.JOIN_MITER, Geometry2D.END_BUTT):
+			for shape in Geometry2D.offset_polyline(line, stroke[0] * bold * size / 2.0, Geometry2D.JOIN_MITER, Geometry2D.END_BUTT):
 				prism(shape, out, Vector3(0, 0, out / 2.0), made)
 
 ## Letters for letters(): [width, its strokes], each stroke [thickness, x, y, x, y, ...] in letter heights.

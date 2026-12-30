@@ -535,18 +535,7 @@ func _front_middle() -> void:
 	front.block(98.66, 99.44, 1.41, 1.89, 0.03, 0.036, w.material("plain", Color("e9e5d8")))
 	# By the left steps: a folded mattress and a plastic chair, as in the photo.
 	front.piece(Vector3(1.0, 1.7, 0.2), Vector3(82.7, 1.0, 0.3), w.material("plain", Color("d5d3cc")), 0.0, -0.12)
-	_chair(Vector3(83.6, 0.15, 0.7), 0.4)
-
-## A white plastic chair at `at`, facing `turn` (0 out of the front).
-func _chair(at: Vector3, turn: float) -> void:
-	var kit = Kit.new(w, turn, at)
-	var white: Material = w.material("plain", Color("ecebe5"))
-	kit.block(-0.22, 0.22, 0.42, 0.46, -0.21, 0.21, white)
-	kit.piece(Vector3(0.42, 0.44, 0.03), Vector3(0, 0.68, -0.23), white, 0.0, -0.15)
-	for x in [-0.19, 0.19]:
-		for z in [-0.18, 0.18]:
-			kit.bar(Vector3(x * 1.1, 0, z * 1.15), Vector3(x, 0.43, z), 0.018, white)
-		kit.bar(Vector3(x, 0.63, -0.22), Vector3(x, 0.63, 0.18), 0.018, white)
+	front.plastic_chair(Vector3(83.6, 0.15, 0.7), 0.4)
 
 func _plain_door(kit, x: float, foot := 0.15, tone := Color("a9b0b4")) -> void:
 	kit.block(x - 0.58, x + 0.58, foot, foot + 2.34, 0.0, 0.07, _white())
@@ -575,7 +564,7 @@ func _porch() -> void:
 func _front_right() -> void:
 	_front_door(RIGHT_DOOR, 1.7, 3)
 	front.box_canopy(RIGHT_DOOR, 1.7, 1.45, 4.1, 4.75, 0.25, w.material("cladding", Color("dedbd1")), 0.35, 1.2)
-	_seal(front, Vector3(RIGHT_DOOR, 8.35, 0.07), 2.15)
+	front.seal(Vector3(RIGHT_DOOR, 8.35, 0.07), 2.15)
 	var dark: Material = w.material("plain", Color("4d4440"))
 	front.letters("HOLY ANGEL", RIGHT_DOOR, 6.62, 0.36, 0.05, dark)
 	front.letters("UNIVERSITY", RIGHT_DOOR, 6.12, 0.36, 0.05, w.material("plain", Color("c07a26")))
@@ -597,72 +586,6 @@ func _spot_light(kit, x: float, y: float, z: float) -> void:
 	if _lamp_glow == null:
 		_lamp_glow = w.glow(Color("f6f1e1"), 0.0, 1.6)
 	kit.cylinder(0.09, 0.14, Vector3(x, y - 0.07, z), _lamp_glow, 10)
-
-## The university's seal as it hangs over the right entrance: a dark shield edged in gold, the white
-## angel with spread wings, the book on its breast. Painted once at the sprites' density.
-static var _shield: ImageTexture
-static func shield() -> ImageTexture:
-	if _shield != null:
-		return _shield
-	var size := Vector2i(88, 104)
-	var image := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
-	for py in size.y:
-		for px in size.x:
-			var u := (px + 0.5) / size.x * 2.0 - 1.0
-			var v := (py + 0.5) / size.y
-			var tone := _shield_tone(u, v)
-			if tone.a > 0.0:
-				image.set_pixel(px, py, tone)
-	image.generate_mipmaps()
-	_shield = ImageTexture.create_from_image(image)
-	return _shield
-
-## The seal's colour at u (-1 to 1 across) and v (0 the top, 1 the point); clear outside it.
-static func _shield_tone(u: float, v: float, field := Color("3a302b")) -> Color:
-	var a := absf(u)
-	var crown := 0.05 + 0.045 * cos(a * PI * 2.0) # the top edge dips between three points
-	if v < crown:
-		return Color(0, 0, 0, 0)
-	var half := 0.97 - 0.05 * sin(clampf(v / 0.5, 0.0, 1.0) * PI) if v < 0.5 else 0.97 * pow(maxf(0.0, 1.0 - pow((v - 0.5) / 0.5, 1.9)), 0.62)
-	var rim := minf(half - a, (v - crown) * 1.2)
-	if rim < 0.0:
-		return Color(0, 0, 0, 0)
-	if rim < 0.05:
-		return Color("2a2320")
-	if rim < 0.1:
-		return Color("c79a45")
-	var gold := Color("d9b65a")
-	var white := Color("f6f2e8")
-	# the wings: feathers in arcs from the shoulders up and out, their tips falling
-	var root := Vector2(0.12, 0.36)
-	var d := Vector2(a, v * 1.18) - root
-	var reach := d.length()
-	var way := atan2(d.y, d.x)
-	if way > -1.25 and way < 1.05 and reach < 0.66 - 0.12 * absf(way - 0.1) and a > 0.1:
-		return Color("cfc8b8") if fposmod(way * 5.5 + reach * 1.5, 1.0) < 0.22 or absf(reach - 0.4) < 0.025 else white
-	var head := Vector2(u, (v - 0.2) * 1.18).length()
-	if head < 0.105:
-		return Color("e9cfa8") if v > 0.185 else Color("a8793c")
-	if absf(head - 0.16) < 0.018 and v < 0.2:
-		return gold
-	# the robe, down to the point
-	if a < 0.13 + (v - 0.28) * 0.36 and v > 0.28 and v < 0.86:
-		if a < 0.17 and v > 0.4 and v < 0.6: # the book
-			return Color("7f8f2f") if (u * 1.2 + v) < 0.5 else Color("e0c33e")
-		return Color("d8cdb8") if fposmod(a * 9.0, 1.0) < 0.16 else white
-	return field.lerp(Color("8a7350"), clampf((v - 0.55) * 1.6, 0.0, 0.75))
-
-func _seal(kit, at: Vector3, height: float) -> void:
-	var made := StandardMaterial3D.new()
-	made.albedo_texture = shield()
-	made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	made.alpha_scissor_threshold = 0.4
-	made.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-	made.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	made.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	var quad := QuadMesh.new()
-	quad.size = Vector2(height * 88.0 / 104.0, height)
-	kit.mesh(quad, at, made).name = "Seal"
 
 # --- Eaves and roof ---------------------------------------------------------------
 
@@ -698,7 +621,7 @@ func _fascia_name() -> void:
 				front.frame.origin.z = OVERHANG + 0.12
 				front.letters(text[i], start + i * spacing, 10.72, 0.98, 0.09, bronze)
 				front.frame.origin.z = 0.0
-		_seal(front, Vector3(start - 1.9, 11.2, OVERHANG + 0.15), 1.4))
+		front.seal(Vector3(start - 1.9, 11.2, OVERHANG + 0.15), 1.4))
 
 ## The low gable roof in ribbed sheets, a ridge cap, the solar panels in rows on their rails, and a mast.
 func _roof() -> void:
