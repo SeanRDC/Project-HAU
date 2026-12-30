@@ -741,7 +741,8 @@ func _masses() -> void:
 	# camera is inside the building, whose cut would slice that hole open, aps.gd shows the solid wing.
 	var wing: Node3D = w.root
 	w.root = _group(wing, WING_SOLID)
-	_block(CORRIDOR, PASSAGE.x, 0.0, CORNICE, NORTH, NORTH_ROOMS, wall)
+	# (2 mm short of the passage: on one plane with its walls, they would show through this one's dark end)
+	_block(CORRIDOR, PASSAGE.x - 0.002, 0.0, CORNICE, NORTH, NORTH_ROOMS, wall)
 	_block(CORRIDOR + 0.1, PASSAGE.x - 0.1, 0.1, CORNICE - 0.05, NORTH + 0.3, NORTH + 0.31, _section_dark()) # (over its outside windows' backs)
 	w._flush()
 	w.root = _group(wing, WING_OPEN)
@@ -758,7 +759,7 @@ func _masses() -> void:
 	_block(CORRIDOR, THEATRE_X, 0.0, CORNICE, SOUTH_ROOMS, SOUTH, wall)
 	# (their ends against the front block, bare once its rooms are hidden, and against the theatre: dark, as sliced)
 	for span in [Vector2(NORTH, NORTH_ROOMS), Vector2(SOUTH_ROOMS, SOUTH)]:
-		_block(CORRIDOR - 0.004, CORRIDOR + 0.05, 0.0, CORNICE + 0.005, span.x + 0.002, span.y - 0.002, _section_dark())
+		_block(CORRIDOR - 0.002, CORRIDOR - 0.001, 0.0, CORNICE, span.x, span.y - 0.002, _section_dark()) # (a skin: any thicker and the cut bares the wall behind its edge)
 		_block(THEATRE_X - 0.05, THEATRE_X - 0.03, 0.0, CORNICE - 0.02, span.x + 0.002, span.y - 0.002, _section_dark())
 	# The theatre: its front on the courtyard at THEATRE_X, its back on the lawn by MGN.
 	_block(THEATRE_X, EAST, 0.0, 12.4, NORTH, SOUTH, wall)
