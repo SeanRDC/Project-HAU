@@ -115,7 +115,7 @@ const SacredHeart := preload("res://areas/sh.gd")
 const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
 	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "clay": 2.0, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
-	"octagon": 2.4, "turfstone": 2.4, "setts": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 2.6, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6}
+	"octagon": 2.4, "turfstone": 2.4, "setts": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 2.6, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6, "travertine": 2.4, "cotto": 3.2, "marble": 1.6}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
 const WEATHERED := ["stucco", "concrete", "brick", "stone", "ledge"]
@@ -128,7 +128,7 @@ const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile
 	"dirt": "9a8566", "pavers": "a69b8d", "floor": "d9bfa9", "ledge": "8a7d6a",
 	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "925f49", "stripes": "e9e1cc",
 	"octagon": "946352", "paint": "f4f4f2", "whitesheet": "d0cdc1", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
-	"diamond": "ebe3d3", "herringbone": "5f5c55", "turfstone": "5f6150", "setts": "565b60"}
+	"diamond": "ebe3d3", "herringbone": "5f5c55", "turfstone": "5f6150", "setts": "565b60", "travertine": "cdb99c", "cotto": "c4674a", "marble": "efede7"}
 
 var root: Node3D
 var lamps: Array[Light3D] = []
@@ -900,6 +900,54 @@ func _texture(kind: String) -> Texture2D:
 					var noise := random.randf_range(-0.5, 0.5) * 5.0 / 255.0
 					var tone := image.get_pixel(x, y)
 					image.set_pixel(x, y, Color(tone.r + noise, tone.g + noise, tone.b + noise))
+		"travertine":
+			# The Main Building's lobby: polished travertine 60 by 30 cm, long side along z, each row broken over the
+			# last: creams, tans and a few browns laid as they came, fine veins along the stone.
+			var tones: Array[Color] = [Color("dccbb0"), Color("cbb596"), Color("c0a888"), Color("e2d6c1"), Color("b59a7e"), Color("d2bea2"), Color("c7ad90")]
+			for tx in 8:
+				var shift: int = [0, 13, 22][tx % 3]
+				for ty in 5:
+					var stone := RandomNumberGenerator.new()
+					stone.seed = 500 + tx * 4 + ty % 4
+					var tone := tones[stone.randi_range(0, 6)]
+					var y := ty * 32 - shift
+					_rect(image, tx * 16, y, 16, 32, tone)
+					for i in 5:
+						_rect(image, tx * 16 + stone.randi_range(1, 14), y + stone.randi_range(1, 14), 1, stone.randi_range(6, 16), Color(tone.darkened(0.16) if i % 2 else tone.lightened(0.2), 0.5))
+					_rect(image, tx * 16, y, 16, 1, tone.darkened(0.24))
+					_rect(image, tx * 16, y, 1, 32, tone.darkened(0.24))
+		"cotto":
+			# The Main Building's courtyard and corridors: glazed red tiles 40 cm square, each a dark red cloud with
+			# ragged edges on a paler ground, some more orange, some more rose; dark grout.
+			for ty in 8:
+				for tx in 8:
+					var rose := random.randf()
+					var pale := Color("dd8f66").lerp(Color("cf8272"), rose)
+					var core := Color("c9663f").lerp(Color("b95d50"), rose)
+					var middle := Vector2(random.randf_range(6.5, 9.5), random.randf_range(6.5, 9.5))
+					for dy in 16:
+						for dx in 16:
+							var out := (Vector2(dx, dy) - middle).abs()
+							var far := lerpf(maxf(out.x, out.y), out.length(), 0.45) / 8.0 + random.randf_range(-0.14, 0.14)
+							var tone := core if far < 0.6 else (core.lerp(pale, 0.5) if far < 0.84 else pale)
+							if dx < 2 or dy == 0: # (the joints across the view twice as wide, or the camera's slant loses them)
+								tone = Color("745a4e") if dx != 1 else Color("8f6a58")
+							image.set_pixel(tx * 16 + dx, ty * 16 + dy, tone)
+		"marble":
+			# Painted marble for columns and stone facings (tint it): soft slanting clouds, darker and lighter.
+			for i in 170:
+				var at := Vector2(random.randf_range(0, 128), random.randf_range(0, 128))
+				var dark := i % 3 != 0
+				var tone := Color("8f8a80") if dark else Color.WHITE
+				var strength := random.randf_range(0.1, 0.26) if dark else random.randf_range(0.2, 0.45)
+				var way := Vector2.from_angle(random.randf_range(0.5, 1.1))
+				for step in random.randi_range(4, 13):
+					var wide := random.randi_range(1, 3)
+					for d in range(-wide, wide + 1):
+						var p := at + way * step + way.orthogonal() * d
+						var px := posmod(roundi(p.x), 128)
+						var py := posmod(roundi(p.y), 128)
+						image.set_pixel(px, py, image.get_pixel(px, py).lerp(tone, strength))
 		"turfstone":
 			# Parking pavers with grass in them (the Main Building's bays): dark weathered stones 11 cm square,
 			# grass and moss coming up in the wide joints, thicker in some places than in others.
