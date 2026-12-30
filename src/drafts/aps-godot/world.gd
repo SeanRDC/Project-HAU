@@ -114,7 +114,7 @@ const SacredHeart := preload("res://areas/sh.gd")
 ## the pixel density even on every face, so long walls never stretch their texels.
 const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
-	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "clay": 2.0, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
+	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "clay": 2.0, "floor": 2.4, "ledge": 1.2,
 	"octagon": 2.4, "turfstone": 2.4, "setts": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 2.6, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6, "travertine": 2.4, "cotto": 3.2, "marble": 1.6,
 	"ashlar": 3.2, "cladding": 4.0, "epoxy": 4.0, "chipped": 2.8}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
@@ -127,7 +127,7 @@ const GROUND_SHADER := preload("res://shaders/ground_wear.gdshader")
 const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile": "d6d1c3",
 	"brick": "a7957b", "wood": "8b6b4e", "glass": "455965", "metal": "8c9b9e", "grass": "7c8a5f",
 	"dirt": "9a8566", "pavers": "a69b8d", "floor": "d9bfa9", "ledge": "8a7d6a",
-	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "925f49", "stripes": "e9e1cc",
+	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "925f49",
 	"octagon": "946352", "paint": "f4f4f2", "whitesheet": "d0cdc1", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
 	"diamond": "ebe3d3", "herringbone": "5f5c55", "turfstone": "5f6150", "setts": "565b60", "travertine": "cdb99c", "cotto": "c4674a", "marble": "efede7",
 	"ashlar": "4a4c52", "cladding": "e6e8ea", "epoxy": "5b6469", "chipped": "e4e6e3"}
@@ -1160,22 +1160,6 @@ func _texture(kind: String) -> Texture2D:
 				var cy := random.randi_range(0, 127)
 				for p in 16:
 					_rect(image, cx + roundi(random.randfn(0.0, 6.0)), cy + roundi(random.randfn(0.0, 3.0)), random.randi_range(1, 4), 1, Color("77736c") if p % 3 else Color("a5a49e"))
-		"stripes":
-			# The gym's mural: broad diagonal bands of red, yellow, grey and beige on
-			# cream, worn white in places, as on its parapet walls and end-wall panels.
-			var bands: Array[Color] = [Color("e9e1cc"), Color("c63a3c"), Color("e9e1cc"), Color("e0bb32"),
-				Color("a9aba7"), Color("d8cbae"), Color("e0bb32"), Color("e9e1cc")]
-			for y in 128:
-				for x in 128:
-					var tone := bands[posmod(x + y, 128) / 16]
-					var noise := random.randf_range(-0.5, 0.5) * 4.0 / 255.0
-					image.set_pixel(x, y, Color(tone.r + noise, tone.g + noise, tone.b + noise))
-			for i in 14:
-				var cx := random.randi_range(0, 127)
-				var cy := random.randi_range(0, 127)
-				for p in 26:
-					_rect(image, cx + random.randi_range(-6, 6), cy + random.randi_range(-2, 2), random.randi_range(1, 3), 1,
-						Color("f4f2ec"))
 	image.generate_mipmaps()
 	var texture := ImageTexture.create_from_image(image)
 	_textures[kind] = texture
