@@ -310,7 +310,7 @@ func _ready() -> void:
 	scene.add_child(atmosphere)
 	atmosphere.build()
 	atmosphere.shelter(StudentCenter.roofed())
-	for space in MiddleRoad.roofed():
+	for space in MiddleRoad.roofed() + Djdn.roofed():
 		atmosphere.shelter(space)
 	if _args.has("rain"):
 		atmosphere.start_raining() # --rain starts in a shower, for captures
@@ -3192,13 +3192,15 @@ func _verify_and_capture() -> void:
 		sound.rain = 0.0
 		checks.rain_wets_then_dries = raining and atmosphere.wet_count() == 0 and not atmosphere.puddles[0].visible
 		# It stays dry under the Student Center's roof (end to end, back through the cafe's room) and under both of the
-		# boulevard's covered walkways, and rains on the road, the crossings' pavers and the brick apron.
+		# boulevard's covered walkways, and in the Main Building (lobby, corridor, the courtyard under its glass, the
+		# galleries, the passage), and rains on the road, the crossings' pavers and the brick apron.
 		var dry := func(x: float, y: float, z: float) -> bool:
 			return atmosphere.shelters.any(func(box: GPUParticlesCollisionBox3D) -> bool:
 				return AABB(box.position - box.size / 2.0, box.size).has_point(Vector3(x, y, z)))
 		checks.roofs_dry_in_rain = dry.call(-156.0, 0.15, 81.0) and dry.call(-90.0, 3.2, 87.9) \
 			and dry.call(-125.0, 1.0, StudentCenter.CAFE_BACK - 0.1) \
-			and dry.call(-151.0, 0.1, 76.0) and dry.call(-65.0, 3.0, 79.0) and dry.call(-151.0, 0.1, 53.3) and dry.call(-65.0, 3.0, 50.0) \
+			and dry.call(Djdn.BUST.x, 1.0, Djdn.BUST.y) and dry.call(-147.5, 1.0, 96.0) and dry.call(-125.0, 0.5, Djdn.CENTRE_Z) and dry.call(-125.0, 5.4, 119.5) \
+			and dry.call(-105.6, 0.6, 91.0) and dry.call(-151.0, 0.1, 76.0) and dry.call(-65.0, 3.0, 79.0) and dry.call(-151.0, 0.1, 53.3) and dry.call(-65.0, 3.0, 50.0) \
 			and not dry.call(-160.0, 1.0, 82.0) and not dry.call(-106.0, 1.0, 72.0) and not dry.call(-106.0, 1.0, 57.0) and not dry.call(-106.0, 1.0, 64.6) \
 			and [atmosphere.rain_fx, atmosphere.splash_fx].all(func(fx: GPUParticles3D) -> bool:
 				return (fx.process_material as ParticleProcessMaterial).collision_mode == ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT)
