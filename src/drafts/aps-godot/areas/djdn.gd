@@ -2275,7 +2275,7 @@ func _yard_props() -> void:
 
 ## The glass roof over the courtyard on its steel trusses (spanning north to south), purlins along
 ## it, the glass (casting no shadow: the light comes through; the steel's lattice shadow stays),
-## and ivy spilling over its west edge.
+## and ivy hanging from its west truss (under the front's roof line: the front shows none over its roofs).
 func _glass_roof() -> void:
 	var steel: Material = w.material("plain", Color("7a8084"))
 	var z0 := NORTH_WING - 0.6
@@ -2301,7 +2301,7 @@ func _glass_roof() -> void:
 	panel.size = Vector3(x1 - x0, 0.02, z1 - z0)
 	var glass: MeshInstance3D = w._mesh(panel, Vector3((x0 + x1) / 2.0, GLASS_Y + 0.16, (z0 + z1) / 2.0), w.material("glass", Color("c6d9e0")))
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	kit.ivy([[Vector3(x0 + 0.2, GLASS_Y + 0.15, z0 + 0.3), Vector3(x0 + 0.2, GLASS_Y + 0.15, z1 - 0.3), 0.8, 2.6]], 7820)
+	kit.ivy([[Vector3(x0 + 0.8, GLASS_Y - 0.65, z0 + 0.8), Vector3(x0 + 0.8, GLASS_Y - 0.65, z1 - 0.8), 0.6, 2.2]], 7820)
 
 # --- Upstairs -----------------------------------------------------------------------------------
 
