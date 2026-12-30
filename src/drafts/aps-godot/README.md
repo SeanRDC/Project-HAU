@@ -94,7 +94,8 @@ or the side entrance (the back has two open doorways too). Inside, the camera is
 a low 2.5D view that faces the student's own half of the hall: the west stand
 from the west half, the east stand from the east half, the stage from the stage.
 It glides round as the student crosses the middle, and whatever stands in front
-fades away (it still casts its shadow). Inside: the court, the bleachers upstairs
+fades away (it still casts its shadow). Only the gym is drawn while you are in it, against the dark;
+the view melts over at the door, and a held key keeps walking the same way while the camera turns. Inside: the court, the bleachers upstairs
 on both sides (climb the rows; the camera closes in on them, as on the stage),
 each stand's two stairs beside its exits, the balcony over the side entrance,
 the lobby and equipment room, the corridors under the stands, the curved stage
@@ -202,7 +203,7 @@ because their kernel grows with zoom.
 | `areas/chapel.gd` | The Chapel of the Holy Guardian Angel, its plaza, oval parking, paths and planting; the south side's glass hall with gold arches |
 | `areas/chapel_south.gd` | The walk along the chapel's south side: the path, dirt under the trees, bamboo, the grass strip by the parking, bollards, the picnic corner and the evacuation sign |
 | `areas/plots.gd` | Reserved plots for everything on the campus layout not built yet (buildings, covered walks, gates, ground areas): a dashed white outline and the name painted on each |
-| `areas/gym.gd` | The Immaculate Heart Gymnasium from outside at its real size (41 x 69.5 m, about 12 m to the fascia, 16.6 m to the ridge): the front with HOLY ANGEL UNIVERSITY, both open doorways, the north gable and side entrance, the back, the solar roof, its walk, apron and lane (rising east past the side entrance) |
+| `areas/gym.gd` | The Immaculate Heart Gymnasium from outside at its real size (41 x 69.5 m, about 12 m to the fascia, 16.6 m to the ridge): the front with HOLY ANGEL UNIVERSITY, both open doorways, the north gable and side entrance, the back, the solar roof, its porch, tents, apron and lane (rising east past the side entrance), the ramp up to the side entrance |
 | `areas/gym_interior.gd` | Inside the gym, walkable everywhere a student could go: the court with the seal, the bleachers upstairs on both sides, the balcony, the lobby, equipment room and corridors, the stage and backstage, the roof structure; its storeys, collision and cutaway groups |
 | `areas/hallway.gd` | The APS ground-floor hallway (walk in from the sidewalk: the outside cuts away), the bust and the campus map |
 | `areas/sjh.gd` | St. Joseph Hall: the slab, its raised ground floor (the walkway behind its railing, the planter, brown sidewalk and grass strip in front, the elevator lobby up the long stair in the middle, the side entrance and ramp at the west end, the lane to MGN under the bridge), the Mary statue garden, the parking and cars; the back facade and the lane behind it (sheds, carports, the HAU vans, the basement ramp), reached round the east end |

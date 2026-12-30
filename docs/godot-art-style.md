@@ -39,8 +39,8 @@ Files:
 | `campus_kit.gd` | **The parts every polished area is built from** (see [The campus standard](#the-campus-standard)): paving, steps, pillars, roofs, iron, piers, lamps, benches, hedges, palms, ground cover, water, flags; and the check that new areas use it |
 | `areas/chapel.gd` | The chapel, its plaza, oval parking, banners, lawn paths, trees and palms |
 | `areas/plots.gd` | Reserved plots for everything on the layout not built yet: dashed white outlines, painted names and tags, all hidden in play and shown with **F3** (dev) |
-| `areas/gym.gd` | The Immaculate Heart Gymnasium from outside, under its own pivot, with its walk, steps, props, apron and lane; its doorways are open. The lane by the north gable is flat past the side entrance, then rises east (`LANE_RISE` x 86..97) to `LANE_TOP` 0.55 m at the back, a low retaining wall along its court side |
-| `areas/gym_interior.gd` | Inside the gym: the court, stands, balcony, lobby, rooms, stage and roof structure, its storeys and collision, and which groups the camera cuts away |
+| `areas/gym.gd` | The Immaculate Heart Gymnasium from outside, under its own pivot, with its porch, steps, tents, props, apron and lane, and the ramp up to its side entrance; its doorways are open. What only shows from outside is in groups named `Outdoors...`. The lane by the north gable is flat past the side entrance, then rises east (`LANE_RISE` x 86..97) to `LANE_TOP` 0.55 m at the back, a low retaining wall along its court side |
+| `areas/gym_interior.gd` | Inside the gym: the court, stands, balcony, lobby, rooms, stage and roof structure, its storeys and collision, and which groups the camera cuts away; what only shows in there is in nodes named `OnlyInside` |
 | `areas/hallway.gd` | The APS ground-floor hallway, the bust and the campus map, and its cutaway zone |
 | `areas/sjh.gd` | St. Joseph Hall under its own pivot (facing north), set back 12 m (`SETBACK`) from its OSM outline to match the team's map and leave room for its front, and 2 m east of it (`EAST_SHIFT`) so the drive to MGN is ~4.7 m wide as in the photos; its raised ground floor (the walkway on a plinth; in front, along the whole building, grass with shrubs and bamboo at 0.5 m from the plinth to a low stone wall at the kerb (the front row of cars parks against it), and through it the brown paver sidewalk winding from side to side and sloping to the ground at both ends; at the centre tower the long stair out to the kerb: the steps up to the elevator lobby across the tower, a deep brown landing where the sidewalk meets it, the flight down between its handrails with grass and shrubs either side, and a planter box; clad piers, bar tables and bins, the diamond-tiled floor), the west end (the passage through the terracotta block and its steps, the ramp, the yard, the lane to MGN under the bridge), the Mary statue (a square white pedestal with a moulded cap and the black plaque, a white rose with a blush-pink heart on her chest, a pale-blue mantle) on one big lawn behind a rounded yellow-painted kerb (`lawn()`), the concrete drive off the road's bend round it along MGN's garden into the lane (`DRIVE`, ~4.4 m), and two rows of parked cars (by the chapel, and in front of SJH); the back from the rear photos (`assets/SJH BUILDING/rear/`) and the lane behind it, reached round the east end |
 | `areas/mgn.gd` | The Mamerto G. Nepomuceno Building from outside, under its own pivot (facing east onto the west road): the open-corridor long block, the box-window wing over the entrance and open stair, the north block, the south wing with its service block and roof tank (its front flush with the long block's, ~9 m from SJH under the bridge, which joins the two buildings' third floors and rises 0.5 m to SJH's taller storeys), the raised garden in front, running on past the south wing, with the brown paver walk from the drive opposite the Mary statue angled north in to the corridor (`WALK_X`, `WALK_SLANT` 3 m), the garden split into two beds either side of it (grass wedges filling the slant), the walk sunk between their white-kerbed faces and rising from the drive's level to the corridor floor (`WALK_Y`), the north entrance on the north block's road face (a raised forecourt of pale grey squares in dark grout bands at 0.25 m behind a white kerb, under the overhang on two pillars, a grated drain, bins and potted plants; red octagon pavers beside it to the boulevard's covered walkway, running on over the west road's sidewalk to the boulevard's corner, where the kerb curves into the south lane (`MiddleRoad.CORNER_R` 2.5 m, painted yellow)); walkable up to the turnstile |
@@ -116,8 +116,8 @@ start; an older one is brought to it when it is next worked on.
    | Steps and edges | `prism` for sloped cheeks, `block` for treads with a pale worn nosing; paint only at the ends by the steps |
    | Roads | `w.worn("broomed", ...)` with joints and a `long_crack` down each lane; `kerb` (cast, its road edge taken off, joints, a worn lip); markings laid flat in `w.material("paint", ...)` |
    | Covered walks | `walk_pillar` (waist moulding, dark carved panels), `hip_roof` and `slope` with `covering("clay")` or `covering("sheet")`, rafters' ends under the eaves |
-   | Inside | `w.worn("travertine", ...)` and `w.worn("cotto")` floors (they stay dry in rain), `patterned_rail` (the iron balustrade with ringed drops, its handrail in wood or steel, also up a stair), `arch` (the wall over a flattened or full arch), `hung_lantern`, `form` (a modelled shape from oval rings: a bust, a statue), `ivy` (curtains of it from a truss or a wall's top) |
-   | Walls | `mouldings` (cornices and bands from rows of [bottom, top, how far out, material], returned round the ends), `dentils`, `ionic` columns with `ionic_head`, `pierced_rail` (a low wall of pierced panels), `letters` (raised serif capitals, only those in `GLYPHS`), `garland`, `clad` (metal panels with open joints), `box_canopy` (panels round a canopy, its underside drawn in), `awning_grid` (a window grid with some panes pushed out, fins before it), `mural` (leaning painted bands, on a curved wall too); in a `Kit.new(w, turn, point)` turned to the wall, x along it and z out of it |
+   | Inside | `w.worn("travertine", ...)` and `w.worn("cotto")` floors (they stay dry in rain), `patterned_rail` (the iron balustrade with ringed drops, its handrail in wood or steel, also up a stair), `arch` (the wall over a flattened or full arch), `hung_lantern`, `form` (a modelled shape from oval rings: a bust, a statue), `ivy` (curtains of it from a truss or a wall's top), `plastic_chair` (single or stacked), `seal` (the university's shield, painted) |
+   | Walls | `mouldings` (cornices and bands from rows of [bottom, top, how far out, material], returned round the ends), `dentils`, `ionic` columns with `ionic_head`, `pierced_rail` (a low wall of pierced panels), `letters` (raised serif capitals, only those in `GLYPHS`), `garland`, `clad` (metal panels with open joints), `box_canopy` (panels round a canopy, its underside drawn in), `awning_grid` (a window grid with some panes pushed out, fins before it), `mural` (leaning painted bands, on a curved wall too; given one `origin`, the pieces of a cut wall line up); in a `Kit.new(w, turn, point)` turned to the wall, x along it and z out of it |
    | Fences and gates | `pipe_rail` (steel tube, up a slope too), `grille`, `scissor_gate`, `pier`, `iron_line`, `curved_iron`, `chain`, `picket_fence` (low, for gardens) |
    | Things standing about | `bowl_urn` and `vase_urn` (carved stone), `bowl_pot` (terracotta), `slab_bench`, `bollard`, `swan_lamp`, `scroll_lamp` and `lantern_post` (their lights are in `world.lamps`), `lantern` (the old glass one, to hang), `steel_pole`, `bins`, `flag` |
    | Clipped plants | `hedges` in the photos' colours (`HEDGE_GREENS`, `RED_TIPS`, `LIME`), `clipped_tree` (`WHITE_TOPS`), `balls` and `cloud_tree` (balls on one stem), `cones` (small conifers), `ground_cover` |
@@ -613,9 +613,11 @@ Night lights (in `world.lamps`, visible only at night):
 - Canopy strips: omni `#ffcf92`, 0.55, reach 4.6, plus emissive strips (also the
   Student Center's ceiling, one at every other light panel).
 - Student Center daylight fill, on at every hour while the student is under its roof:
-  omni `#fff1dc`, 0.95, reach 7, attenuation 1.2 (the gym's inside lights, a little stronger), and with it
+  omni `#fff1dc`, 0.95, reach 7, attenuation 1.2, and with it
   four lamps in Cafe Juan's room, omni `#ffb566`, 1.5, reach 3.9.
-- Omni attenuation is 1.4 everywhere.
+- Gym inside, on at every hour while the student is in: omni `#fff3e0`, attenuation 1.1, no shadows; 6.2, reach 18
+  under the hall's roof, 3.4, reach 13 over the stage, 1.8, reach 6.5 in the rooms and corridors.
+- Omni attenuation is 1.4 everywhere else.
 
 New areas use these presets as they are. Add new light types to this table
 before using them.
@@ -1034,9 +1036,17 @@ the world's sprites:
     the walls and rises across the last 0.8 m in front of a front doorway or the
     side entrance (where it takes over from the gable), so walking in **glides**
     the camera round. Walking in from a framing wider than 38 m glides the zoom
-    to 30 (`ARENA_WIDTH`, key 0) and back on the way out; inside the zoom goes
-    out to 40 m at most (`ARENA_CAP`), so the low frame's lower edge never starts
+    to 33 (`ARENA_WIDTH`, key 0) and back on the way out; inside the zoom goes
+    out to 40 m at most (`ARENA_CAP`). On the hall's floor the frame is raised so
+    that its lower edge lies on the floor 12 to 19 m before the student
+    (`arena_floor()`): the roof structure shows above the stand, not the ground
     under the floor.
+  - **Only the gym is drawn inside** (`_update_indoors`): the camera's mask goes to the
+    gym's own layers (`INSIDE_MASK`), the sky to a dark that comes out of the grading as
+    the cutaways' dark (`DARK_SKY`), cloud shadows off. The change is melted over from the
+    last picture in 0.45 s (`MELT`, `last_view` in `display.gdshader`).
+  - **Held keys keep their direction** through the doors and across the hall's middle line,
+    where the camera swings half way round (`_control_turns`, as on the boulevard).
   - **Gym side view** (`perch_for`, `GymInterior.perched`): up on the stage
     (from 1.65 m), the stands or the balcony (from 4.5 m) it closes in: pitched
     **10°** (`PERCH_PITCH`), the zoom gliding to 16 m (`PERCH_WIDTH`) and back
@@ -1320,13 +1330,19 @@ Build an interior the same way:
   and the north garden's plants and trees (`EpiphanyNorthGreen`). The beams stay, so the pillars
   never stand with nothing on them. The chapel's and MGN's views, which reach
   this far west, yield to it.
+- **Layers.** `aps.gd` `_layer_gym` puts the gym's nodes on layer 2 as well as 1, leaves out what
+  is in `Outdoors...` groups, and keeps what is in a node named `OnlyInside` for the inside view alone
+  (layer 4: the daylight in the doorways). A new thing that has to show inside (the student, a lamp, a
+  person) needs `GymInterior.LAYER` in its layers, or it is not drawn there.
+- **Nothing ends on a floor's surface.** A wall under an upper deck stops 0.1 m short of the deck's top;
+  one that reached it showed as a white strip on the floor above. A column keeps its stub in `Interior`
+  and its shaft goes with the deck it carries, so cutting the deck leaves no lone columns.
 - **Lights inside** are plain `OmniLight3D`s in their own group, on at every
   hour but only while the student is in (not in `world.lamps`, which are night
   lamps). Windows inside glow by day through `glow()`.
-- **Painted floors** (the court, the practice floor) are one textured quad
-  each, painted pixel by pixel at 16 px per metre with nearest filtering.
-- New material kind: `stripes` (6 m tile), the gym's red, yellow, grey and
-  beige diagonal mural.
+- **Painted floors** (the court, the practice floor) are flat geometry a few millimetres
+  apart over a worn floor (`_paint`, `_line`, `_oblong` in `gym_interior.gd`), so lines
+  stay sharp at every zoom. Only the seal is a texture. The striped walls are `kit.mural`.
 
 ---
 
