@@ -427,6 +427,41 @@ func bar(a: Vector3, b: Vector3, half: float, made: Material = null) -> void:
 	else:
 		piece(Vector3(half * 1.8, half * 1.8, snappedf(way.length() + half, 0.01)), (a + b) / 2.0, made, atan2(way.x, way.z), -asin(way.normalized().y))
 
+## A steel pipe railing from a to b (their feet, on a slope too): `bars` rails evenly up to `height`, posts
+## about `step` apart.
+func pipe_rail(a: Vector3, b: Vector3, height: float, bars: int, made: Material, step := 1.45, half := 0.022) -> void:
+	var count := maxi(1, roundi(a.distance_to(b) / step))
+	for k in count + 1:
+		var foot := a.lerp(b, float(k) / count)
+		bar(foot, foot + Vector3(0, height, 0), half, made)
+	for k in bars:
+		var up := Vector3(0, height * (k + 1.0) / bars, 0)
+		bar(a + up, b + up, half if k == bars - 1 else half * 0.75, made)
+
+## A grille of upright bars between two rails from a to b (their feet).
+func grille(a: Vector3, b: Vector3, height: float, made: Material, step := 0.13) -> void:
+	var count := maxi(1, roundi(a.distance_to(b) / step))
+	for k in count + 1:
+		var foot := a.lerp(b, float(k) / count)
+		bar(foot, foot + Vector3(0, height, 0), 0.014, made)
+	for y in [0.02, height]:
+		bar(a + Vector3(0, y, 0), b + Vector3(0, y, 0), 0.026, made)
+
+## An accordion gate folded or half drawn from a to b (their feet): crossed flats between uprights.
+func scissor_gate(a: Vector3, b: Vector3, height: float, made: Material, folds := 5) -> void:
+	for k in folds + 1:
+		var foot := a.lerp(b, float(k) / folds)
+		bar(foot, foot + Vector3(0, height, 0), 0.016, made)
+		if k == folds:
+			break
+		var next := a.lerp(b, float(k + 1) / folds)
+		var rows := maxi(2, roundi(height / 0.55))
+		for row in rows:
+			var y0 := height * row / rows
+			var y1 := height * (row + 1) / rows
+			bar(foot + Vector3(0, y0, 0), next + Vector3(0, y1, 0), 0.01, made)
+			bar(foot + Vector3(0, y1, 0), next + Vector3(0, y0, 0), 0.01, made)
+
 ## A fence's iron along a line on the ground from a to b (x, z), from y0 up: rails, bars with spear tips
 ## and a band of rings under the top, `top` high.
 func iron_line(a: Vector2, b: Vector2, y0: float, top: float, step := 0.13) -> void:
@@ -652,6 +687,116 @@ func mouldings(a: float, b: float, rows: Array, wrap := Vector2.ZERO) -> void:
 		var out: float = row[2]
 		block(a - wrap.x * out, b + wrap.y * out, row[0], row[1], -0.02, out, row[3])
 
+## Coated metal panels over a wall or a fascia: a block with open joints about `step` apart up its face (z1),
+## and one along it at `waist` when given.
+func clad(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, made: Material, step := 1.9, waist := NAN) -> void:
+	block(x0, x1, y0, y1, z0, z1, made)
+	var joint: Material = w.material("plain", Color("7b8186"))
+	var count := maxi(1, roundi(absf(x1 - x0) / step))
+	for k in range(1, count):
+		var x := lerpf(x0, x1, float(k) / count)
+		block(x - 0.012, x + 0.012, y0, y1, z1 - 0.01, z1 + 0.004, joint)
+	if not is_nan(waist):
+		block(x0, x1, waist - 0.012, waist + 0.012, z1 - 0.01, z1 + 0.004, joint)
+
+## A box canopy hung on a wall, middle at x: panels round its face from y0 to y1, its underside drawn in by
+## `draw_in` over `under` below that, ribbed.
+func box_canopy(x: float, half: float, depth: float, y0: float, y1: float, under: float, made: Material, draw_in := 0.5, step := 1.9) -> void:
+	clad(x - half, x + half, y0, y1, 0.0, depth, made, step)
+	var joint: Material = w.material("plain", Color("7b8186"))
+	for side in [-1.0, 1.0]:
+		for k in range(1, maxi(1, roundi(depth / step))):
+			var z := depth * k / maxi(1, roundi(depth / step))
+			block(x + side * half, x + side * (half + 0.004), y0, y1, z - 0.012, z + 0.012, joint)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var low := y0 - under
+	var a := [Vector3(x - half, y0, 0), Vector3(x - half, y0, depth), Vector3(x + half, y0, depth), Vector3(x + half, y0, 0)]
+	var b := [Vector3(x - half + draw_in, low, 0), Vector3(x - half + draw_in, low, depth - draw_in), Vector3(x + half - draw_in, low, depth - draw_in), Vector3(x + half - draw_in, low, 0)]
+	for k in 3:
+		facet(tool, [a[k], a[k + 1], b[k + 1], b[k]], ((a[k] + a[k + 1]) / 2.0 - Vector3(x, y0, depth / 2.0)).normalized() + Vector3(0, -0.6, 0))
+	facet(tool, [b[0], b[1], b[2], b[3]], Vector3.DOWN)
+	mesh(w.commit(tool), Vector3.ZERO, w.material("cladding", Color("a3a8ac")))
+	var rib: Material = w.material("plain", Color("7f8488"))
+	var z := 0.15
+	while z < depth - draw_in:
+		block(x - half + draw_in, x + half - draw_in, low - 0.012, low, z - 0.012, z + 0.012, rib)
+		z += 0.2
+
+## A flat four-sided face into `tool`, wound and lit to face `out`.
+func facet(tool: SurfaceTool, corners: Array, out: Vector3) -> void:
+	var normal: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
+	var order := [0, 1, 2, 0, 2, 3]
+	if normal.dot(out) < 0.0:
+		normal = -normal
+		order = [0, 2, 1, 0, 3, 2]
+	tool.set_normal(normal)
+	for k in order:
+		tool.add_vertex(corners[k])
+
+## A grid of awning windows on a wall (z the wall's face): glass, frames, upright fins standing out past the
+## frame when `fins` is given, and about `open` of the panes pushed out at the foot.
+func awning_grid(x: float, y: float, width: float, height: float, cols: int, rows: int, glass: Material, seed_value: int, open := 0.15, fins := 0.0, z := 0.0) -> void:
+	var frame_made: Material = w.material("plain", Color("f1efe7"))
+	piece(Vector3(width, height, 0.03), Vector3(x, y, z + 0.03), glass)
+	for k in cols + 1:
+		var at := x - width / 2.0 + k * width / cols
+		piece(Vector3(0.05, height + 0.06 + (0.3 if fins > 0.0 else 0.0), 0.07 + fins), Vector3(at, y, z + 0.035 + fins / 2.0), frame_made)
+	for r in rows + 1:
+		piece(Vector3(width + 0.05, 0.05, 0.07), Vector3(x, y - height / 2.0 + r * height / rows, z + 0.06), frame_made)
+	var random := RandomNumberGenerator.new()
+	random.seed = 9100 + seed_value
+	var pane: Material = w.material("glass", Color("b4c2c8"))
+	var pw := width / cols - 0.07
+	var ph := height / rows - 0.07
+	for k in cols:
+		var column := random.randf() < open # often a whole column is worked by one stay
+		for r in rows:
+			if not column and random.randf() > open * 0.5:
+				continue
+			var lean := random.randf_range(0.3, 0.55)
+			var top := y - height / 2.0 + (r + 1) * height / rows - 0.035
+			var px := x - width / 2.0 + (k + 0.5) * width / cols
+			var at := Vector3(px, top - ph / 2.0 * cos(lean), z + 0.09 + ph / 2.0 * sin(lean))
+			piece(Vector3(pw, ph, 0.02), at, pane, 0.0, -lean)
+			for side in [-1.0, 1.0]:
+				piece(Vector3(0.04, ph, 0.035), at + Vector3(side * (pw / 2.0 - 0.02), 0, 0), frame_made, 0.0, -lean)
+			piece(Vector3(pw, 0.04, 0.035), at + Vector3(0, -ph / 2.0 * cos(lean) + 0.02, ph / 2.0 * sin(lean)), frame_made, 0.0, -lean)
+
+## A mural of leaning bands over a wall: `area` in the wall's own (u, v), `place` (u, v) -> Vector3 and `out`
+## u -> the way it faces, so a curved wall takes it too (in `slices`). `bands` is [[width, its paint], ...] over
+## and over; they lean `lean` metres along for every metre up.
+func mural(area: Rect2, place: Callable, out: Callable, bands: Array, lean: float, slices := 1, shift := 0.0) -> void:
+	var tools := {}
+	var tall := area.size.y
+	for s in slices:
+		var u0 := lerpf(area.position.x, area.end.x, float(s) / slices)
+		var u1 := lerpf(area.position.x, area.end.x, float(s + 1) / slices)
+		var rect := PackedVector2Array([Vector2(u0, area.position.y), Vector2(u1, area.position.y), Vector2(u1, area.end.y), Vector2(u0, area.end.y)])
+		var way: Vector3 = out.call((u0 + u1) / 2.0)
+		var u := area.position.x - absf(lean) * tall - shift
+		var k := 0
+		while u < area.end.x + absf(lean) * tall:
+			var width: float = bands[k % bands.size()][0]
+			var paint: Material = bands[k % bands.size()][1]
+			k += 1
+			var band := PackedVector2Array([Vector2(u, area.position.y), Vector2(u + width, area.position.y), Vector2(u + width + lean * tall, area.end.y), Vector2(u + lean * tall, area.end.y)])
+			u += width
+			for shape in Geometry2D.intersect_polygons(band, rect):
+				if not tools.has(paint):
+					tools[paint] = SurfaceTool.new()
+					tools[paint].begin(Mesh.PRIMITIVE_TRIANGLES)
+				var tool: SurfaceTool = tools[paint]
+				tool.set_normal(way)
+				for i in range(1, shape.size() - 1):
+					var p: Array = [place.call(shape[0]), place.call(shape[i]), place.call(shape[i + 1])]
+					if (p[2] - p[0]).cross(p[1] - p[0]).dot(way) < 0.0:
+						p = [p[0], p[2], p[1]]
+					for corner in p:
+						tool.add_vertex(corner)
+	for paint in tools:
+		mesh(w.commit(tools[paint]), Vector3.ZERO, paint)
+
 ## Dentils under a cornice from a to b: blocks of `size` (wide, tall, out), their tops at `top`, about `step`
 ## from one to the next.
 func dentils(a: float, b: float, top: float, size: Vector3, step: float, made: Material) -> void:
@@ -768,6 +913,15 @@ func letters(text: String, at: float, y: float, tall: float, out: float, made: M
 
 ## Letters for letters(): [width, its strokes], each stroke [thickness, x, y, x, y, ...] in letter heights.
 const GLYPHS := {
+	"C": [0.58, [[0.1, 0.5, 0.84, 0.4, 0.95, 0.28, 0.97, 0.14, 0.85, 0.08, 0.5, 0.14, 0.15, 0.28, 0.03, 0.42, 0.05, 0.52, 0.17], [0.05, 0.52, 0.7, 0.52, 0.99]]],
+	"G": [0.64, [[0.1, 0.5, 0.84, 0.4, 0.95, 0.28, 0.97, 0.14, 0.85, 0.08, 0.5, 0.14, 0.15, 0.28, 0.03, 0.42, 0.05, 0.5, 0.12], [0.05, 0.52, 0.7, 0.52, 0.99], [0.11, 0.52, 0.0, 0.52, 0.42], [0.04, 0.38, 0.42, 0.64, 0.42]]],
+	"H": [0.7, [[0.11, 0.13, 0.0, 0.13, 1.0], [0.11, 0.57, 0.0, 0.57, 1.0], [0.05, 0.13, 0.51, 0.57, 0.51], [0.04, 0.0, 0.02, 0.26, 0.02], [0.04, 0.0, 0.98, 0.26, 0.98], [0.04, 0.44, 0.02, 0.7, 0.02], [0.04, 0.44, 0.98, 0.7, 0.98]]],
+	"I": [0.28, [[0.11, 0.14, 0.0, 0.14, 1.0], [0.04, 0.0, 0.02, 0.28, 0.02], [0.04, 0.0, 0.98, 0.28, 0.98]]],
+	"N": [0.7, [[0.05, 0.12, 0.0, 0.12, 1.0], [0.05, 0.6, 0.0, 0.6, 1.0], [0.11, 0.13, 0.97, 0.59, 0.03], [0.04, 0.0, 0.02, 0.24, 0.02], [0.04, 0.0, 0.98, 0.17, 0.98], [0.04, 0.48, 0.98, 0.72, 0.98]]],
+	"T": [0.58, [[0.11, 0.29, 0.0, 0.29, 1.0], [0.05, 0.0, 0.975, 0.58, 0.975], [0.04, 0.02, 0.78, 0.02, 1.0], [0.04, 0.56, 0.78, 0.56, 1.0], [0.04, 0.16, 0.02, 0.42, 0.02]]],
+	"V": [0.64, [[0.11, 0.1, 1.0, 0.33, 0.0], [0.05, 0.56, 1.0, 0.35, 0.0], [0.04, 0.0, 0.98, 0.22, 0.98], [0.04, 0.46, 0.98, 0.66, 0.98]]],
+	"W": [0.92, [[0.1, 0.1, 1.0, 0.27, 0.0], [0.05, 0.28, 0.0, 0.46, 0.96], [0.1, 0.44, 1.0, 0.63, 0.0], [0.05, 0.64, 0.0, 0.83, 1.0], [0.04, 0.0, 0.98, 0.2, 0.98], [0.04, 0.74, 0.98, 0.92, 0.98]]],
+	"Y": [0.64, [[0.11, 0.32, 0.0, 0.32, 0.46], [0.1, 0.1, 1.0, 0.32, 0.44], [0.05, 0.55, 1.0, 0.33, 0.44], [0.04, 0.0, 0.98, 0.22, 0.98], [0.04, 0.44, 0.98, 0.66, 0.98], [0.04, 0.19, 0.02, 0.45, 0.02]]],
 	"A": [0.62, [[0.05, 0.08, 0.0, 0.3, 1.0], [0.11, 0.54, 0.0, 0.31, 1.0], [0.05, 0.16, 0.36, 0.46, 0.36], [0.04, 0.0, 0.02, 0.17, 0.02], [0.04, 0.42, 0.02, 0.64, 0.02]]],
 	"D": [0.6, [[0.11, 0.13, 0.0, 0.13, 1.0], [0.05, 0.0, 0.025, 0.3, 0.025, 0.42, 0.08], [0.05, 0.0, 0.975, 0.3, 0.975, 0.42, 0.92], [0.1, 0.38, 0.06, 0.5, 0.2, 0.54, 0.5, 0.5, 0.8, 0.38, 0.94]]],
 	"E": [0.5, [[0.11, 0.13, 0.0, 0.13, 1.0], [0.05, 0.0, 0.025, 0.48, 0.025], [0.05, 0.0, 0.975, 0.46, 0.975], [0.05, 0.13, 0.52, 0.38, 0.52], [0.04, 0.47, 0.0, 0.47, 0.2], [0.04, 0.45, 0.82, 0.45, 1.0], [0.04, 0.38, 0.43, 0.38, 0.61]]],

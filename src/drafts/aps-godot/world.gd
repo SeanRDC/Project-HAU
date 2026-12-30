@@ -115,10 +115,11 @@ const SacredHeart := preload("res://areas/sh.gd")
 const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
 	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "clay": 2.0, "floor": 2.4, "ledge": 1.2, "stripes": 6.0,
-	"octagon": 2.4, "turfstone": 2.4, "setts": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 2.6, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6, "travertine": 2.4, "cotto": 3.2, "marble": 1.6}
+	"octagon": 2.4, "turfstone": 2.4, "setts": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 2.6, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6, "travertine": 2.4, "cotto": 3.2, "marble": 1.6,
+	"ashlar": 3.2, "cladding": 4.0, "epoxy": 4.0, "chipped": 2.8}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
-const WEATHERED := ["stucco", "concrete", "brick", "stone", "ledge"]
+const WEATHERED := ["stucco", "concrete", "brick", "stone", "ledge", "ashlar"]
 const WEATHERING_SHADER := preload("res://shaders/weathering.gdshader")
 const SECTION_SHADER := preload("res://shaders/section.gdshader")
 ## Worn paving's second pass (worn()).
@@ -128,7 +129,8 @@ const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile
 	"dirt": "9a8566", "pavers": "a69b8d", "floor": "d9bfa9", "ledge": "8a7d6a",
 	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "925f49", "stripes": "e9e1cc",
 	"octagon": "946352", "paint": "f4f4f2", "whitesheet": "d0cdc1", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
-	"diamond": "ebe3d3", "herringbone": "5f5c55", "turfstone": "5f6150", "setts": "565b60", "travertine": "cdb99c", "cotto": "c4674a", "marble": "efede7"}
+	"diamond": "ebe3d3", "herringbone": "5f5c55", "turfstone": "5f6150", "setts": "565b60", "travertine": "cdb99c", "cotto": "c4674a", "marble": "efede7",
+	"ashlar": "4a4c52", "cladding": "e6e8ea", "epoxy": "5b6469", "chipped": "e4e6e3"}
 
 var root: Node3D
 var lamps: Array[Light3D] = []
@@ -1100,6 +1102,64 @@ func _texture(kind: String) -> Texture2D:
 					_rect(image, x, y + 14, 7, 1, tone.lightened(0.16))
 			for i in 30:
 				_rect(image, random.randi_range(0, 124), random.randi_range(0, 124), random.randi_range(2, 5), random.randi_range(1, 4), Color(0.27, 0.24, 0.17, 0.35))
+		"ashlar":
+			# Charcoal stone tiles of three sizes in broken courses, thin open joints; here and there one has
+			# come off and the grey bed shows (the gym's lower walls).
+			var tones: Array[Color] = [Color("4a4c52"), Color("515359"), Color("44464c"), Color("56585d"), Color("4e4e52")]
+			for y in range(0, 128, 16):
+				var x := -random.randi_range(0, 20)
+				while x < 128:
+					var w: int = [28, 20, 34][random.randi_range(0, 2)]
+					var tone: Color = tones[random.randi_range(0, 4)]
+					var split := random.randf() < 0.25
+					if random.randf() < 0.05:
+						tone = Color("7a7b7c")
+					_rect(image, x, y, w, 16, tone)
+					if split:
+						_rect(image, x, y + 8, w, 8, tones[random.randi_range(0, 4)])
+						_rect(image, x, y + 8, w, 1, Color("2f3035"))
+					_rect(image, x, y, w, 1, Color("2f3035"))
+					_rect(image, x, y, 1, 16, Color("2f3035"))
+					_rect(image, x + 1, y + 1, w - 1, 1, tone.lightened(0.08))
+					for i in 3:
+						_rect(image, x + random.randi_range(2, w - 4), y + random.randi_range(3, 14), random.randi_range(1, 4), 1, tone.lightened(0.1) if i else tone.darkened(0.15))
+					x += w
+		"cladding":
+			# Coated metal panels: nearly even, the rain's faint runs down them and a little dust.
+			for i in 44:
+				_rect(image, random.randi_range(0, 127), random.randi_range(-20, 120), 1, random.randi_range(8, 46), Color(0.33, 0.35, 0.37, random.randf_range(0.03, 0.1)))
+			for i in 30:
+				_rect(image, random.randi_range(0, 120), random.randi_range(0, 127), random.randi_range(3, 9), 1, Color(1, 1, 1, 0.16))
+		"epoxy":
+			# A painted concrete floor walked bare: long scuffs, pale worn spots, the darker coat under them.
+			for i in 34:
+				_rect(image, random.randi_range(0, 120), random.randi_range(0, 126), random.randi_range(5, 22), random.randi_range(1, 3), Color("525b60") if i % 2 else Color("646d71"))
+			for i in 60:
+				_rect(image, random.randi_range(0, 126), random.randi_range(0, 126), random.randi_range(1, 4), 1, Color("7d8586") if i % 3 else Color("474f54"))
+			for i in 7:
+				var cx := random.randi_range(0, 120)
+				var cy := random.randi_range(0, 120)
+				for p in 9:
+					_rect(image, cx + random.randi_range(-5, 5), cy + random.randi_range(-2, 2), random.randi_range(1, 5), 1, Color("8c9391"))
+		"chipped":
+			# White floor paint scratched through to the dark boards under it: fine long scratches, and
+			# patches where it has gone (the gym's practice floor and its stage).
+			for i in 26:
+				_rect(image, random.randi_range(0, 120), random.randi_range(0, 126), random.randi_range(6, 26), random.randi_range(2, 5), Color(0.8, 0.83, 0.84, 0.35))
+			for i in 46:
+				var long := random.randi_range(3, 15)
+				var x := random.randi_range(0, 126)
+				var y := random.randi_range(0, 126)
+				var dark := Color("8b8d8a") if i % 3 else Color("6a6864")
+				if i % 2:
+					_rect(image, x, y, long, 1, dark)
+				else:
+					_rect(image, x, y, 1, long, dark)
+			for i in 9:
+				var cx := random.randi_range(0, 127)
+				var cy := random.randi_range(0, 127)
+				for p in 16:
+					_rect(image, cx + roundi(random.randfn(0.0, 6.0)), cy + roundi(random.randfn(0.0, 3.0)), random.randi_range(1, 4), 1, Color("77736c") if p % 3 else Color("a5a49e"))
 		"stripes":
 			# The gym's mural: broad diagonal bands of red, yellow, grey and beige on
 			# cream, worn white in places, as on its parapet walls and end-wall panels.
