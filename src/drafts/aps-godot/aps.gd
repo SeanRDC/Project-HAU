@@ -170,6 +170,8 @@ var _arcade_lights: Node3D
 var _djdn_lights: Node3D
 ## The Main Building's front block rooms drawn flat dark (see Djdn.sectioned), and the material.
 var _djdn_sectioned := false
+## Their own overrides meanwhile (a merged mesh carries its material there), to put back.
+var _djdn_own := {}
 var _section_fill: StandardMaterial3D
 var _interior_lights: Node3D
 ## The reserved plots' floating labels, hidden while the student is inside the gym
@@ -1801,7 +1803,10 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 		for cut in _cutaways:
 			if cut["name"] == Djdn.ROOMS_GROUP:
 				for item in cut["items"]:
-					(item[0] as GeometryInstance3D).material_override = _section_fill if sectioned else null
+					var part: GeometryInstance3D = item[0]
+					if sectioned:
+						_djdn_own[part] = part.material_override
+					part.material_override = _section_fill if sectioned else _djdn_own.get(part)
 	# The plots' tags hide inside the gym and on the middle road (PGN's would hang in front).
 	for label in _plot_labels:
 		(label as Label3D).visible = show_plots and not _interior_lights.visible and not on_middle
@@ -1821,6 +1826,15 @@ func _cut_alpha(group: String) -> float:
 	return -1.0
 
 # --- Checks and captures ----------------------------------------------------------
+
+## The material overrides of a fade group's meshes, in order (checks).
+func _overrides(group: String) -> Array:
+	var found := []
+	for cut in _cutaways:
+		if cut["name"] == group:
+			for item in cut["items"]:
+				found.append((item[0] as GeometryInstance3D).material_override)
+	return found
 
 ## Walks the student in a direction (world x/z) until done() says so, for at most 20 s (checks).
 func _walk_until(direction: Vector2, done: Callable) -> void:
@@ -2632,11 +2646,12 @@ func _verify_and_capture() -> void:
 			and World.blocked(Djdn.BACK, Djdn.ARCADE[0])
 		# Walking in from the forecourt up the steps through the middle door: the camera keeps facing
 		# east, closes in, the front fades, the portico's columns fall in front of the cut, and the
-		# student stays in frame; walking back out undoes it all.
+		# student stays in frame; walking back out undoes it all, the front rooms' own materials too.
 		student.place(-163.0, Djdn.CENTRE_Z - 0.6)
 		_set_zoom(40.0, true)
 		_snap_follow()
 		_update_cutaways(0.0, true)
+		var rooms_own := _overrides(Djdn.ROOMS_GROUP)
 		for i in 240:
 			if student.position.x > -153.5:
 				break # (in the lobby, before the corridor)
@@ -2657,7 +2672,8 @@ func _verify_and_capture() -> void:
 			_update_camera(1.0 / 30.0)
 			_update_cutaways(1.0 / 30.0)
 		checks.walk_out_of_lobby = student.position.x < Djdn.PORCH and djdn_in < 0.05 and djdn_front > 0.9 \
-			and _cut_alpha(Djdn.FRONT_GROUP) == 1.0 and not _djdn_sectioned and not _djdn_lights.visible and camera.near < 40.0
+			and _cut_alpha(Djdn.FRONT_GROUP) == 1.0 and not _djdn_sectioned and not _djdn_lights.visible and camera.near < 40.0 \
+			and rooms_own.any(func(made: Material) -> bool: return made != null) and _overrides(Djdn.ROOMS_GROUP) == rooms_own
 		_update_cutaways(0.0, true)
 		# The courtyard: its tiles, the ground galleries a step up, the stage up its curved steps;
 		# the trees, the masts, the bins and the theatre's front solid.
