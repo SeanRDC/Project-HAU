@@ -1730,7 +1730,7 @@ func _collect_cutaways() -> void:
 	_wing_open = scene.find_child(Djdn.WING_OPEN, true, false)
 	_cafe_room = scene.find_child(StudentCenter.CAFE_GROUP, true, false)
 	for group in [MiddleRoad.NORTH_GROUP, MiddleRoad.SOUTH_GROUP, StudentCenter.ROOF_GROUP, StudentCenter.FRONT_GROUP, CoveredCourt.ROOF_GROUP, SacredHeart.WALK_ROOF,
-			Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S] + Epiphany.FADES + SideGate.FADES + StudentCenter.FADES:
+			] + Djdn.FADES + Epiphany.FADES + SideGate.FADES + StudentCenter.FADES:
 		var items := []
 		var stack: Array[Node] = [scene.find_child(group, group.begins_with("Djdn") or group in Epiphany.FADES or group in SideGate.FADES, false)]
 		while not stack.is_empty():
@@ -1766,7 +1766,7 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 			hidden = StudentCenter.roof_hidden(cut["name"], student.position.x, student.position.z)
 		elif cut["name"] in SideGate.FADES:
 			hidden = SideGate.roof_hidden(cut["name"], student.position.x, student.position.z, djdn_front > 0.5)
-		elif cut["name"] in [Djdn.FRONT_GROUP, Djdn.ROOMS_GROUP, Djdn.ROOF_GROUP, Djdn.WING_GROUP, Djdn.UPPER_N, Djdn.UPPER_S, Djdn.ROOF_N, Djdn.ROOF_S]:
+		elif cut["name"] in Djdn.FADES:
 			hidden = Djdn.hidden(cut["name"], student.position.x, student.position.z, student.level())
 		else:
 			hidden = GymInterior.hidden(cut["name"], p.x, p.y, y, side)
@@ -2845,13 +2845,13 @@ func _verify_and_capture() -> void:
 			_update_camera(1.0 / 30.0)
 		forward = -camera.global_basis.z
 		checks.rotonda_view = Vector3(forward.x, 0.0, forward.z).normalized().dot(Vector3(0, 0, -1)) > 0.95 			and (Vector3(Rotonda.CENTER.x, 2.0, Rotonda.CUT_Z + 3.0) - camera.position).dot(forward) < camera.near 			and _all_visible([Rotonda.CENTER.x], [0.5], [Rotonda.CENTER.y]) 			and _all_visible([student.position.x], [student.level() + 0.2, student.level() + 1.8], [student.position.z])
-		# Upstairs: up the lobby's stair to the mezzanine, round its arms to the front corridor, along
+		# Upstairs: up the lobby's stair to the mezzanine, through the gallery behind the other stair to the front corridor, along
 		# it and the north upper gallery; up each courtyard stair onto its gallery; and under the
 		# upper gallery the student is still seen (its floor fades).
-		student.place(-149.2, 102.8, Djdn.FLOOR_Y)
+		student.place(-148.2, 102.8, Djdn.FLOOR_Y)
 		_walk_until(Vector2(-1, 0), func() -> bool: return student.position.x < -155.5)
 		var up_ok := absf(student.level() - Djdn.UPPER_Y) < 0.02
-		_walk_until(Vector2(0, 1), func() -> bool: return student.position.z > 112.5)
+		_walk_until(Vector2(0, 1), func() -> bool: return student.position.z > 113.9)
 		_walk_until(Vector2(1, 0), func() -> bool: return student.position.x > -147.5)
 		up_ok = up_ok and absf(student.level() - Djdn.UPPER_Y) < 0.02 and student.position.x > -147.6
 		_walk_until(Vector2(0, -1), func() -> bool: return student.position.z < 95.9)
@@ -2861,9 +2861,20 @@ func _verify_and_capture() -> void:
 		_update_cutaways(0.0, true)
 		for i in 60:
 			_update_camera(1.0 / 30.0)
+		# The lobby's other stair, its mirror image; and every part that fades in here is there to fade.
+		var there := student.position
+		student.place(-148.2, 112.6, Djdn.FLOOR_Y)
+		_walk_until(Vector2(-1, 0), func() -> bool: return student.position.x < -155.5)
+		up_ok = up_ok and absf(student.level() - Djdn.UPPER_Y) < 0.02 \
+			and Djdn.FADES.all(func(group: String) -> bool: return _cut_alpha(group) >= 0.0)
+		student.place(there.x, there.z, Djdn.UPPER_Y)
+		_snap_follow()
+		_update_cutaways(0.0, true)
+		for i in 60:
+			_update_camera(1.0 / 30.0)
 		up_ok = up_ok and _cut_alpha(Djdn.ROOF_N) == 0.0 and _cut_alpha(Djdn.UPPER_N) == 1.0 \
 			and _all_visible([student.position.x], [student.level() + 0.2, student.level() + 1.8], [student.position.z])
-		for flight in [[Vector2(-144.2, 98.8), Vector2(0, -1), 96.0], [Vector2(-114.8, 116.85), Vector2(0, 1), 119.5]]:
+		for flight in [[Vector2(-116.0, 98.8), Vector2(0, -1), 96.0], [Vector2(-116.0, 116.6), Vector2(0, 1), 119.5]]:
 			var foot: Vector2 = flight[0]
 			var onto: Vector2 = flight[1]
 			student.place(foot.x, foot.y)
@@ -2882,9 +2893,9 @@ func _verify_and_capture() -> void:
 		# (a 4.4 m drop); the slab, the landings' gaps and the stair tops are fine.
 		checks.gallery_no_drop = World.blocked(-125.0, Djdn.NORTH_WING + 0.3, Djdn.UPPER_Y) and World.blocked(-125.0, Djdn.NORTH_WING + 1.0, Djdn.UPPER_Y) \
 			and World.blocked(-125.0, Djdn.SOUTH_WING - 1.0, Djdn.UPPER_Y) and World.blocked(Djdn.BACK + 0.6, Djdn.CENTRE_Z, Djdn.UPPER_Y) \
-			and World.blocked(Djdn.FRONT + Djdn.MEZZANINE + 0.3, Djdn.CENTRE_Z, Djdn.UPPER_Y) and World.blocked(-152.0, Djdn.PAVILION.y - 1.7, Djdn.UPPER_Y) \
-			and not World.blocked(-125.0, 96.0, Djdn.UPPER_Y) and not World.blocked(-136.4, Djdn.NORTH_WING, Djdn.UPPER_Y) \
-			and not World.blocked(-155.4, Djdn.CENTRE_Z, Djdn.UPPER_Y) and not World.blocked(-152.0, 112.5, Djdn.UPPER_Y)
+			and World.blocked(Djdn.FRONT + Djdn.MEZZANINE + 0.3, 104.6, Djdn.UPPER_Y) and World.blocked(Djdn.BAY_OUT.end.x + 0.3, Djdn.CENTRE_Z, Djdn.UPPER_Y) and World.blocked(-152.0, Djdn.PAVILION.y - 1.7, Djdn.UPPER_Y) \
+			and not World.blocked(-125.0, 96.0, Djdn.UPPER_Y) and not World.blocked(-108.1, Djdn.NORTH_WING, Djdn.UPPER_Y) \
+			and not World.blocked(-155.4, Djdn.CENTRE_Z, Djdn.UPPER_Y) and not World.blocked(-152.0, 113.9, Djdn.UPPER_Y) and not World.blocked(-152.0, 101.5, Djdn.UPPER_Y) and World.blocked(-152.0, 113.9, Djdn.FLOOR_Y)
 		student.place(-164.0, Djdn.CENTRE_Z)
 		_snap_follow()
 		_update_cutaways(0.0, true)

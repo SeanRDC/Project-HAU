@@ -189,26 +189,31 @@ const HALL := Rect2(CORRIDOR, NORTH_ROOMS, BACK - CORRIDOR, SOUTH_ROOMS - NORTH_
 const GALLERY_N := Rect2(BACK, NORTH_ROOMS, THEATRE_X - BACK, NORTH_WING - NORTH_ROOMS)
 const GALLERY_S := Rect2(BACK, SOUTH_WING, THEATRE_X - BACK, SOUTH_ROOMS - SOUTH_WING)
 const YARD := Rect2(BACK, NORTH_WING, THEATRE_X - BACK, SOUTH_WING - NORTH_WING)
-## The back arcade between the corridor and the courtyard: its columns' z on x BACK, and the two
-## steps down to the tiles in front of it (x, from BACK).
+## The back arcade between the corridor and the courtyard on x BACK: the two yellow marbled columns (z) either side
+## of its wide middle opening, plain piers with arches between them past those; and the two steps down to the
+## tiles in front of it (x, from BACK).
 const ARCADE: Array[float] = [97.9, 101.3, 104.7, 110.7, 114.1, 117.5]
 const STEP_DOWN := 0.8
-## The bust of Juan D. Nepomuceno on its pedestal, the glass case beside it, the display boards.
+## The bust of Juan D. Nepomuceno on its pedestal, the glass case behind it, the display boards in front of the
+## two stairs, the stand with the way to the tellers, and the stone planters at the marbled columns' feet.
 const BUST := Vector2(-151.6, CENTRE_Z)
-const CASE := Rect2(-151.95, 109.0, 0.7, 1.0)
-const BOARDS: Array[Rect2] = [Rect2(-154.4, 103.75, 4.0, 0.2), Rect2(-155.6, 112.85, 2.6, 0.2)]
+const CASE := Rect2(-151.2, 106.2, 0.62, 0.95)
+const BOARDS: Array[Rect2] = [Rect2(-154.4, 103.75, 4.0, 0.16), Rect2(-154.4, 111.49, 4.0, 0.16)]
+const STAND := Rect2(-146.95, 102.2, 0.3, 1.5)
+const LOBBY_PIERS: Array[Vector2] = [Vector2(CORRIDOR + 0.05, 103.62), Vector2(CORRIDOR + 0.05, 111.78)]
+const PLANTERS: Array[Rect2] = [Rect2(BACK + 0.3, 102.7, 0.75, 1.5), Rect2(BACK + 0.3, 111.2, 0.75, 1.5)]
 ## Inside, the camera faces east (the front's quarter turn) in a cutaway: the zoom closes in to
 ## INSIDE_WIDTH and the near plane stands CUT_AHEAD in front of the student (never short of the
 ## front wall's inside face, so walking in through a door the wall falls away at once).
-const INSIDE_WIDTH := 18.0
+const INSIDE_WIDTH := 16.0
 const CUT_AHEAD := 3.0
 const CEILING_BAND := 12.3
 ## The cutaway's focus stands this high over the student's floor (the lobby is double height, so
 ## higher than a corridor's 1.35), and its top band closes at the ceiling this far behind them.
 const FOCUS_LIFT := 2.2
-## Wider (the courtyard), the focus rises so the floor's cut edge stays this far above the frame's
-## foot: the student sits low and the frame shows the theatre's front, not the dark band.
-const BELOW_FLOOR := 2.86
+## Wider, the focus rises so the floor's cut edge stays this far above the frame's foot: the student sits low
+## and the frame shows the upper corridor and the theatre's front, not the dark band.
+const BELOW_FLOOR := 1.7
 
 ## The focus's height over the floor for a framing shown_width wide (16:9).
 static func focus_lift(shown_width: float) -> float:
@@ -229,6 +234,20 @@ const WING_GROUP := "DjdnNorthWingWest"
 ## In it, the wing solid (seen from inside the building) and with Cafe Juan's room open (from everywhere else).
 const WING_SOLID := "DjdnNorthWingSolid"
 const WING_OPEN := "DjdnNorthWingOpen"
+## What else would stand in the way or be sliced by the cut: the lobby's mezzanine with the galleries behind its
+## stairs, while the student is under it (and what fills those galleries' place then, so they are not a hole in the
+## rooms' section); the lobby's side walls once the student has left it; the upper corridor over the arcade; the arcade itself, once the student is out in the
+## courtyard; the two trees by it.
+const MEZZANINE_GROUP := "DjdnMezzanine"
+const FILL_GROUP := "DjdnBehindStairs"
+const BEHIND_GROUP := "DjdnStairGalleries"
+const LOBBY_GROUP := "DjdnLobbyWalls"
+const UPPER_W := "DjdnUpperCorridor"
+const ARCADE_GROUP := "DjdnArcade"
+const TREE_N := "DjdnTreeN"
+const TREE_S := "DjdnTreeS"
+const FADES: Array[String] = [FRONT_GROUP, ROOMS_GROUP, ROOF_GROUP, WING_GROUP, UPPER_N, UPPER_S, ROOF_N, ROOF_S,
+	MEZZANINE_GROUP, FILL_GROUP, BEHIND_GROUP, LOBBY_GROUP, UPPER_W, ARCADE_GROUP, TREE_N, TREE_S]
 ## Past the arcade the cutaway opens out to YARD_WIDTH, so the courtyard and the theatre's front read.
 const YARD_WIDTH := 30.0
 
@@ -240,33 +259,31 @@ static func width_cap(x: float, z: float) -> float:
 
 # --- The courtyard --------------------------------------------------------------------------
 #
-# From INSIDE DJN BUILDING.jpg and CLOSER VIEW INSIDE DJN.jpg (before the works): red tiles with
-# grey bands and a grey ring before the stage; the stage in front of the theatre, its terrazzo
-# steps curving round its west side; the lattice masts wrapped in vines holding up the glass roof;
-# two trees in round planters by the lobby; bins and potted plants by the galleries.
+# From INSIDE DJN BUILDING.jpg and CLOSER VIEW INSIDE DJN.jpg (before the works), and the walk's photos of its west
+# end (152859 to 152902): red tiles in a frame of grey ones with a grey ring; the stage in front of the theatre,
+# its five steps rounding its corners; a stair up to each gallery either side of it; lattice masts joined by trusses,
+# hung with ivy; two trees by the lobby; bins and potted plants by the galleries.
 
-## The stage: a slab of a circle (centre far east, so its front curves gently) cut square at its
-## ends, up three terrazzo steps of STAGE_TREAD all round its west side (Rect2: its plan box).
+## The stage (Rect2: its plan box), its corners' radius, and its steps of STAGE_TREAD all round it.
 const STAGE := Rect2(-110.0, 100.0, 7.0, 15.4)
-const STAGE_CENTRE := Vector2(-90.0, CENTRE_Z)
-const STAGE_R := 20.0
 const STAGE_HALF := 7.7
+const STAGE_CORNER := 4.5
 const STAGE_TREAD := 0.4
-const STAGE_STEPS := 3
-## The grey ring set in the tiles before the stage, and the grey bands across the tiles.
-const RING := Vector2(-118.0, CENTRE_Z)
+const STAGE_STEPS := 5
+## The grey ring set in the tiles before the stage, and the grey frame round it (x, z).
+const RING := Vector2(-122.6, CENTRE_Z)
 const RING_R := 4.0
-const BANDS_X: Array[float] = [-137.4, -128.8]
-const BANDS_Z: Array[float] = [101.6, 113.8]
-## The lattice masts holding up the glass roof (wrapped in vines), and the two trees.
-const MASTS: Array[Vector2] = [Vector2(-134.0, 99.2), Vector2(-125.0, 99.2), Vector2(-116.0, 99.2),
-	Vector2(-134.0, 116.2), Vector2(-125.0, 116.2), Vector2(-116.0, 116.2)]
-const TREES: Array[Vector2] = [Vector2(-141.0, 100.5), Vector2(-141.0, 115.3)]
+const FRAME := Rect2(-135.4, 102.1, 21.4, 11.2)
+## The lattice masts holding up the glass roof (hung with ivy), and the two trees.
+const MASTS: Array[Vector2] = [Vector2(-136.6, 100.0), Vector2(-127.2, 100.0), Vector2(-117.8, 100.0),
+	Vector2(-136.6, 115.4), Vector2(-127.2, 115.4), Vector2(-117.8, 115.4)]
+const TREES: Array[Vector2] = [Vector2(-141.0, 100.9), Vector2(-141.0, 114.5)]
 const PLANTER_R := 1.1
-## The bins (green, blue, yellow) and the potted plants along the galleries' steps.
-const BINS: Array[Rect2] = [Rect2(-131.8, 98.35, 1.5, 0.5), Rect2(-122.6, 116.95, 1.5, 0.5)]
-const POTS: Array[Vector2] = [Vector2(-136.2, 98.6), Vector2(-128.6, 98.6), Vector2(-108.4, 98.6),
-	Vector2(-138.2, 116.8), Vector2(-142.6, 116.8), Vector2(-118.6, 116.8)]
+## The bins (yellow, blue, green) and the potted plants along the galleries' steps.
+const BINS: Array[Rect2] = [Rect2(-134.6, 98.5, 1.66, 0.6), Rect2(-134.6, 116.3, 1.66, 0.6)]
+const POTS: Array[Vector2] = [Vector2(-143.6, 98.8), Vector2(-138.6, 98.75), Vector2(-131.6, 98.75), Vector2(-124.6, 98.75), Vector2(-120.4, 98.75),
+	Vector2(-143.6, 116.6), Vector2(-138.6, 116.65), Vector2(-131.6, 116.65), Vector2(-124.6, 116.65), Vector2(-120.4, 116.65),
+	Vector2(-104.2, 103.3), Vector2(-104.2, 106.0), Vector2(-104.2, 109.4), Vector2(-104.2, 112.1)]
 ## The gallery posts along the courtyard edge, every POST_STEP from POST_FROM (none in the passage).
 const POST_FROM := -144.3
 const POST_STEP := 3.4
@@ -281,29 +298,35 @@ const ROOF_GROUP := "DjdnGlassRoof"
 # --- Upstairs -------------------------------------------------------------------------------
 #
 # The ring upstairs at UPPER_Y: both upper galleries, the front block's upper corridor over the
-# arcade, and the lobby's mezzanine (its west arm along the front wall, its south arm along the
-# south wall) round the double-height void. Three stairs: the lobby's along its north wall rising
-# west to the mezzanine, and one in front of each gallery in the courtyard rising east to a landing
+# arcade, and the lobby's mezzanine along the front wall, joined to that corridor by a short gallery behind
+# each of the lobby's stairs. Four stairs, two and two (152904, 152907, CLOSER VIEW): the lobby's along its side
+# walls rising west to the mezzanine, and one either side of the stage rising east to a landing
 # through a gap in the gallery's parapet. Stairs are solid floors (nothing walks under them).
 
 ## Each stair: [x at its foot, x at its top, z0, z1, the foot's floor, the top's], rising along x.
+const MEZZANINE := 1.6
 const STAIRS: Array = [
-	[-149.4, -155.9, PAVILION.x + 0.02, PAVILION.x + 1.2, FLOOR_Y, UPPER_Y],
-	[-143.9, -137.2, 98.25, 99.35, YARD_Y, UPPER_Y],
-	[-114.4, -107.7, 116.3, 117.4, YARD_Y, UPPER_Y]]
+	[-148.6, FRONT + MEZZANINE, PAVILION.x + 0.02, PAVILION.x + 1.2, FLOOR_Y, UPPER_Y],
+	[-148.6, FRONT + MEZZANINE, PAVILION.y - 1.2, PAVILION.y - 0.02, FLOOR_Y, UPPER_Y],
+	[-115.6, -108.9, 98.25, 99.35, YARD_Y, UPPER_Y],
+	[-115.6, -108.9, 116.05, 117.15, YARD_Y, UPPER_Y]]
 const RISER := 0.2
 ## The courtyard stairs' landings, from their top step across to the gallery's edge (solid).
-const LANDINGS: Array[Rect2] = [Rect2(-137.2, NORTH_WING - 0.01, 1.6, 99.35 - NORTH_WING + 0.01),
-	Rect2(-107.7, 116.3, 1.6, SOUTH_WING - 116.3 + 0.01)]
-## The floors upstairs: the north and south upper galleries, the front corridor, the mezzanine's
-## west and south arms.
-const MEZZANINE := 1.6
+const LANDINGS: Array[Rect2] = [Rect2(-108.9, NORTH_WING - 0.01, 1.6, 99.35 - NORTH_WING + 0.01),
+	Rect2(-108.9, 116.05, 1.6, SOUTH_WING - 116.05 + 0.01)]
+## The galleries behind the lobby's stairs (upstairs only: the rooms stand under them), and the bay the mezzanine
+## pushes out over the middle door.
+const BEHIND := 1.4
+const BEHIND_STAIRS: Array[Rect2] = [Rect2(FRONT, PAVILION.x - BEHIND, CORRIDOR - FRONT, BEHIND), Rect2(FRONT, PAVILION.y, CORRIDOR - FRONT, BEHIND)]
+const BAY_OUT := Rect2(FRONT + MEZZANINE - 0.01, 106.4, 0.75, 2.6)
+## The floors upstairs: the north and south upper galleries, the front corridor, the mezzanine, its bay and the
+## galleries behind the stairs.
 const UPPER: Array[Rect2] = [
 	Rect2(CORRIDOR, NORTH_ROOMS, THEATRE_X - CORRIDOR, NORTH_WING - NORTH_ROOMS),
 	Rect2(CORRIDOR, SOUTH_WING, THEATRE_X - CORRIDOR, SOUTH_ROOMS - SOUTH_WING),
 	Rect2(CORRIDOR, NORTH_ROOMS, BACK - CORRIDOR, SOUTH_ROOMS - NORTH_ROOMS),
-	Rect2(FRONT, PAVILION.x, MEZZANINE, PAVILION.y - PAVILION.x),
-	Rect2(FRONT, PAVILION.y - 1.4, CORRIDOR - FRONT, 1.4)]
+	Rect2(FRONT, PAVILION.x - BEHIND, MEZZANINE, PAVILION.y - PAVILION.x + 2.0 * BEHIND),
+	BAY_OUT, BEHIND_STAIRS[0], BEHIND_STAIRS[1]]
 ## The galleries' fade groups: each upper floor (slab, parapet, rail, posts) fades while the
 ## student is under it, each roof while the student is anywhere in that gallery (from the camera,
 ## low and west, they stand in front of the student).
@@ -330,9 +353,14 @@ static func in_landing_gap(x: float) -> bool:
 			return true
 	return false
 
-## How far outside the stage's edge a point is (negative on it): the circle and the square ends.
+## How far outside the stage's edge a point is (negative on it): a box with rounded corners against the theatre.
 static func stage_distance(x: float, z: float) -> float:
-	return maxf(Vector2(x, z).distance_to(STAGE_CENTRE) - STAGE_R, absf(z - CENTRE_Z) - STAGE_HALF)
+	var out := (Vector2(x - THEATRE_X, z - CENTRE_Z)).abs() - Vector2(STAGE.size.x, STAGE_HALF) + Vector2.ONE * STAGE_CORNER
+	return out.max(Vector2.ZERO).length() + minf(maxf(out.x, out.y), 0.0) - STAGE_CORNER
+
+## Whether a point is in one of the galleries behind the lobby's stairs.
+static func behind_stairs(x: float, z: float) -> bool:
+	return x < CORRIDOR and (BEHIND_STAIRS[0].has_point(Vector2(x, z)) or BEHIND_STAIRS[1].has_point(Vector2(x, z)))
 
 ## The posts' x along both galleries.
 static func gallery_posts() -> Array[float]:
@@ -364,6 +392,20 @@ static func hidden(group: String, x: float, z: float, level := NAN) -> bool:
 		return north and below
 	if group == UPPER_S:
 		return south and below
+	if group == MEZZANINE_GROUP:
+		return below
+	if group == FILL_GROUP:
+		return not below or x > CORRIDOR - 0.5
+	if group == BEHIND_GROUP:
+		return below or x > CORRIDOR + 0.6
+	if group == LOBBY_GROUP:
+		return x > CORRIDOR - 0.1
+	if group == UPPER_W:
+		return below and x > CORRIDOR - 0.3 and x < BACK + 7.5
+	if group == ARCADE_GROUP:
+		return x > BACK + 0.25 and x < BACK + 7.5
+	if group == TREE_N or group == TREE_S:
+		return x > TREES[0].x + 0.4 and x < TREES[0].x + 6.8
 	if group == ROOMS_GROUP:
 		return x > CORRIDOR - 0.5
 	if group == WING_GROUP:
@@ -385,7 +427,7 @@ static func inside(x: float, z: float) -> bool:
 	if x < PAVILION_FACE - 0.01 or x > THEATRE_X or z < NORTH_ROOMS - 0.01 or z > SOUTH_ROOMS + 0.01:
 		return false
 	var p := Vector2(x, z)
-	return LOBBY.has_point(p) or HALL.has_point(p) or GALLERY_N.has_point(p) or GALLERY_S.has_point(p) \
+	return LOBBY.has_point(p) or behind_stairs(x, z) or HALL.has_point(p) or GALLERY_N.has_point(p) or GALLERY_S.has_point(p) \
 		or YARD.has_point(p) or in_door(x, z)
 
 ## The ground's height here: the floor's, or the courtyard's tiles with their steps.
@@ -452,6 +494,12 @@ static func _blocked_inside(x: float, z: float, level := NAN) -> bool:
 		if absf(x - BACK) < 0.22 and z > NORTH_WING and z < SOUTH_WING:
 			return true
 	if at < UPPER_Y - 1.0:
+		if behind_stairs(x, z):
+			return true # (the rooms under the galleries behind the stairs)
+		if STAND.grow(0.15).has_point(p) or PLANTERS[0].grow(0.2).has_point(p) or PLANTERS[1].grow(0.2).has_point(p):
+			return true
+		if LOBBY_PIERS.any(func(at_pier: Vector2) -> bool: return p.distance_to(at_pier) < 0.32):
+			return true
 		if p.distance_to(BUST) < 0.55 or CASE.grow(0.2).has_point(p):
 			return true
 		for board in BOARDS:
@@ -491,11 +539,19 @@ static func inside_for(x: float, z: float) -> float:
 				return smoothstep(PAVILION_FACE - 0.8, PAVILION_FACE, x)
 	return 0.0
 
+## The spaces the rain stays out of (Atmosphere.shelter), to 1.4 m over their roofs (which fade): the lobby, the
+## corridor, the courtyard under its glass with both galleries; and to the cornice the whole block, rooms and
+## passage, so no rain streaks the dark where the cut has opened them.
+static func roofed() -> Array[AABB]:
+	return [AABB(Vector3(PAVILION_FACE, -0.5, PAVILION.x - BEHIND), Vector3(CORRIDOR - PAVILION_FACE, 13.0, PAVILION.y - PAVILION.x + 2.0 * BEHIND)),
+		AABB(Vector3(CORRIDOR, -0.5, NORTH_ROOMS), Vector3(THEATRE_X - CORRIDOR, GLASS_Y + 2.1, SOUTH_ROOMS - NORTH_ROOMS)),
+		AABB(Vector3(FRONT, -0.5, NORTH), Vector3(THEATRE_X - FRONT, CORNICE + 0.5, SOUTH - NORTH))]
+
 ## The cutaway's near plane: how far in front of the student it stands (towards the camera, west),
 ## never short of the wall behind them: the front wall's inside face in front of the lobby, the
 ## front block's rooms' back wall along the corridor north and south of it.
 static func cut_ahead(x: float, z: float) -> float:
-	var wall := FRONT if z > PAVILION.x and z < PAVILION.y else CORRIDOR
+	var wall := FRONT if z > PAVILION.x and z < PAVILION.y or x < CORRIDOR else CORRIDOR
 	if z < NORTH_ROOMS and GATE_PASSAGE.has_point(Vector2(x, z)):
 		wall = PASSAGE.x # the passage's west wall
 	return clampf(x - (wall + 0.08), 0.15, CUT_AHEAD)
@@ -560,7 +616,6 @@ func build(world_builder: RefCounted) -> void:
 	_roofs()
 	_floors()
 	_lobby()
-	_arcade()
 	_yard_floor()
 	_stage()
 	_theatre_front()
@@ -569,11 +624,14 @@ func build(world_builder: RefCounted) -> void:
 	_masts()
 	_yard_props()
 	_stairs()
-	_mezzanine()
-	w._flush()
-	w.root = _group(building, ROOF_GROUP)
-	_glass_roof()
-	w._flush()
+	kit.grouped(MEZZANINE_GROUP, _mezzanine)
+	kit.grouped(FILL_GROUP, _behind_fill)
+	kit.grouped(BEHIND_GROUP, _stair_galleries)
+	kit.grouped(UPPER_W, _upper_corridor)
+	kit.grouped(ARCADE_GROUP, _arcade)
+	for i in 2:
+		kit.grouped([TREE_N, TREE_S][i], func() -> void: w._spreading_tree(Vector3(TREES[i].x, YARD_Y + 0.5, TREES[i].y), 8.6, 4300 + i * 7))
+	kit.grouped(ROOF_GROUP, _glass_roof)
 	w.root = saved
 	_inside_lights(saved)
 	_drive()
@@ -644,6 +702,9 @@ func _gable(x0: float, x1: float, z0: float, z1: float, y0: float, apex: float, 
 				tool.add_vertex(face[k])
 	w._mesh(w.commit(tool), Vector3.ZERO, made)
 
+## The galleries behind the stairs: their ceiling.
+const BEHIND_TOP := 8.3
+
 # --- The masses -----------------------------------------------------------------------------
 
 ## The front block's rooms either side of the lobby, solid to the cornice, and their roofs: one
@@ -651,8 +712,12 @@ func _gable(x0: float, x1: float, z0: float, z1: float, y0: float, apex: float, 
 ## near plane slices through them, and they read as solid.)
 func _front_rooms() -> void:
 	var wall: Material = w.sectioned("stucco", WALL)
-	_block(FRONT, CORRIDOR, 0.0, CORNICE, NORTH, PAVILION.x, wall)
-	_block(FRONT, CORRIDOR, 0.0, CORNICE, PAVILION.y, SOUTH, wall)
+	_block(FRONT, CORRIDOR, 0.0, CORNICE, NORTH, PAVILION.x - BEHIND, wall)
+	_block(FRONT, CORRIDOR, 0.0, CORNICE, PAVILION.y + BEHIND, SOUTH, wall)
+	# (over and under the galleries behind the lobby's stairs)
+	for area in BEHIND_STAIRS:
+		_block(FRONT, CORRIDOR, 0.0, UPPER_Y - 0.02, area.position.y, area.end.y, wall)
+		_block(FRONT, CORRIDOR, BEHIND_TOP, CORNICE, area.position.y, area.end.y, wall)
 	var sheet: Material = w.material("ribbed", ROOF)
 	var pitch := 0.16
 	var depth := CORRIDOR - FRONT + 3.0
@@ -677,6 +742,7 @@ func _masses() -> void:
 	var wing: Node3D = w.root
 	w.root = _group(wing, WING_SOLID)
 	_block(CORRIDOR, PASSAGE.x, 0.0, CORNICE, NORTH, NORTH_ROOMS, wall)
+	_block(CORRIDOR + 0.1, PASSAGE.x - 0.1, 0.1, CORNICE - 0.05, NORTH + 0.3, NORTH + 0.31, _section_dark()) # (over its outside windows' backs)
 	w._flush()
 	w.root = _group(wing, WING_OPEN)
 	_block(CORRIDOR, PASSAGE.x, StudentCenter.CAFE_TOP, CORNICE, NORTH, NORTH_ROOMS, wall)
@@ -690,6 +756,10 @@ func _masses() -> void:
 	w.root = building
 	_block(PASSAGE.y, THEATRE_X, 0.0, CORNICE, NORTH, NORTH_ROOMS, wall)
 	_block(CORRIDOR, THEATRE_X, 0.0, CORNICE, SOUTH_ROOMS, SOUTH, wall)
+	# (their ends against the front block, bare once its rooms are hidden, and against the theatre: dark, as sliced)
+	for span in [Vector2(NORTH, NORTH_ROOMS), Vector2(SOUTH_ROOMS, SOUTH)]:
+		_block(CORRIDOR - 0.004, CORRIDOR + 0.05, 0.0, CORNICE + 0.005, span.x + 0.002, span.y - 0.002, _section_dark())
+		_block(THEATRE_X - 0.05, THEATRE_X - 0.03, 0.0, CORNICE - 0.02, span.x + 0.002, span.y - 0.002, _section_dark())
 	# The theatre: its front on the courtyard at THEATRE_X, its back on the lawn by MGN.
 	_block(THEATRE_X, EAST, 0.0, 12.4, NORTH, SOUTH, wall)
 
@@ -778,6 +848,8 @@ func _lit_glass() -> StandardMaterial3D:
 ## window at the outer end and four pairs.
 func _front() -> void:
 	var on := _west(FRONT)
+	for area in BEHIND_STAIRS:
+		on.block(area.position.y, area.end.y, UPPER_Y - 0.02, BEHIND_TOP, -0.1, 0.0, w.material("stucco", WALL))
 	for span in [Vector2(NORTH, PAVILION.x), Vector2(PAVILION.y, SOUTH)]:
 		_bands(on, span.x, span.y, Vector2(1.0 if span.x == NORTH else 0.0, 1.0 if span.y == SOUTH else 0.0))
 		on.block(span.x, span.y, CORNICE, PARAPET, -0.25, 0.0, w.material("stucco", WALL))
@@ -914,20 +986,8 @@ func _porch() -> void:
 	# The ceiling, its cornice, and the lanterns.
 	_block(PORCH + 1.3, PAVILION_FACE, BEAM - 0.08, BEAM, PORCH_Z.x - 0.04, PORCH_Z.y + 0.04, w.material("stucco", Color("f1ecdc")))
 	on.mouldings(PORCH_Z.x, PORCH_Z.y, [[BEAM - 0.2, BEAM - 0.08, 0.09, plain]])
-	var black: Material = w.material("plain", Color("1f1f1f"))
 	for z in DOORS:
-		kit.cylinder(0.1, 0.05, Vector3(-157.75, BEAM - 0.1, z), black, 10)
-		w.rod(Vector3(-157.75, BEAM - 0.1, z), Vector3(-157.75, 6.95, z), 0.018, Color("1f1f1f"))
-		for k in 3: # (the scrolled arms over it)
-			var out := Vector3(cos(TAU * k / 3.0), 0, sin(TAU * k / 3.0))
-			w.rod(Vector3(-157.75, 6.98, z), Vector3(-157.75, 7.12, z) + out * 0.2, 0.02, Color("1f1f1f"))
-			w.rod(Vector3(-157.75, 7.12, z) + out * 0.2, Vector3(-157.75, 6.86, z) + out * 0.24, 0.02, Color("1f1f1f"))
-		kit.cylinder(0.24, 0.1, Vector3(-157.75, 6.84, z), black, 6, 0.08)
-		kit.cylinder(0.14, 0.44, Vector3(-157.75, 6.57, z), w.glow(Color("f2cc92"), 0.12, 2.2), 6, 0.2)
-		for k in 6:
-			var out := Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0))
-			w.rod(Vector3(-157.75, 6.35, z) + out * 0.15, Vector3(-157.75, 6.79, z) + out * 0.21, 0.016, Color("1f1f1f"))
-		kit.cylinder(0.05, 0.1, Vector3(-157.75, 6.3, z), black, 6, 0.16)
+		kit.hung_lantern(Vector3(-157.75, BEAM - 0.1, z))
 	for z in [DOORS[0], DOORS[2]]:
 		kit.omni(Vector3(-157.9, 6.1, z), 1.5, 7.0)
 
@@ -1444,43 +1504,73 @@ func _lamps() -> void:
 
 # --- The lobby and the arcade -------------------------------------------------------------------
 
-## The floors: the lobby's marble (large beige tiles, as in the photos) through the doors and
-## across the corridor in front of it, the corridor's and the galleries' red tiles, and the
-## courtyard's red tiles a little lower with the two steps down along its edges.
-func _floors() -> void:
-	var marble: Material = w.material("slab", Color("e9dcc6"))
-	var red: Material = w.material("floor", Color("d8836a"))
-	_block(FRONT, BACK, FLOOR_Y - 0.4, FLOOR_Y, PAVILION.x, PAVILION.y, marble)
-	for z in DOORS:
-		_block(PAVILION_FACE - 0.02, FRONT, FLOOR_Y - 0.4, FLOOR_Y, z - DOOR_W / 2.0, z + DOOR_W / 2.0, marble)
-	_block(CORRIDOR, BACK, FLOOR_Y - 0.4, FLOOR_Y, NORTH_ROOMS, PAVILION.x, red)
-	_block(CORRIDOR, BACK, FLOOR_Y - 0.4, FLOOR_Y, PAVILION.y, SOUTH_ROOMS, red)
-	_block(BACK, THEATRE_X, FLOOR_Y - 0.4, FLOOR_Y, NORTH_ROOMS, NORTH_WING, red)
-	_block(BACK, THEATRE_X, FLOOR_Y - 0.4, FLOOR_Y, SOUTH_WING, SOUTH_ROOMS, red)
-	_block(BACK, THEATRE_X, YARD_Y - 0.3, YARD_Y, NORTH_WING, SOUTH_WING, red)
-	var step := (FLOOR_Y - YARD_Y) / 2.0
-	var edge: Material = w.material("concrete", Color("b7aea4"))
-	_block(BACK, BACK + STEP_DOWN / 2.0, YARD_Y, FLOOR_Y - step, NORTH_WING, SOUTH_WING, red)
-	_block(BACK + STEP_DOWN / 2.0, THEATRE_X, YARD_Y, FLOOR_Y - step - 0.004, NORTH_WING, NORTH_WING + STEP_DOWN / 2.0, red)
-	_block(BACK + STEP_DOWN / 2.0, THEATRE_X, YARD_Y, FLOOR_Y - step - 0.004, SOUTH_WING - STEP_DOWN / 2.0, SOUTH_WING, red)
-	# Grey concrete nosings on every step's edge, as in the courtyard photos.
-	_block(BACK - 0.03, BACK + 0.05, FLOOR_Y - 0.06, FLOOR_Y + 0.004, NORTH_WING, SOUTH_WING, edge)
-	_block(BACK + STEP_DOWN / 2.0 - 0.03, BACK + STEP_DOWN / 2.0 + 0.05, FLOOR_Y - step - 0.06, FLOOR_Y - step + 0.004, NORTH_WING + STEP_DOWN / 2.0, SOUTH_WING - STEP_DOWN / 2.0, edge)
-	for z in [NORTH_WING, SOUTH_WING]:
-		var out := 1.0 if z == NORTH_WING else -1.0
-		_block(BACK, THEATRE_X, FLOOR_Y - 0.06, FLOOR_Y + 0.004, z - out * 0.03, z + out * 0.05, edge)
-		_block(BACK + STEP_DOWN / 2.0, THEATRE_X, FLOOR_Y - step - 0.06, FLOOR_Y - step + 0.002, z + out * (STEP_DOWN / 2.0 - 0.03), z + out * (STEP_DOWN / 2.0 + 0.05), edge)
+# The inside, from the walk's photos (20261019_152853 to _152908) and the courtyard's two older ones. Its walls are
+# a paler cream than the front's, over maroon skirting; stone edges are dark pebble wash; the rooms' doors and the
+# parapets' copings dark teal.
+const INNER := Color("f3e4c3")
+const MAROON := Color("6a2622")
+const EDGE := Color("938b81")
+const GREY_TILE := Color("8d949b")
+const TEAL := Color("1f4854")
+const COPING := Color("2d6478")
+const HANDRAIL := Color("8a4528")
+const DARK_WOOD := Color("2f1f1b")
 
-## The lobby: the front wall's inside, with the tall pale wood door leaves folded back between
-## the doors and an iron lantern on each, a beam over them; maroon skirting on the side walls;
-## the bust of Juan D. Nepomuceno on its travertine pedestal with the gold plaque, the glass case
-## beside it, the display boards; the corridor's ceiling over its back.
+## The camera inside looks a little north of east: it sees the backs of the walls on the south, dark where it cuts them.
+## What stands against those walls keeps this far off their plane, or it would show through the dark.
+const OFF_WALL := 0.008
+
+## The floors: the lobby's travertine, out to the arcade across the corridor; red tiles in the corridor, the
+## galleries and the courtyard; pebble-washed edges on the two steps down into it, a border of big grey tiles along
+## them. Everything stands on solid ground: where the cut slices it, it is dark, not the lawn under it.
+func _floors() -> void:
+	var stone: Material = w.worn("travertine", Color("f6efe4"))
+	var tiles: Material = w.worn("cotto")
+	var grey: Material = w.worn("slab", GREY_TILE)
+	var edge: Material = w.worn("washed", EDGE)
+	var solid: Material = w.sectioned("plain", Color("8a5b4a"))
+	# (down to just over the lawn, which runs on under the building; a hair in from the rooms' walls)
+	var ground := LAWN_Y + 0.01
+	_block(FRONT, BACK, ground, FLOOR_Y - 0.04, PAVILION.x, PAVILION.y - OFF_WALL, solid)
+	_block(FRONT, BACK, FLOOR_Y - 0.04, FLOOR_Y, PAVILION.x, PAVILION.y - OFF_WALL, stone)
+	for z in DOORS:
+		_block(PAVILION_FACE - 0.02, FRONT, FLOOR_Y - 0.4, FLOOR_Y, z - DOOR_W / 2.0, z + DOOR_W / 2.0, stone)
+	for span in [Vector2(NORTH_ROOMS, PAVILION.x), Vector2(PAVILION.y - OFF_WALL, SOUTH_ROOMS - OFF_WALL)]:
+		_block(CORRIDOR + 0.03, BACK, ground, FLOOR_Y - 0.04, span.x, span.y, solid)
+		_block(CORRIDOR + 0.02, BACK, FLOOR_Y - 0.04, FLOOR_Y, span.x, span.y, tiles)
+	for span in [Vector2(NORTH_ROOMS, NORTH_WING), Vector2(SOUTH_WING, SOUTH_ROOMS - OFF_WALL)]:
+		_block(BACK, THEATRE_X, ground, FLOOR_Y - 0.04, span.x, span.y, solid)
+		_block(BACK, THEATRE_X, FLOOR_Y - 0.04, FLOOR_Y, span.x, span.y, tiles)
+	_block(BACK, THEATRE_X, ground, YARD_Y - 0.04, NORTH_WING, SOUTH_WING, solid)
+	_block(BACK, THEATRE_X, YARD_Y - 0.04, YARD_Y, NORTH_WING, SOUTH_WING, tiles)
+	# The two steps: a tread of red tiles between two stone edges, round three sides.
+	var step := (FLOOR_Y - YARD_Y) / 2.0
+	var half := STEP_DOWN / 2.0
+	var tread := FLOOR_Y - step
+	_block(BACK, BACK + half - 0.12, YARD_Y, tread, NORTH_WING, SOUTH_WING, tiles)
+	_block(BACK - 0.14, BACK + 0.02, YARD_Y, FLOOR_Y + 0.004, NORTH_WING, SOUTH_WING, edge)
+	_block(BACK + half - 0.14, BACK + half + 0.01, YARD_Y, tread + 0.004, NORTH_WING + half, SOUTH_WING - half, edge)
+	for side in [-1.0, 1.0]:
+		var wing: float = NORTH_WING if side < 0.0 else SOUTH_WING
+		_block(BACK, THEATRE_X, YARD_Y, tread - 0.002, wing, wing - side * (half - 0.12), tiles)
+		_block(BACK, THEATRE_X, YARD_Y, FLOOR_Y + 0.002, wing + side * 0.14, wing - side * 0.02, edge)
+		_block(BACK, THEATRE_X, YARD_Y, tread + 0.002, wing - side * (half - 0.14), wing - side * (half + 0.01), edge)
+		_block(BACK + half + 1.2, THEATRE_X, YARD_Y, YARD_Y + 0.003, wing - side * half, wing - side * (half + 0.6), grey)
+	_block(BACK + half, BACK + half + 1.2, YARD_Y, YARD_Y + 0.004, NORTH_WING + half, SOUTH_WING - half, grey)
+	var border := Rect2(BACK + half, NORTH_WING + half, 1.2, SOUTH_WING - NORTH_WING - STEP_DOWN)
+	for spot in [[-145.3, 106.6, 0.4], [-144.9, 109.7, 2.2], [-145.1, 101.6, 1.2], [-144.8, 113.4, 4.0]]:
+		kit.crack(Vector2(spot[0], spot[1]), spot[2], 7, 7500 + roundi(spot[1]), YARD_Y + 0.007, border)
+
+# --- The lobby ----------------------------------------------------------------------------------
+
+## The lobby ("...152853.jpg", "...152904.jpg" to "...152908.jpg"): the doors' wall in tall wood panels with an iron
+## lantern on each run, cream walls over a dark skirting, and the things standing in it.
 func _lobby() -> void:
-	var wood: Material = w.material("wood", Color("e2b47e"))
-	var dark_wood: Material = w.material("plain", Color("4a2f22"))
-	var cream: Material = w.material("stucco", Color("f1e6c6"))
-	var maroon: Material = w.material("plain", Color("6e2a26"))
-	var iron: Material = w.material("plain", Color("1d1d1d"))
+	var cream: Material = w.material("stucco", INNER)
+	var wood: Material = w.material("plain", Color("d29a63"))
+	var dark: Material = w.material("plain", DARK_WOOD)
+	var black: Material = w.material("plain", Color("1f1f1f"))
+	var maroon: Material = w.material("plain", MAROON)
 	# The front wall's inside goes with the front's fade group: facing east from inside, it stands
 	# behind the student, in front of the cut's slant near the floor.
 	w._flush()
@@ -1495,89 +1585,240 @@ func _lobby() -> void:
 		var z0: float = edges[i]
 		var z1: float = edges[i + 1]
 		_block(FRONT, FRONT + 0.07, FLOOR_Y, FLOOR_Y + 3.4, z0, z1, wood)
-		_block(FRONT, FRONT + 0.09, FLOOR_Y, FLOOR_Y + 0.16, z0, z1, dark_wood)
-		# The leaves' joints, and a lantern on each run of panels.
-		var joints := maxi(1, roundi((z1 - z0) / 0.55))
-		for k in range(1, joints):
-			_block(FRONT + 0.07, FRONT + 0.085, FLOOR_Y + 0.16, FLOOR_Y + 3.4, z0 + (z1 - z0) * k / joints - 0.01, z0 + (z1 - z0) * k / joints + 0.01, dark_wood)
-		var mid := (z0 + z1) / 2.0
-		_block(FRONT + 0.07, FRONT + 0.32, FLOOR_Y + 1.95, FLOOR_Y + 2.45, mid - 0.13, mid + 0.13, iron)
-		_block(FRONT + 0.1, FRONT + 0.3, FLOOR_Y + 2.0, FLOOR_Y + 2.38, mid - 0.09, mid + 0.09, w.glow(Color("f2d8a4"), 0.25, 1.6))
+		_block(FRONT, FRONT + 0.1, FLOOR_Y, FLOOR_Y + 0.14, z0, z1, dark)
+		_block(FRONT, FRONT + 0.085, FLOOR_Y + 0.14, FLOOR_Y + 0.2, z0, z1, dark)
+		for k in range(1, 3):
+			var joint := lerpf(z0, z1, k / 3.0)
+			_block(FRONT + 0.07, FRONT + 0.075, FLOOR_Y + 0.2, FLOOR_Y + 3.4, joint - 0.012, joint + 0.012, dark)
+		var at := Vector3(FRONT + 0.26, FLOOR_Y + 1.95, (z0 + z1) / 2.0)
+		kit.lantern(at, 0.36, black)
+		w.rod(Vector3(FRONT + 0.07, at.y + 0.42, at.z), at + Vector3(0, 0.56, 0), 0.02, Color("1f1f1f"))
 	for z in DOORS:
-		_block(FRONT, FRONT + 0.12, FLOOR_Y, FLOOR_Y + DOOR_H, z - DOOR_W / 2.0, z - DOOR_W / 2.0 + 0.1, dark_wood)
-		_block(FRONT, FRONT + 0.12, FLOOR_Y, FLOOR_Y + DOOR_H, z + DOOR_W / 2.0 - 0.1, z + DOOR_W / 2.0, dark_wood)
-	_block(FRONT, FRONT + 0.55, FLOOR_Y + 3.4, FLOOR_Y + 3.95, PAVILION.x, PAVILION.y, cream)
+		for side in [-1.0, 1.0]:
+			_block(FRONT, FRONT + 0.12, FLOOR_Y, FLOOR_Y + DOOR_H, z + side * DOOR_W / 2.0, z + side * (DOOR_W / 2.0 - 0.1), dark)
+	_block(FRONT, FRONT + 0.3, FLOOR_Y + 3.4, FLOOR_Y + 3.95, PAVILION.x, PAVILION.y, cream)
 	w._flush()
 	w.root = building
-	# Maroon skirting along the lobby's side walls and the corridor's room walls.
-	for z in [PAVILION.x, PAVILION.y]:
-		var out := 1.0 if z == PAVILION.x else -1.0
-		_block(FRONT, CORRIDOR, FLOOR_Y, FLOOR_Y + 0.15, z, z + out * 0.03, maroon)
+	# The side walls' faces to the mezzanine's level, their skirting, and the corridor's.
+	kit.grouped(LOBBY_GROUP, func() -> void:
+		for z in [PAVILION.x, PAVILION.y]:
+			var out := 1.0 if z == PAVILION.x else -1.0
+			var face: float = z + out * OFF_WALL
+			_block(FRONT + 0.4, CORRIDOR, FLOOR_Y, UPPER_Y - 0.35, face, face + out * 0.012, cream)
+			_block(FRONT + 0.4, CORRIDOR, FLOOR_Y, FLOOR_Y + 0.16, face, face + out * 0.03, maroon))
 	for span in [Vector2(NORTH_ROOMS, PAVILION.x), Vector2(PAVILION.y, SOUTH_ROOMS)]:
-		_block(CORRIDOR, CORRIDOR + 0.03, FLOOR_Y, FLOOR_Y + 0.15, span.x, span.y, maroon)
-	# The corridor's ceiling: the upper floor's slab over it, white underneath.
-	_block(CORRIDOR, BACK + 0.25, UPPER_Y - 0.32, UPPER_Y, NORTH_ROOMS, SOUTH_ROOMS, w.material("stucco", Color("f4f1e8")))
-	# The bust: a travertine pedestal with a dark wood cap and the gold plaque, the bronze bust.
-	var travertine: Material = w.material("stone", Color("e7cfae"))
-	var bronze: Material = w.material("plain", Color("3d3a33"))
-	_block(BUST.x - 0.31, BUST.x + 0.31, FLOOR_Y, FLOOR_Y + 1.25, BUST.y - 0.31, BUST.y + 0.31, travertine)
-	_block(BUST.x - 0.36, BUST.x + 0.36, FLOOR_Y + 1.25, FLOOR_Y + 1.33, BUST.y - 0.36, BUST.y + 0.36, dark_wood)
-	_block(BUST.x - 0.33, BUST.x - 0.31, FLOOR_Y + 0.75, FLOOR_Y + 1.1, BUST.y - 0.2, BUST.y + 0.2, w.glow(Color("c9a64a"), 0.0, 0.0))
-	_block(BUST.x - 0.2, BUST.x + 0.2, FLOOR_Y + 1.33, FLOOR_Y + 1.45, BUST.y - 0.22, BUST.y + 0.22, bronze)
-	_block(BUST.x - 0.16, BUST.x + 0.16, FLOOR_Y + 1.45, FLOOR_Y + 1.72, BUST.y - 0.3, BUST.y + 0.3, bronze)
-	var head := SphereMesh.new()
-	head.radius = 0.15
-	head.height = 0.36
-	head.radial_segments = 12
-	head.rings = 6
-	w._mesh(head, Vector3(BUST.x, FLOOR_Y + 1.9, BUST.y), bronze)
-	# The glass case beside it, on a dark base, with a model in green inside.
-	_block(CASE.position.x, CASE.end.x, FLOOR_Y, FLOOR_Y + 0.85, CASE.position.y, CASE.end.y, dark_wood)
-	_block(CASE.position.x + 0.05, CASE.end.x - 0.05, FLOOR_Y + 0.85, FLOOR_Y + 0.92, CASE.position.y + 0.05, CASE.end.y - 0.05, w.material("plain", Color("4f7a3e")))
-	_block(CASE.position.x, CASE.end.x, FLOOR_Y + 0.85, FLOOR_Y + 1.35, CASE.position.y, CASE.end.y, w.material("glass", Color("cfe0dc")))
-	# The display boards: a dark green base and a printed panel of photos and text.
-	var board_base: Material = w.material("plain", Color("23392f"))
-	var print: Material = w.material("plain", Color("e8e4dc"))
-	for board in BOARDS:
-		_block(board.position.x, board.end.x, FLOOR_Y, FLOOR_Y + 0.95, board.position.y, board.end.y, board_base)
-		_block(board.position.x, board.end.x, FLOOR_Y + 0.95, FLOOR_Y + 2.45, board.position.y + 0.05, board.end.y - 0.05, print)
-		_block(board.position.x - 0.03, board.end.x + 0.03, FLOOR_Y + 2.45, FLOOR_Y + 2.52, board.position.y, board.end.y, board_base)
-	var title: Label3D = w.panel("HOW HOLY ANGEL U. GOT ITS NAME", Vector3(-152.4, FLOOR_Y + 2.25, BOARDS[0].end.y + 0.01), 3.4, 0.22, Color("2a2a2a"))
-	title.double_sided = false
-	var other: Label3D = w.panel("FR. PEDRO P. SANTOS", Vector3(-154.3, FLOOR_Y + 2.25, BOARDS[1].position.y - 0.01), 2.2, 0.22, Color("2a2a2a"))
-	other.rotation.y = PI
-	other.double_sided = false
+		_block(CORRIDOR + OFF_WALL, CORRIDOR + 0.03, FLOOR_Y, FLOOR_Y + 0.16, span.x, span.y - OFF_WALL, maroon)
+	for z in [NORTH_ROOMS, SOUTH_ROOMS]:
+		_block(CORRIDOR, BACK, FLOOR_Y, FLOOR_Y + 0.16, z + (OFF_WALL if z == NORTH_ROOMS else -OFF_WALL), z + (0.03 if z == NORTH_ROOMS else -0.03), maroon)
+	_bust()
+	_glass_case()
+	_boards()
 
-## The back arcade onto the courtyard: yellow marbled columns on dark bases under a beam with a
-## curved haunch either side of each (the arches in the photos), wide open on the lobby's axis, and
-## the iron lantern hanging in the middle.
+## The bust of Juan D. Nepomuceno in dark bronze, facing the doors, on its tapering travertine pedestal with the
+## black moulded cap and the brass plaque.
+func _bust() -> void:
+	var stone: Material = w.material("marble", Color("e2b893"))
+	var black: Material = w.material("plain", DARK_WOOD)
+	var brass: Material = w.material("plain", Color("cda43f"))
+	var line: Material = w.material("plain", Color("5b431c"))
+	var bronze: Material = w.material("plain", Color("4b4d44"))
+	var on := Kit.new(w, -PI / 2.0, Vector3(BUST.x, FLOOR_Y, BUST.y)) # (x along it, z out to the doors)
+	on.block(-0.46, 0.46, 0.0, 0.1, -0.46, 0.46, black)
+	on.taper(Vector2.ZERO, 0.1, 1.22, 0.39, 0.32, stone)
+	for cap in [[1.22, 1.27, 0.36], [1.27, 1.33, 0.42], [1.33, 1.37, 0.38], [1.37, 1.46, 0.24]]:
+		on.block(-cap[2], cap[2], cap[0], cap[1], -cap[2], cap[2], black)
+	on.block(-0.25, 0.25, 0.7, 1.1, 0.3, 0.366, line)
+	on.block(-0.238, 0.238, 0.712, 1.088, 0.3, 0.372, brass)
+	on.block(-0.17, 0.17, 0.985, 1.015, 0.3, 0.376, line)
+	on.block(-0.06, 0.06, 0.945, 0.96, 0.3, 0.376, line)
+	for k in 5: # (his signature, climbing to the right)
+		on.block(-0.18 + k * 0.07, -0.13 + k * 0.07, 0.78 + k * 0.02, 0.795 + k * 0.02 + 0.02 * (k % 2), 0.3, 0.376, line)
+	on.form(Vector3(0, 1.46, 0), [[0.0, 0.14, 0.12, 0.0], [0.12, 0.16, 0.13, 0.0], [0.22, 0.23, 0.155, 0.01], [0.31, 0.33, 0.175, 0.01], [0.39, 0.375, 0.165, 0.0],
+		[0.46, 0.33, 0.145, -0.01], [0.52, 0.2, 0.115, -0.01], [0.55, 0.11, 0.095, 0.0], [0.61, 0.085, 0.088, 0.005], [0.67, 0.08, 0.088, 0.03], [0.71, 0.094, 0.118, 0.035],
+		[0.79, 0.112, 0.135, 0.022], [0.86, 0.117, 0.14, 0.01], [0.93, 0.112, 0.134, 0.0], [0.99, 0.088, 0.105, -0.008], [1.03, 0.045, 0.055, -0.012], [1.04, 0.0, 0.0, -0.012]], bronze, 0.0, 16)
+	on.piece(Vector3(0.034, 0.075, 0.05), Vector3(0, 2.25, 0.16), bronze)
+	for side in [-1.0, 1.0]:
+		on.piece(Vector3(0.03, 0.07, 0.045), Vector3(side * 0.12, 2.27, 0.0), bronze)
+		on.piece(Vector3(0.12, 0.035, 0.1), Vector3(side * 0.07, 2.02, 0.09), w.material("plain", Color("5c5f54")), side * 0.35, 0.5) # (the collar)
+
+## The glass case behind it: on a dark moulded table, a little green garden with its trees and a cross.
+func _glass_case() -> void:
+	var black: Material = w.material("plain", DARK_WOOD)
+	var c := CASE.get_center()
+	var half := CASE.size / 2.0
+	for row in [[0.0, 0.1, 0.02], [0.1, 0.72, -0.05], [0.72, 0.78, 0.0], [0.78, 0.84, 0.05]]:
+		_block(c.x - half.x - row[2], c.x + half.x + row[2], FLOOR_Y + row[0], FLOOR_Y + row[1], c.y - half.y - row[2], c.y + half.y + row[2], black)
+	var y := FLOOR_Y + 0.84
+	_block(c.x - half.x + 0.03, c.x + half.x - 0.03, y, y + 0.03, c.y - half.y + 0.03, c.y + half.y - 0.03, w.material("plain", Color("2f8f4a")))
+	_block(c.x - 0.09, c.x + 0.09, y, y + 0.09, c.y - 0.12, c.y + 0.12, w.material("plain", Color("d9d3c6")))
+	_block(c.x - 0.012, c.x + 0.012, y + 0.09, y + 0.33, c.y - 0.012, c.y + 0.012, black)
+	_block(c.x - 0.012, c.x + 0.012, y + 0.23, y + 0.255, c.y - 0.06, c.y + 0.06, black)
+	for tree in [Vector2(-0.16, -0.32), Vector2(0.12, -0.27), Vector2(-0.1, 0.3), Vector2(0.17, 0.33)]:
+		kit.cylinder(0.055, 0.1, Vector3(c.x + tree.x, y + 0.13, c.y + tree.y), w.material("plain", Color("2c5e2f")), 7, 0.02)
+	_block(c.x - half.x, c.x + half.x, y, y + 0.5, c.y - half.y, c.y + half.y, _clear_glass())
+	for x in [-half.x, half.x]:
+		for z in [-half.y, half.y]:
+			_block(c.x + x - 0.008, c.x + x + 0.008, y, y + 0.5, c.y + z - 0.008, c.y + z + 0.008, w.material("plain", Color("9fb8b2")))
+
+var _pane: StandardMaterial3D
+## Glass one sees through (the case in the lobby).
+func _clear_glass() -> StandardMaterial3D:
+	if _pane == null:
+		_pane = StandardMaterial3D.new()
+		_pane.albedo_color = Color(0.78, 0.9, 0.87, 0.22)
+		_pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_pane.roughness = 0.3
+	return _pane
+
+## The display boards in front of the two stairs: four printed panels of photos and text each, in a dark green
+## frame down to the floor.
+func _boards() -> void:
+	var frame: Material = w.material("plain", Color("22352f"))
+	for i in 2:
+		var board := BOARDS[i]
+		_block(board.position.x, board.end.x, FLOOR_Y, FLOOR_Y + 2.48, board.position.y, board.end.y, frame)
+		var face := board.end.y + 0.008 if i == 0 else board.position.y - 0.008
+		for k in 4:
+			var sheet := QuadMesh.new()
+			sheet.size = Vector2(0.95, 1.52)
+			w._mesh(sheet, Vector3(board.position.x + 0.5 + k, FLOOR_Y + 1.66, face), _poster(i * 4 + k), 0.0 if i == 0 else PI)
+	for title in [["HOW HOLY ANGEL U. GOT ITS NAME", -151.4], ["FR. PEDRO P. SANTOS", -153.4]]:
+		var label: Label3D = w.panel(title[0], Vector3(title[1], FLOOR_Y + 2.3, BOARDS[0].end.y + 0.02), 1.7, 0.16, Color("1d1d22"))
+		label.double_sided = false
+
+## One printed panel: a title, a photo or two, columns of small text.
+func _poster(number: int) -> StandardMaterial3D:
+	var random := RandomNumberGenerator.new()
+	random.seed = 7600 + number
+	var image := Image.create(48, 76, false, Image.FORMAT_RGB8)
+	var paper := Color("f1eff2") if number % 2 == 0 else Color("e6e2ec")
+	image.fill(paper)
+	if number > 1: # (the north board's first two carry real titles)
+		image.fill_rect(Rect2i(3, 4, random.randi_range(24, 38), 3), Color("26262e"))
+	image.fill_rect(Rect2i(3, 9, random.randi_range(28, 40), 1), Color("3f5fa8"))
+	image.fill_rect(Rect2i(3, 11, random.randi_range(20, 34), 1), Color("3f5fa8"))
+	var photo := Rect2i(random.randi_range(3, 22), random.randi_range(15, 40), random.randi_range(16, 22), random.randi_range(14, 20))
+	for y in range(15, 72, 2):
+		var x := 3
+		while x < 44:
+			var word := random.randi_range(2, 5)
+			image.fill_rect(Rect2i(x, y, mini(word, 45 - x), 1), Color("77757f"))
+			x += word + 1
+	var tones: Array[Color] = [Color("8a6a4d"), Color("4f7f5a"), Color("5b6f94"), Color("a4895f")]
+	for area in [photo, Rect2i(3, 58, 42, 15)]:
+		var tone := tones[random.randi_range(0, 3)]
+		image.fill_rect(area.grow(1), paper)
+		image.fill_rect(area, tone.lightened(0.25))
+		image.fill_rect(Rect2i(area.position.x, area.end.y - area.size.y / 2, area.size.x, area.size.y / 2), tone)
+		for k in area.size.x / 6: # (people in it)
+			var at := Vector2i(area.position.x + 2 + k * 6, area.end.y - 8 + random.randi_range(0, 2))
+			image.fill_rect(Rect2i(at.x, at.y + 2, 4, 6), Color("ece7dd") if k % 2 else Color("3b3a44"))
+			image.fill_rect(Rect2i(at.x + 1, at.y, 2, 2), Color("a87b5c"))
+	image.generate_mipmaps()
+	var made := StandardMaterial3D.new()
+	made.albedo_texture = ImageTexture.create_from_image(image)
+	made.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	made.roughness = 0.9
+	made.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	return made
+
+# --- The arcade ---------------------------------------------------------------------------------
+
+## The arcade onto the courtyard ("...152853.jpg", "...152903.jpg"): two yellow marbled columns on turned black feet
+## either side of the wide opening, cream piers with arches between them past those, a saint on a bracket, the iron
+## lanterns, the stand with the way to the tellers, and by the columns two stone planters of spider plants.
 func _arcade() -> void:
-	var marbled: Material = w.material("stucco", Color("dcb94e"))
-	var dark: Material = w.material("plain", Color("26231f"))
-	var cream: Material = w.material("stucco", Color("f1e6c6"))
-	for z in ARCADE:
-		_cylinder(0.3, 0.3, 0.3, Vector3(BACK, FLOOR_Y + 0.15, z), dark, 14)
-		_cylinder(0.2, 0.22, 3.25, Vector3(BACK, FLOOR_Y + 0.3 + 1.625, z), marbled, 14)
-		_block(BACK - 0.3, BACK + 0.3, FLOOR_Y + 3.55, FLOOR_Y + 3.7, z - 0.3, z + 0.3, cream)
-	_block(BACK - 0.3, BACK + 0.3, FLOOR_Y + 3.7, UPPER_Y - 0.3, NORTH_WING, SOUTH_WING, cream)
-	# The haunches: stepped quarter-curves from each column's head along the beam.
-	var bays := [[NORTH_WING, ARCADE[0]]]
-	for i in ARCADE.size() - 1:
-		if ARCADE[i + 1] - ARCADE[i] < 4.0:
-			bays.append([ARCADE[i], ARCADE[i + 1]])
-	bays.append([ARCADE[-1], SOUTH_WING])
-	for bay in bays:
-		var z0: float = bay[0]
-		var z1: float = bay[1]
-		for k in 3:
-			var reach: float = [0.75, 0.45, 0.22][k]
-			var drop: float = [0.18, 0.42, 0.7][k]
-			_block(BACK - 0.26, BACK + 0.26, FLOOR_Y + 3.7 - drop, FLOOR_Y + 3.7, z0, z0 + reach, cream)
-			_block(BACK - 0.26, BACK + 0.26, FLOOR_Y + 3.7 - drop, FLOOR_Y + 3.7, z1 - reach, z1, cream)
-	# The lantern hanging on its chain in the open middle.
-	w.rod(Vector3(BACK - 0.9, UPPER_Y - 0.32, CENTRE_Z), Vector3(BACK - 0.9, FLOOR_Y + 3.2, CENTRE_Z), 0.015, Color("1d1d1d"))
-	_block(BACK - 1.12, BACK - 0.68, FLOOR_Y + 2.45, FLOOR_Y + 3.2, CENTRE_Z - 0.22, CENTRE_Z + 0.22, w.material("plain", Color("1d1d1d")))
-	_block(BACK - 1.06, BACK - 0.74, FLOOR_Y + 2.52, FLOOR_Y + 3.1, CENTRE_Z - 0.16, CENTRE_Z + 0.16, w.glow(Color("f2d8a4"), 0.25, 1.8))
+	var cream: Material = w.material("stucco", INNER)
+	var plain: Material = w.material("plain", TRIM)
+	var black: Material = w.material("plain", Color("23201d"))
+	var maroon: Material = w.material("plain", MAROON)
+	var marbled: Material = w.material("marble", Color("e9b92f"))
+	var under := FLOOR_Y + 3.72
+	var on := _west(BACK + 0.24) # (z goes back through it, to the corridor)
+	for i in ARCADE.size():
+		var z := ARCADE[i]
+		if i in [2, 3]: # (the yellow ones, either side of the wide opening)
+			var foot := Vector3(BACK, FLOOR_Y, z)
+			kit.piece(Vector3(0.66, 0.09, 0.66), foot + Vector3(0, 0.045, 0), black)
+			var base: Array[Vector3] = [Vector3(0.09, 0.31, 0), Vector3(0.16, 0.32, 0), Vector3(0.2, 0.29, 0), Vector3(0.23, 0.26, 0), Vector3(0.28, 0.27, 0), Vector3(0.33, 0.235, 0)]
+			kit.turned(foot, base, black, 0, 18)
+			var shaft: Array[Vector3] = [Vector3(0.33, 0.225, 0), Vector3(1.4, 0.222, 0), Vector3(2.6, 0.206, 0), Vector3(3.42, 0.19, 0), Vector3(3.46, 0.225, 0), Vector3(3.54, 0.225, 0)]
+			kit.turned(foot, shaft, marbled, 0, 18)
+			kit.piece(Vector3(0.52, 0.18, 0.52), foot + Vector3(0, 3.63, 0), cream)
+		else:
+			on.block(z - 0.23, z + 0.23, FLOOR_Y, under, 0.0, 0.48, cream)
+			on.block(z - 0.25, z + 0.25, FLOOR_Y, FLOOR_Y + 0.18, -0.02, 0.5, maroon)
+	for corner in [[NORTH_WING, 97.67], [117.73, SOUTH_WING]]:
+		on.block(corner[0], corner[1], FLOOR_Y, under, 0.0, 0.48, cream)
+	for bay in [[98.13, 101.07], [101.53, 104.46], [110.94, 113.87], [114.33, 117.27]]:
+		on.arch(bay[0], bay[1], FLOOR_Y + 2.55, under + 0.01, 1.0, (bay[1] - bay[0]) / 2.0, 0.0, 0.48, cream)
+	on.block(NORTH_WING, SOUTH_WING, under, UPPER_Y - 0.32, 0.0, 0.48, cream)
+	for face in [[-0.03, 0.0], [0.48, 0.51]]:
+		on.block(NORTH_WING, SOUTH_WING, under + 0.12, under + 0.17, face[0], face[1], plain)
+	for z in [105.9, 109.5]:
+		kit.hung_lantern(Vector3(BACK - 1.1, UPPER_Y - 0.36, z), 0.3)
+	# The saint: a white figure in a long robe on a moulded shelf over an iron scroll, on the pier by the column.
+	var white: Material = w.material("plain", Color("efeadd"))
+	var y := FLOOR_Y + 1.85
+	on.block(101.3 - 0.21, 101.3 + 0.21, y - 0.05, y, 0.48, 0.84, white)
+	on.block(101.3 - 0.17, 101.3 + 0.17, y - 0.1, y - 0.05, 0.48, 0.78, white)
+	on.bar(Vector3(101.3, y - 0.12, 0.74), Vector3(101.3, y - 0.42, 0.5), 0.014)
+	on.form(Vector3(101.3, y, 0.66), [[0.0, 0.14, 0.12, 0.0], [0.06, 0.145, 0.12, 0.0], [0.32, 0.12, 0.1, 0.0], [0.5, 0.115, 0.095, 0.0], [0.62, 0.14, 0.1, 0.01], [0.71, 0.145, 0.085, 0.0],
+		[0.75, 0.08, 0.065, 0.0], [0.78, 0.05, 0.05, 0.0], [0.82, 0.055, 0.062, 0.01], [0.9, 0.062, 0.068, 0.0], [0.96, 0.045, 0.05, -0.005], [0.985, 0.0, 0.0, 0.0]], white, 0.0, 10)
+	on.block(101.3 - 0.05, 101.3 + 0.05, y + 0.52, y + 0.62, 0.72, 0.82, white) # (his joined hands)
+	# The stand: two boards tied to a rail of steel pipes.
+	var steel := Color("9aa0a3")
+	var c := STAND.get_center().x
+	for z in [STAND.position.y + 0.04, STAND.end.y - 0.04]:
+		w.rod(Vector3(c, FLOOR_Y, z), Vector3(c, FLOOR_Y + 1.12, z), 0.02, steel)
+		_block(STAND.position.x, STAND.end.x, FLOOR_Y, FLOOR_Y + 0.03, z - 0.03, z + 0.03, black)
+	for h in [0.2, 0.5, 0.8, 1.1]:
+		w.rod(Vector3(c, FLOOR_Y + h, STAND.position.y + 0.04), Vector3(c, FLOOR_Y + h, STAND.end.y - 0.04), 0.016, steel)
+	var card: Material = w.material("plain", Color("f4f3ef"))
+	_block(c - 0.04, c - 0.03, FLOOR_Y + 0.52, FLOOR_Y + 1.22, 102.24, 103.14, card)
+	_block(c - 0.04, c - 0.03, FLOOR_Y + 0.86, FLOOR_Y + 1.2, 103.22, 103.64, card)
+	for words in [["PAYMENT AREAS", 1.12, 0.84, 102.69, "b3262b"], ["ACCORDING TO SURNAME", 1.0, 0.84, 102.69, "2b2b33"], ["A-L  TELLERS' OFFICE", 0.8, 0.84, 102.69, "b3262b"], ["M-Z  PGN 100", 0.64, 0.7, 102.69, "b3262b"], ["EXIT", 1.03, 0.36, 103.43, "2b2b33"]]:
+		_west_label(words[0], Vector3(c - 0.05, FLOOR_Y + words[1], words[3]), words[2], 0.17, Color(words[4]))
+	# The planters.
+	var stone: Material = w.worn("washed", EDGE)
+	var greens: Array[Color] = [Color("33511f"), Color("55752d"), Color("7d9a3f"), Color("a9b964"), Color("cfd59a")]
+	var spiders := []
+	for planter in PLANTERS:
+		_block(planter.position.x, planter.end.x, YARD_Y, FLOOR_Y + 0.12, planter.position.y, planter.end.y, stone)
+		_block(planter.position.x + 0.09, planter.end.x - 0.09, FLOOR_Y + 0.1, FLOOR_Y + 0.13, planter.position.y + 0.09, planter.end.y - 0.09, w.material("dirt", Color("5b4636")))
+		for k in 6:
+			spiders.append([Vector3(planter.position.x + (0.22 if k % 2 else 0.53), FLOOR_Y + 0.1, planter.position.y + 0.2 + k * 0.22), 0.85 + 0.1 * (k % 3)])
+	w._strap_bed(spiders, 0.95, 0.72, 7610, greens)
+
+## The upper corridor over the arcade: its floor, the balustrade over the lobby on a white-lipped beam, the parapet
+## over the courtyard.
+func _upper_corridor() -> void:
+	var cream: Material = w.material("stucco", INNER)
+	var plain: Material = w.material("plain", TRIM)
+	_block(CORRIDOR + 0.03, BACK + 0.1, UPPER_Y - 0.32, UPPER_Y - 0.03, NORTH_ROOMS, SOUTH_ROOMS - OFF_WALL, w.sectioned("stucco", INNER))
+	_block(CORRIDOR + 0.02, BACK, UPPER_Y - 0.03, UPPER_Y, NORTH_ROOMS, SOUTH_ROOMS - OFF_WALL, w.worn("cotto"))
+	# (the two piers carrying its edge beside the stairs, "...152904.jpg")
+	var dark: Material = w.material("plain", DARK_WOOD)
+	for pier in LOBBY_PIERS:
+		_block(pier.x - 0.2, pier.x + 0.2, FLOOR_Y, UPPER_Y - 0.5, pier.y - 0.2, pier.y + 0.2, cream)
+		_block(pier.x - 0.22, pier.x + 0.22, FLOOR_Y, FLOOR_Y + 0.2, pier.y - 0.22, pier.y + 0.22, dark)
+	_block(CORRIDOR - 0.12, CORRIDOR + 0.16, UPPER_Y - 0.6, UPPER_Y + 0.03, PAVILION.x, PAVILION.y - OFF_WALL, cream)
+	_block(CORRIDOR - 0.17, CORRIDOR + 0.18, UPPER_Y + 0.03, UPPER_Y + 0.09, PAVILION.x, PAVILION.y - OFF_WALL, plain)
+	_block(CORRIDOR - 0.15, CORRIDOR, UPPER_Y - 0.66, UPPER_Y - 0.6, PAVILION.x, PAVILION.y - OFF_WALL, plain)
+	kit.patterned_rail(Vector3(CORRIDOR, UPPER_Y + 0.09, PAVILION.x + 0.05), Vector3(CORRIDOR, UPPER_Y + 0.09, PAVILION.y - 0.05), 0.92, w.material("plain", HANDRAIL))
+	_parapet(_west(BACK + 0.04), NORTH_WING, SOUTH_WING)
+
+## The galleries' parapet along a wall frame (x along it, its courtyard side at z 0, back to 0.18): plain cream under
+## a teal coping, a white pipe rail on short posts over it.
+func _parapet(on: Kit, a: float, b: float) -> void:
+	on.block(a, b, UPPER_Y - 0.55, UPPER_Y + 0.74, 0.0, 0.18, w.material("stucco", INNER))
+	on.block(a, b, UPPER_Y + 0.74, UPPER_Y + 0.8, -0.03, 0.21, w.material("plain", COPING))
+	var pipe: Material = w.material("plain", Color("e9e7e0"))
+	on.bar(Vector3(a, UPPER_Y + 1.06, 0.09), Vector3(b, UPPER_Y + 1.06, 0.09), 0.024, pipe)
+	var count := maxi(1, roundi((b - a) / 1.7))
+	for k in count + 1:
+		var x := lerpf(a + 0.04, b - 0.04, float(k) / count)
+		on.bar(Vector3(x, UPPER_Y + 0.8, 0.09), Vector3(x, UPPER_Y + 1.06, 0.09), 0.02, pipe)
 
 ## The inside's daylight fill, on at every hour while the student is inside (the gym's way); the
 ## lamps above are the night's.
@@ -1586,7 +1827,8 @@ func _inside_lights(parent: Node3D) -> void:
 	lights.name = LIGHTS_GROUP
 	lights.visible = false
 	parent.add_child(lights)
-	var spots: Array[Vector3] = [Vector3(-152.6, 4.6, CENTRE_Z), Vector3(-152.6, 8.6, CENTRE_Z)]
+	# (the first from out where the front stood, on what faces the camera; the second upstairs)
+	var spots: Array[Vector3] = [Vector3(-160.0, 5.0, CENTRE_Z), Vector3(-152.6, 8.6, CENTRE_Z)]
 	var z := NORTH_ROOMS + 2.0
 	while z < SOUTH_ROOMS:
 		spots.append(Vector3(-147.5, 3.9, z))
@@ -1596,16 +1838,16 @@ func _inside_lights(parent: Node3D) -> void:
 	for at in yard:
 		var lamp := OmniLight3D.new()
 		lamp.light_color = Color("ffe9c8")
-		lamp.light_energy = 0.7
+		lamp.light_energy = 1.0
 		lamp.omni_range = 13.0
 		lamp.omni_attenuation = 1.1
 		lamp.position = at
 		lights.add_child(lamp)
 	for at in spots:
 		var light := OmniLight3D.new()
-		light.light_color = Color("fff1dc")
-		light.light_energy = 0.8
-		light.omni_range = 8.0
+		light.light_color = Color("ffeccf")
+		light.light_energy = 0.9 if at.x < FRONT else 1.5
+		light.omni_range = 14.0 if at.x < FRONT else 9.0
 		light.omni_attenuation = 1.2
 		light.position = at
 		lights.add_child(light)
@@ -1643,264 +1885,396 @@ func _prism(outline: PackedVector2Array, y0: float, y1: float, made: Material) -
 			tool.add_vertex(quad[k])
 	w._mesh(w.commit(tool), Vector3.ZERO, made)
 
-## The stage's outline grown by `grow` (its steps): the curved front, square ends, the theatre.
+## The stage's outline grown by `grow` (its steps): straight in front, rounded at the corners, back to the theatre.
 func _stage_outline(grow: float) -> PackedVector2Array:
-	var r := STAGE_R + grow
-	var half := STAGE_HALF + grow
-	var points := PackedVector2Array()
-	points.append(Vector2(THEATRE_X, CENTRE_Z - half))
-	var segments := 24
-	for i in segments + 1:
-		var z := CENTRE_Z - half + 2.0 * half * i / segments
-		points.append(Vector2(STAGE_CENTRE.x - sqrt(r * r - (z - CENTRE_Z) * (z - CENTRE_Z)), z))
-	points.append(Vector2(THEATRE_X, CENTRE_Z + half))
+	var round_ := STAGE_CORNER + grow
+	var corner := Vector2(STAGE.position.x + STAGE_CORNER, STAGE_HALF - STAGE_CORNER)
+	var points := PackedVector2Array([Vector2(THEATRE_X, CENTRE_Z - STAGE_HALF - grow)])
+	for side in [-1.0, 1.0]:
+		for k in 13:
+			var a: float = (k if side < 0.0 else 12 - k) / 12.0 * PI / 2.0
+			points.append(Vector2(corner.x - sin(a) * round_, CENTRE_Z + side * (corner.y + cos(a) * round_)))
+	points.append(Vector2(THEATRE_X, CENTRE_Z + STAGE_HALF + grow))
 	return points
 
-## The tiles' grey bands and the ring before the stage, a few millimetres proud.
+## The courtyard's pattern: a frame of grey tiles round the open middle, a grey ring in it cut from wedge tiles,
+## leaves fallen from the ivy.
 func _yard_floor() -> void:
-	var grey: Material = w.material("concrete", Color("9c968e"))
-	var y := YARD_Y + 0.006
-	for z in BANDS_Z:
-		var east := STAGE_CENTRE.x - sqrt(pow(STAGE_R + STAGE_TREAD * STAGE_STEPS, 2.0) - pow(z - CENTRE_Z, 2.0))
-		w.box(Vector3(east - BACK - STEP_DOWN, 0.012, 0.3), Vector3((BACK + STEP_DOWN + east) / 2.0, y, z), grey)
-	for x in BANDS_X:
-		w.box(Vector3(0.3, 0.012, SOUTH_WING - NORTH_WING - 2.0 * STEP_DOWN), Vector3(x, y, CENTRE_Z), grey)
-	var segments := 48
-	for i in segments:
-		var a := TAU * (i + 0.5) / segments
-		var length := TAU * RING_R / segments + 0.02
-		w.box(Vector3(0.35, 0.012, length), Vector3(RING.x + cos(a) * RING_R, y + 0.001, RING.y + sin(a) * RING_R), grey, -a)
+	var grey: Material = w.worn("slab", GREY_TILE)
+	var joint: Material = w.material("plain", Color("5f6266"))
+	var y := YARD_Y + 0.005
+	var wide := 0.26
+	for z in [FRAME.position.y, FRAME.end.y]:
+		_block(FRAME.position.x - wide, FRAME.end.x + wide, YARD_Y, y, z - wide, z + wide, grey)
+	for x in [FRAME.position.x, FRAME.end.x]:
+		_block(x - wide, x + wide, YARD_Y, y - 0.001, FRAME.position.y, FRAME.end.y, grey)
+	kit.ground_ring(RING, RING_R - 0.27, RING_R + 0.27, y, grey)
+	for k in 36:
+		var out := Vector2.from_angle(TAU * k / 36.0)
+		kit.strip(PackedVector2Array([RING + out * (RING_R - 0.27), RING + out * (RING_R + 0.27)]), 0.02, y + 0.003, joint)
+	for r in [RING_R - 0.27, RING_R + 0.27]:
+		kit.ground_ring(RING, r - 0.012, r + 0.012, y + 0.003, joint)
+	var random := RandomNumberGenerator.new()
+	random.seed = 7700
+	var leaves: Array[Vector3] = []
+	for k in 90:
+		var side := 1.0 if k % 2 else -1.0
+		var at := Vector2(random.randf_range(-143.5, -113.0), CENTRE_Z + side * (9.2 - absf(random.randfn(0.0, 2.4))))
+		if not _blocked_inside(at.x, at.y, YARD_Y):
+			leaves.append(Vector3(at.x, ground_at(at.x, at.y) + 0.01, at.y))
+	w._litter(leaves, 7701)
 
-## The stage: pale terrazzo, its top and the two steps below it curving round its front, a grey
-## nosing on each edge.
+## The stage (CLOSER VIEW INSIDE DJN.jpg): five steps of pale tiles behind edges of dark pebble wash, rounding its
+## corners, small square lamps let into them; on its floor a dark star in a ring.
 func _stage() -> void:
-	var terrazzo: Material = w.material("concrete", Color("cfcac2"))
+	var edge: Material = w.sectioned("washed", EDGE)
+	var tiles: Material = w.worn("slab", Color("f0dccf"))
+	var dark: Material = w.material("plain", Color("6c6562"))
+	var plate: Material = w.material("plain", Color("b9c0c8"))
 	var rise := (STAGE_Y - YARD_Y) / STAGE_STEPS
 	for k in STAGE_STEPS:
-		# k 0 the stage itself, then the steps outwards.
-		_prism(_stage_outline(STAGE_TREAD * k), YARD_Y - 0.05, STAGE_Y - rise * k, terrazzo)
-	var nosing: Material = w.material("plain", Color("8d8984"))
-	for k in STAGE_STEPS:
-		var outline := _stage_outline(STAGE_TREAD * k)
 		var top := STAGE_Y - rise * k
-		for i in range(1, outline.size() - 2):
-			var a := outline[i]
-			var b := outline[i + 1]
-			var mid := (a + b) / 2.0
-			w.box(Vector3(0.06, 0.04, a.distance_to(b) + 0.01), Vector3(mid.x - 0.02, top - 0.015, mid.y), nosing, atan2(b.x - a.x, b.y - a.y))
+		_prism(_stage_outline(STAGE_TREAD * k), YARD_Y - 0.05, top, edge)
+		_prism(_stage_outline(STAGE_TREAD * k - 0.13), top - 0.02, top + 0.004, tiles)
+	for k in 4:
+		var out := STAGE.position.x - STAGE_TREAD * k
+		for z in [-2.4, 2.4]:
+			var at := Vector3(out, STAGE_Y - rise * (k + 0.5), CENTRE_Z + z + (0.7 if k % 2 else 0.0))
+			_block(at.x - 0.012, at.x, at.y - 0.06, at.y + 0.06, at.z - 0.06, at.z + 0.06, plate)
+			_block(at.x - 0.016, at.x, at.y - 0.03, at.y + 0.03, at.z - 0.03, at.z + 0.03, dark)
+	var middle := Vector2(-106.6, CENTRE_Z)
+	var y := STAGE_Y + 0.008
+	kit.ground_ring(middle, 1.95, 2.1, y, dark)
+	kit.ground_ring(middle, 0.62, 0.72, y, dark)
+	for k in 8:
+		var a := Vector2.from_angle(TAU * k / 8.0)
+		var b := Vector2.from_angle(TAU * (k + 3) / 8.0)
+		kit.strip(PackedVector2Array([middle + a * 2.0, middle + b * 2.0]), 0.09, y + 0.001, dark)
 
-## The theatre's front over the stage: three tall arches of dark glass between grey marbled
-## columns, the ornate door in the middle one, a cornice, the frieze with LAUS DEO SEMPER between
-## 1933 and 1953, and the dark green swags with their tassels.
+## The theatre's front over the stage: three low wide openings with rounded corners, dark glass in them, the
+## grey stone portal of the Center for Kapampangan Studies in the middle one, a maroon curtain behind the
+## south one; grey marbled columns with black Ionic heads; the dentil cornice, and over it the tall frieze with
+## LAUS DEO SEMPER between 1933 and 1953 under garlands hung from rosettes; pale screens up to the roof.
 func _theatre_front() -> void:
-	var x := THEATRE_X
-	var glass: Material = w.material("glass", Color("2a3036"))
+	var on := Kit.new(w, -PI / 2.0, Vector3(THEATRE_X, 0, CENTRE_Z)) # (x south along it from the middle, z out)
+	var cream: Material = w.material("stucco", INNER)
+	var field: Material = w.material("stucco", Color("f8edcf"))
 	var trim: Material = w.material("stucco", TRIM)
-	var marble: Material = w.material("stone", Color("bdbab3"))
-	var dark: Material = w.material("plain", Color("26231f"))
-	var arch_w := 4.2
-	var spring := STAGE_Y + 3.6
-	for z in [CENTRE_Z - 5.0, CENTRE_Z, CENTRE_Z + 5.0]:
-		_block(x - 0.02, x + 0.01, STAGE_Y, spring, z - arch_w / 2.0, z + arch_w / 2.0, glass)
-		var head := _cylinder(arch_w / 2.0, arch_w / 2.0, 0.03, Vector3(x - 0.005, spring, z), glass, 20)
-		head.rotation = Vector3(0, 0, PI / 2.0)
-		# The arch's white surround: jambs and a ring of blocks round its head.
-		for side in [-1.0, 1.0]:
-			_block(x - 0.08, x + 0.01, STAGE_Y, spring, z + side * (arch_w / 2.0), z + side * (arch_w / 2.0 + 0.18), trim)
-		for i in 9:
-			var a := PI * (i + 0.5) / 9.0
-			w.box(Vector3(0.08, 0.2, 0.48), Vector3(x - 0.04, spring + sin(a) * (arch_w / 2.0 + 0.09), z - cos(a) * (arch_w / 2.0 + 0.09)), trim, 0.0, -(PI / 2.0 - a))
-		# Mullions in the glass.
-		for k in [-1.0, 1.0]:
-			_block(x - 0.05, x + 0.01, STAGE_Y, spring + arch_w / 2.0 * 0.8, z + k * arch_w / 6.0 - 0.03, z + k * arch_w / 6.0 + 0.03, dark)
-		_block(x - 0.05, x + 0.01, STAGE_Y + 2.6, STAGE_Y + 2.66, z - arch_w / 2.0, z + arch_w / 2.0, dark)
-	# The ornate door in the middle arch: a grey stone surround with a small pediment, dark leaves.
-	_block(x - 0.12, x + 0.01, STAGE_Y, STAGE_Y + 2.7, CENTRE_Z - 1.15, CENTRE_Z + 1.15, marble)
-	_block(x - 0.14, x + 0.01, STAGE_Y, STAGE_Y + 2.45, CENTRE_Z - 0.85, CENTRE_Z + 0.85, w.material("plain", Color("3b2a22")))
-	_gable(x - 0.16, x + 0.01, CENTRE_Z - 1.3, CENTRE_Z + 1.3, STAGE_Y + 2.7, STAGE_Y + 3.25, marble)
-	# The grey marbled columns between and beside the arches, with dark bases and white capitals.
-	for z in [CENTRE_Z - 7.6, CENTRE_Z - 2.5, CENTRE_Z + 2.5, CENTRE_Z + 7.6]:
-		_cylinder(0.34, 0.34, 0.35, Vector3(x - 0.4, STAGE_Y + 0.175, z), dark, 14)
-		_cylinder(0.25, 0.27, 5.0, Vector3(x - 0.4, STAGE_Y + 0.35 + 2.5, z), marble, 14)
-		_block(x - 0.75, x - 0.05, STAGE_Y + 5.35, STAGE_Y + 5.55, z - 0.35, z + 0.35, trim)
-	# The cornice over the arches and the frieze.
-	_block(x - 0.45, x + 0.01, STAGE_Y + 5.55, STAGE_Y + 5.85, STAGE.position.y - 0.3, STAGE.end.y + 0.3, trim)
-	_block(x - 0.3, x + 0.01, STAGE_Y + 5.85, STAGE_Y + 6.0, STAGE.position.y - 0.2, STAGE.end.y + 0.2, trim)
-	_block(x - 0.08, x + 0.01, STAGE_Y + 6.0, STAGE_Y + 8.9, STAGE.position.y - 0.6, STAGE.end.y + 0.6, w.material("stucco", Color("f1e9cf")))
-	_block(x - 0.35, x + 0.01, STAGE_Y + 8.9, STAGE_Y + 9.2, STAGE.position.y - 0.7, STAGE.end.y + 0.7, trim)
-	var ink := Color("2b2620")
-	_west_label("LAUS DEO SEMPER", Vector3(x - 0.1, STAGE_Y + 6.9, CENTRE_Z), 6.4, 0.75, ink)
-	_west_label("1933", Vector3(x - 0.1, STAGE_Y + 6.75, CENTRE_Z - 6.2), 1.6, 0.6, ink)
-	_west_label("1953", Vector3(x - 0.1, STAGE_Y + 6.75, CENTRE_Z + 6.2), 1.6, 0.6, ink)
-	# The swags: dark green rope hanging in festoons along the frieze's top, a tassel at each knot.
-	var rope := Color("2f4d34")
-	var knots: Array[float] = [CENTRE_Z - 7.6, CENTRE_Z - 3.8, CENTRE_Z, CENTRE_Z + 3.8, CENTRE_Z + 7.6]
-	var top := STAGE_Y + 8.6
-	for i in knots.size() - 1:
-		var z0: float = knots[i]
-		var z1: float = knots[i + 1]
-		var previous := Vector3(x - 0.14, top, z0)
-		for k in range(1, 9):
-			var t := k / 8.0
-			var at := Vector3(x - 0.14, top - 0.75 * 4.0 * t * (1.0 - t), lerpf(z0, z1, t))
-			w.rod(previous, at, 0.06, rope)
-			previous = at
-	for z in knots:
-		w.rod(Vector3(x - 0.14, top, z), Vector3(x - 0.14, top - 1.1, z), 0.07, rope)
-		w.box(Vector3(0.14, 0.3, 0.14), Vector3(x - 0.14, top - 1.25, z), w.material("plain", rope))
+	var plain: Material = w.material("plain", TRIM)
+	var shade: Material = w.material("plain", TRIM.darkened(0.2))
+	var black: Material = w.material("plain", Color("1b1c1e"))
+	var glass: Material = w.material("glass", Color("272d33"))
+	var marble: Material = w.material("marble", Color("cfcfcc"))
+	var wide := 9.1
+	var head := STAGE_Y + 3.75
+	var openings := [Vector2(-7.55, -3.35), Vector2(-2.45, 2.45), Vector2(3.35, 7.55)]
+	for pier in [Vector2(-wide, -7.55), Vector2(-3.35, -2.45), Vector2(2.45, 3.35), Vector2(7.55, wide)]:
+		on.block(pier.x, pier.y, YARD_Y, head, 0.0, 0.35, cream)
+	for bay in openings:
+		on.arch(bay.x, bay.y, STAGE_Y + 2.45, head, 0.8, 1.15, 0.0, 0.35, cream)
+		on.block(bay.x, bay.y, STAGE_Y, STAGE_Y + 3.35, 0.0, 0.03, glass)
+		var panes := roundi((bay.y - bay.x) / 1.05)
+		for k in range(1, panes):
+			var x := lerpf(bay.x, bay.y, float(k) / panes)
+			on.block(x - 0.025, x + 0.025, STAGE_Y, STAGE_Y + 3.3, 0.0, 0.07, black)
+		on.block(bay.x, bay.y, STAGE_Y + 2.12, STAGE_Y + 2.18, 0.0, 0.07, black)
+		on.block(bay.x, bay.y, STAGE_Y, STAGE_Y + 0.1, 0.0, 0.08, black)
+	# The curtain, in folds.
+	for k in 16:
+		var x := 3.5 + k * 0.245
+		on.block(x, x + 0.245, STAGE_Y + 0.1, STAGE_Y + 2.12, 0.03, 0.045 + 0.012 * (k % 2), w.material("plain", Color("431619") if k % 2 else Color("511d20")))
+	_portal(on)
+	for x in [-7.98, -2.9, 2.9, 7.98]:
+		var foot := Vector3(x, STAGE_Y, 0.5)
+		on.piece(Vector3(0.64, 0.1, 0.5), foot + Vector3(0, 0.05, 0), black)
+		var base: Array[Vector3] = [Vector3(0.1, 0.3, 0), Vector3(0.17, 0.31, 0), Vector3(0.22, 0.26, 0), Vector3(0.28, 0.27, 0), Vector3(0.32, 0.235, 0)]
+		on.turned(foot, base, black, 0, 16)
+		var shaft: Array[Vector3] = [Vector3(0.32, 0.235, 0), Vector3(1.6, 0.23, 0), Vector3(3.4, 0.2, 0)]
+		on.turned(foot, shaft, marble, 0, 16)
+		on.ionic_head(Vector3(x, head, 0.5), 0.44, 0.4, black, 0.0, Color("4a4c50"))
+	# The entablature: a plain band between two mouldings, dentils under the cornice, the frieze.
+	var out := 0.6
+	on.block(-wide, wide, head, 9.12, 0.0, out, cream)
+	on.mouldings(-wide, wide, [[head, head + 0.2, out + 0.05, trim], [head + 0.2, head + 0.27, out + 0.1, plain], [5.78, 5.83, out + 0.04, plain],
+		[6.06, 6.13, out + 0.06, plain], [6.13, 6.3, out + 0.07, shade], [6.3, 6.37, out + 0.26, plain], [6.37, 6.54, out + 0.36, trim], [6.54, 6.62, out + 0.46, plain],
+		[6.62, 9.12, out + 0.02, field], [9.12, 9.2, out + 0.08, plain], [9.2, 9.36, out + 0.18, trim], [9.36, 9.46, out + 0.28, plain]], Vector2.ONE)
+	on.dentils(-wide, wide, 6.3, Vector3(0.1, 0.15, out + 0.2), 0.2, plain)
+	for k in 14:
+		if k % 3 != 1:
+			w.streak(on.frame * Vector3(-wide + 0.7 + k * 1.35, 9.12, out + 0.02), 1.0, Vector3.LEFT, [0.9, 0.5, 0.7][k % 3])
+	var ink: Material = w.material("plain", Color("3a2a20"))
+	var face := Kit.new(w, -PI / 2.0, Vector3(THEATRE_X - out - 0.02, 0, CENTRE_Z))
+	face.letters("Laus Deo Semper", 0.0, 7.2, 0.66, 0.035, ink)
+	face.letters("1933", -6.5, 7.1, 0.6, 0.035, ink)
+	face.letters("1953", 6.5, 7.1, 0.6, 0.035, ink)
+	var leaves: Array[Color] = [Color("333a30"), Color("434b3c")]
+	var knots: Array[float] = [-8.75, -3.75, 3.75, 8.75]
+	for i in 3:
+		face.garland(Vector3(knots[i], 8.8, 0.1), Vector3(knots[i + 1], 8.8, 0.1), 0.62, 0.105, leaves)
+	var facing := Basis(Vector3.RIGHT, PI / 2.0)
+	for x in knots:
+		var y := 8.62
+		while y > 7.55:
+			face.rod(Vector3(x, y, 0.08), Vector3(x, y - 0.2, 0.08), 0.1, leaves[roundi(y * 7.0) % 2])
+			y -= 0.15
+		face.cylinder(0.05, 0.22, Vector3(x, 7.4, 0.08), w.material("plain", leaves[0]), 6, 0.1)
+		face.cylinder(0.19, 0.12, Vector3(x, 8.8, 0.06), w.material("plain", leaves[0]), 14, -1.0, facing)
+		face.cylinder(0.11, 0.16, Vector3(x, 8.8, 0.06), w.material("plain", leaves[1].lightened(0.12)), 10, -1.0, facing)
+	# The screens over it.
+	on.block(-wide, wide, 9.46, 11.75, 0.0, 0.12, w.material("plain", Color("d9dcd8")))
+	for k in 12:
+		var x := lerpf(-wide, wide, (k + 0.5) / 12.0)
+		for row in [Vector2(9.56, 10.55), Vector2(10.65, 11.65)]:
+			on.block(x - 0.69, x + 0.69, row.x, row.y, 0.12, 0.13, w.material("glass", Color("c9d8dd") if (k + roundi(row.x)) % 3 else Color("b4c8d0")))
+	for x in [-4.9, 4.9]:
+		on.omni(Vector3(x, STAGE_Y + 2.7, 2.9), 1.8, 8.0)
 
-## The galleries along the north and south wings on both floors: square white posts at the
-## courtyard edge, the upper floor's slab with its low parapet and iron rail, the white
-## corrugated roofs sloping down to the courtyard, and on the rooms' walls teal doors, windows and
-## breeze-block panels.
-func _galleries() -> void:
-	var white: Material = w.material("stucco", Color("f2eee3"))
-	var slab: Material = w.material("stucco", Color("ece6d6"))
-	var red: Material = w.material("floor", Color("d8836a"))
-	var sheet: Material = w.material("ribbed", Color("e6e5df"))
-	var iron := Color("2a2b2c")
-	var teal: Material = w.material("plain", Color("2f7d7b"))
-	var breeze: Material = w.material("stucco", Color("eee6cf"))
-	var hole: Material = w.material("plain", Color("4b4237"))
-	var building: Node3D = w.root
+## The portal of the Center for Kapampangan Studies: an arch of speckled grey stones round lit glass doors, its
+## name on a dark board.
+func _portal(on: Kit) -> void:
+	var stones: Array[Material] = [w.material("marble", Color("aeb2b6")), w.material("marble", Color("8f959b")), w.material("marble", Color("c4c6c6"))]
+	var black: Material = w.material("plain", Color("17181a"))
+	var spring := STAGE_Y + 1.75
 	for side in [-1.0, 1.0]:
-		# side -1: the north gallery (rooms at NORTH_ROOMS, edge at NORTH_WING); 1: the south.
-		var rooms: float = NORTH_ROOMS if side < 0.0 else SOUTH_ROOMS
-		var edge: float = NORTH_WING if side < 0.0 else SOUTH_WING
-		var inward: float = -side # from the rooms towards the courtyard
+		for k in 7:
+			on.block(side * 0.98, side * (1.36 if k % 2 else 1.42), STAGE_Y + k * 0.25, STAGE_Y + k * 0.25 + 0.24, 0.0, 0.3, stones[(k + (1 if side > 0.0 else 0)) % 3])
+	for k in 11: # (wedge stones round the head)
+		var a0 := PI * k / 11.0 + 0.012
+		var a1 := PI * (k + 1) / 11.0 - 0.012
+		var far := 1.46 if k == 5 else 1.38
+		on.prism(PackedVector2Array([Vector2(cos(a0) * 0.98, sin(a0) * 0.86), Vector2(cos(a0) * far, sin(a0) * (far - 0.12)), Vector2(cos(a1) * far, sin(a1) * (far - 0.12)), Vector2(cos(a1) * 0.98, sin(a1) * 0.86)]), 0.3, Vector3(0, spring, 0.15), stones[k % 3])
+	on.block(-0.98, 0.98, STAGE_Y, STAGE_Y + 2.6, 0.0, 0.05, black)
+	var lit: Material = w.glow(Color("a9cfc9"), 0.16, 0.85)
+	for side in [-1.0, 1.0]:
+		on.block(side * 0.05, side * 0.86, STAGE_Y + 0.12, STAGE_Y + 1.62, 0.05, 0.07, lit)
+		on.block(side * 0.12, side * 0.14, STAGE_Y + 0.7, STAGE_Y + 1.15, 0.07, 0.11, w.material("plain", Color("c9ccca")))
+		for k in 3: # (shelves inside)
+			on.block(side * 0.2, side * 0.8, STAGE_Y + 0.35 + k * 0.4, STAGE_Y + 0.42 + k * 0.4, 0.07, 0.075, w.material("plain", Color("56736f")))
+	on.block(-1.2, 1.2, spring + 0.02, spring + 0.34, 0.28, 0.34, black)
+	_west_label("CENTER FOR KAPAMPANGAN STUDIES", Vector3(THEATRE_X - 0.36, spring + 0.18, CENTRE_Z), 2.3, 0.24, Color("eceae2"))
+
+## The galleries along the north and south wings on both floors ("...152900.jpg", "...152902.jpg", CLOSER VIEW):
+## square cream posts below; above, the parapet, slim white posts, and a deep hood of white ribbed sheets over a dark
+## eave; the rooms' walls behind them.
+func _galleries() -> void:
+	var cream: Material = w.material("stucco", INNER)
+	var maroon: Material = w.material("plain", MAROON)
+	var pipe := Color("ece9e0")
+	var hood: Material = w.sectioned("ribbed", Color("fbfaf4"))
+	var dark: Material = w.material("plain", Color("23272c"))
+	for i in 2:
+		var north := i == 0
+		var inward := 1.0 if north else -1.0 # from the rooms towards the courtyard
+		var rooms: float = NORTH_ROOMS + OFF_WALL if north else SOUTH_ROOMS - OFF_WALL
+		var edge: float = NORTH_WING if north else SOUTH_WING
 		var post_z := edge - inward * 0.15
-		var x1 := THEATRE_X
 		for post in gallery_posts():
-			_block(post - 0.13, post + 0.13, FLOOR_Y, UPPER_Y - 0.5, post_z - 0.13, post_z + 0.13, white)
-		# The upper floor, in its fade group: slab (red tiles on top, white beneath), its edge beam,
-		# the low parapet with the iron rail along it (open at the stair's landing), the posts.
-		w._flush()
-		w.root = _group(building, UPPER_N if side < 0.0 else UPPER_S)
-		_block(CORRIDOR, x1, UPPER_Y - 0.32, UPPER_Y - 0.01, rooms, edge, slab)
-		_block(CORRIDOR, x1, UPPER_Y - 0.01, UPPER_Y, rooms, edge, red)
-		_block(BACK, x1, UPPER_Y - 0.5, UPPER_Y, edge - inward * 0.02, edge + inward * 0.12, white)
-		var landing: Rect2 = LANDINGS[0] if side < 0.0 else LANDINGS[1]
-		for run in [Vector2(BACK, landing.position.x), Vector2(landing.end.x, x1)]:
-			_block(run.x, run.y, UPPER_Y, UPPER_Y + 0.75, edge - inward * 0.14, edge + inward * 0.02, white)
-			w.rod(Vector3(run.x, UPPER_Y + 1.05, edge - inward * 0.06), Vector3(run.y, UPPER_Y + 1.05, edge - inward * 0.06), 0.03, iron)
-			var x: float = run.x + 0.3
-			while x < run.y - 0.1:
-				w.rod(Vector3(x, UPPER_Y + 0.75, edge - inward * 0.06), Vector3(x, UPPER_Y + 1.05, edge - inward * 0.06), 0.015, iron)
-				x += 0.6
-		for post in gallery_posts():
-			_block(post - 0.1, post + 0.1, UPPER_Y + 0.75, 8.7, post_z - 0.1, post_z + 0.1, white)
-		# The roof over the upper gallery, in its own: white corrugated sheet from the rooms' wall
-		# down past the edge.
-		w._flush()
-		w.root = _group(building, ROOF_N if side < 0.0 else ROOF_S)
-		var reach := absf(edge - rooms) + 0.9
-		var drop := 1.0
-		var tilt := atan2(drop, reach)
-		w.box(Vector3(x1 - BACK + 0.4, 0.08, reach / cos(tilt) + 0.1), Vector3((BACK + x1) / 2.0, 9.25 - drop / 2.0, rooms + inward * reach / 2.0), sheet, 0.0, -inward * tilt)
-		_block(BACK - 0.2, x1, 8.55, 8.75, edge + inward * 0.85, edge + inward * 0.95, white)
-		w._flush()
-		w.root = building
-		# The rooms' wall: on each floor, every other bay a teal door, a window and a breeze-block panel.
-		var normal := Vector3(0, 0, inward)
-		var face := rooms + inward * 0.005
-		var bay := CORRIDOR + 2.2
-		while bay < x1 - 1.2:
-			for floor_y in [FLOOR_Y, UPPER_Y]:
-				if floor_y == FLOOR_Y and bay > PASSAGE.x - 1.6 and bay < PASSAGE.y + 1.6:
-					continue
-				_block(bay - 0.5, bay + 0.5, floor_y, floor_y + 2.15, face, face + inward * 0.04, teal)
-				_block(bay - 0.6, bay + 0.6, floor_y + 2.15, floor_y + 2.25, face, face + inward * 0.06, white)
-				_window(Vector3(bay + 1.45, floor_y + 1.6, rooms), 1.0, 1.1, normal, false, 1, TRIM)
-				_block(bay - 1.55, bay - 0.85, floor_y + 1.2, floor_y + 2.1, face, face + inward * 0.03, breeze)
-				for i in 3:
-					for j in 3:
-						var hx := bay - 1.43 + i * 0.22
-						var hy: float = floor_y + 1.33 + j * 0.28
-						_block(hx - 0.06, hx + 0.06, hy - 0.08, hy + 0.08, face + inward * 0.03, face + inward * 0.035, hole)
-			bay += POST_STEP * 2.0
-	# The upper corridor along the front block's back over the arcade: its parapet and rail.
-	_block(BACK - 0.14, BACK + 0.02, UPPER_Y, UPPER_Y + 0.75, NORTH_WING, SOUTH_WING, white)
-	w.rod(Vector3(BACK - 0.06, UPPER_Y + 1.05, NORTH_WING), Vector3(BACK - 0.06, UPPER_Y + 1.05, SOUTH_WING), 0.03, iron)
+			_block(post - 0.14, post + 0.14, FLOOR_Y, UPPER_Y - 0.5, post_z - 0.14, post_z + 0.14, cream)
+			_block(post - 0.16, post + 0.16, FLOOR_Y, FLOOR_Y + 0.18, post_z - 0.16, post_z + 0.16, maroon)
+		_rooms_wall(i, FLOOR_Y)
+		_rooms_wall(i, UPPER_Y)
+		kit.grouped([UPPER_N, UPPER_S][i], func() -> void:
+			_block(BACK, THEATRE_X, UPPER_Y - 0.32, UPPER_Y - 0.03, rooms, edge, w.sectioned("stucco", INNER))
+			_block(BACK, THEATRE_X, UPPER_Y - 0.03, UPPER_Y, rooms, edge, w.worn("cotto"))
+			_block(BACK, THEATRE_X, UPPER_Y - 0.55, UPPER_Y - 0.02, edge - inward * 0.14, edge + inward * 0.04, cream)
+			# (the frame's x runs west on the north side, east on the south one)
+			var on := Kit.new(w, PI if north else 0.0, Vector3(0, 0, edge + inward * 0.04))
+			var flip := -1.0 if north else 1.0
+			var landing: Rect2 = LANDINGS[i]
+			for run in [Vector2(BACK, landing.position.x), Vector2(landing.end.x, THEATRE_X)]:
+				_parapet(on, minf(run.x * flip, run.y * flip), maxf(run.x * flip, run.y * flip))
+			for post in gallery_posts():
+				w.rod(Vector3(post, UPPER_Y + 0.8, post_z), Vector3(post, 8.4, post_z), 0.07, pipe))
+		kit.grouped([ROOF_N, ROOF_S][i], func() -> void:
+			var along := _west((BACK + THEATRE_X) / 2.0)
+			var section := PackedVector2Array()
+			for p: Vector2 in [Vector2(0.0, 8.5), Vector2(0.0, 10.28), Vector2(2.35, 10.12), Vector2(4.05, 8.62), Vector2(4.05, 8.5)]:
+				section.append(Vector2(rooms + inward * p.x, p.y))
+			along.prism(section, THEATRE_X - BACK, Vector3.ZERO, hood)
+			_block(BACK, THEATRE_X, 8.28, 8.49, rooms + inward * 3.93, rooms + inward * 4.03, dark)
+			_block(BACK, THEATRE_X, 8.42, 8.48, rooms, rooms + inward * 3.93, w.material("plain", Color("c9c6bf"))))
+
+## One gallery's wall of rooms on one floor (`i` 0 the north wing's, 1 the south's): dark teal doors in white frames
+## with their numbers, high dark windows between them; upstairs the toilets under a panel of breeze blocks,
+## downstairs a grilled window and a notice board by turns; a fire cabinet; the skirting.
+func _rooms_wall(i: int, y: float) -> void:
+	var on := _south(NORTH_ROOMS) if i == 0 else _north(SOUTH_ROOMS - OFF_WALL)
+	var flip := 1.0 if i == 0 else -1.0
+	var ground := y < UPPER_Y - 1.0
+	var white: Material = w.material("plain", Color("eeeae0"))
+	var teal: Material = w.material("plain", TEAL)
+	var deep: Material = w.material("plain", TEAL.darkened(0.35))
+	var glass: Material = w.material("glass", Color("3d444c"))
+	var frame: Material = w.material("plain", Color("2a2622"))
+	var plate: Material = w.material("plain", Color("35383c"))
+	var spans := [Vector2(BACK, THEATRE_X)] if not (i == 0 and ground) else [Vector2(BACK, PASSAGE.x), Vector2(PASSAGE.y, THEATRE_X)]
+	for span in spans:
+		on.block(minf(span.x * flip, span.y * flip), maxf(span.x * flip, span.y * flip), y, y + 0.16, 0.0, 0.03, w.material("plain", MAROON))
+	var door := func(x: float) -> void:
+		on.block(x - 0.55, x + 0.55, y, y + 2.24, 0.0, 0.035, white)
+		on.block(x - 0.47, x + 0.47, y, y + 2.16, 0.0, 0.05, teal)
+		on.block(x - 0.47, x + 0.47, y + 1.98, y + 2.0, 0.0, 0.054, deep)
+		on.block(x - 0.38, x + 0.38, y + 0.08, y + 0.3, 0.0, 0.056, w.material("plain", Color("8d9496")))
+		on.block(x + 0.34, x + 0.4, y + 1.0, y + 1.06, 0.0, 0.1, white)
+	var bay := 0
+	var at := -142.9
+	while at < THEATRE_X - 1.2:
+		var x := at * flip
+		if i == 0 and ground and at > PASSAGE.x - 5.0:
+			break
+		if not ground and bay == 2: # (the toilets)
+			for off in [-0.75, 0.75]:
+				door.call(x + off)
+				on.block(x + off - 0.3, x + off + 0.3, y + 2.3, y + 2.48, 0.0, 0.03, plate)
+			var words: Label3D = w.panel("MEN", on.frame * Vector3(x - 0.75, y + 2.39, 0.04), 0.5, 0.15, Color("f0eee6"))
+			var other: Label3D = w.panel("WOMEN", on.frame * Vector3(x + 0.75, y + 2.39, 0.04), 0.55, 0.15, Color("f0eee6"))
+			for label in [words, other]:
+				label.rotation.y = on.turn
+				label.double_sided = false
+			on.block(x - 1.6, x + 1.6, y + 2.55, y + 3.05, 0.0, 0.05, w.material("stucco", Color("f1e7cd")))
+			for k in 13:
+				for row in 2:
+					on.cylinder(0.105, 0.012, Vector3(x - 1.5 + k * 0.25, y + 2.68 + row * 0.24, 0.05), frame, 4, -1.0, Basis(Vector3.RIGHT, PI / 2.0))
+		else:
+			door.call(x)
+			on.block(x - 0.24, x + 0.24, y + 2.32, y + 2.46, 0.0, 0.03, plate)
+		var mid := x + 3.4 * flip
+		if at + 5.2 < THEATRE_X:
+			if ground and bay % 2 == 1: # a notice board in a wood frame
+				on.block(mid - 0.95, mid + 0.95, y + 0.95, y + 2.15, 0.0, 0.05, w.material("plain", Color("5b3322")))
+				on.block(mid - 0.87, mid + 0.87, y + 1.03, y + 2.07, 0.0, 0.055, w.material("plain", Color("2f5f4a")))
+				for k in 7:
+					var px := mid - 0.72 + (k % 4) * 0.45
+					var py := y + 1.12 + (k / 4) * 0.47
+					on.block(px - 0.14, px + 0.14, py, py + 0.36, 0.0, 0.06, w.material("plain", [Color("efece2"), Color("e8d9a0"), Color("d9e3ea"), Color("f0c9b0")][k % 4]))
+			elif ground: # a window behind a white diagonal grille
+				on.block(mid - 0.8, mid + 0.8, y + 0.95, y + 2.35, 0.0, 0.05, frame)
+				on.block(mid - 0.74, mid + 0.74, y + 1.01, y + 2.29, 0.0, 0.055, glass)
+				for k in 8:
+					on.block(mid - 0.72 + k * 0.205 - 0.01, mid - 0.72 + k * 0.205 + 0.01, y + 1.0, y + 2.3, 0.0, 0.075, white)
+				for h in [1.3, 1.65, 2.0]:
+					on.block(mid - 0.74, mid + 0.74, y + h - 0.01, y + h + 0.01, 0.0, 0.075, white)
+			else: # the classrooms' high windows
+				on.block(mid - 1.75, mid + 1.75, y + 1.62, y + 2.36, 0.0, 0.045, frame)
+				for k in 6:
+					on.block(mid - 1.69 + k * 0.57, mid - 1.17 + k * 0.57, y + 1.68, y + 2.3, 0.0, 0.05, _lit_glass() if (k + bay) % 7 == 0 else glass)
+				on.block(mid - 1.8, mid + 1.8, y + 1.56, y + 1.62, 0.0, 0.09, white)
+			if bay == 1:
+				on.block(x + 1.15 - 0.2, x + 1.15 + 0.2, y + 0.8, y + 1.45, 0.0, 0.16, w.material("plain", Color("a3262a")))
+				on.block(x + 1.15 - 0.15, x + 1.15 + 0.15, y + 0.86, y + 1.39, 0.0, 0.165, glass)
+		bay += 1
+		at += 6.8
 
 ## The passage from the Student Center's courtyard gate: the ramp up through the north wing, red
-## tiles, an iron handrail along its east wall.
+## tiles, a steel handrail along its east wall.
 func _passage() -> void:
-	var red: Material = w.material("floor", Color("d8836a"))
+	var tiles: Material = w.worn("cotto")
 	var length := NORTH_ROOMS - NORTH
 	var rise := FLOOR_Y - ARCADE_FLOOR
 	var tilt := atan2(rise, length)
 	var width := PASSAGE.y - PASSAGE.x
 	var mid := (PASSAGE.x + PASSAGE.y) / 2.0
-	w.box(Vector3(width, 0.3, length / cos(tilt)), Vector3(mid, (ARCADE_FLOOR + FLOOR_Y) / 2.0 - 0.15, (NORTH + NORTH_ROOMS) / 2.0), red, 0.0, -tilt)
-	_block(PASSAGE.x, PASSAGE.y, ARCADE_FLOOR - 0.3, ARCADE_FLOOR, GATE_PASSAGE.position.y, NORTH, red)
+	w.box(Vector3(width, 0.3, length / cos(tilt)), Vector3(mid, (ARCADE_FLOOR + FLOOR_Y) / 2.0 - 0.15, (NORTH + NORTH_ROOMS) / 2.0), tiles, 0.0, -tilt)
+	_block(PASSAGE.x, PASSAGE.y, ARCADE_FLOOR - 0.3, ARCADE_FLOOR, GATE_PASSAGE.position.y, NORTH, tiles)
+	kit.prism(PackedVector2Array([Vector2(NORTH, ARCADE_FLOOR), Vector2(NORTH_ROOMS, FLOOR_Y), Vector2(NORTH_ROOMS, FLOOR_Y + 0.16), Vector2(NORTH, ARCADE_FLOOR + 0.16)]), 0.03, Vector3(PASSAGE.y - 0.015, 0, 0), w.material("plain", MAROON), -PI / 2.0)
+	var steel: Material = w.material("plain", Color("b3b7b8"))
 	var rail_x := PASSAGE.y - 0.12
-	var iron := Color("2a2b2c")
-	w.rod(Vector3(rail_x, ARCADE_FLOOR + 0.9, NORTH + 0.3), Vector3(rail_x, FLOOR_Y + 0.9, NORTH_ROOMS - 0.2), 0.03, iron)
-	for t in [0.05, 0.5, 0.95]:
+	for h in [0.6, 0.92]:
+		kit.bar(Vector3(rail_x, ARCADE_FLOOR + h, NORTH + 0.3), Vector3(rail_x, FLOOR_Y + h, NORTH_ROOMS - 0.2), 0.024, steel)
+	for t in [0.04, 0.35, 0.65, 0.96]:
 		var z := lerpf(NORTH + 0.3, NORTH_ROOMS - 0.2, t)
 		var y := lerpf(ARCADE_FLOOR, FLOOR_Y, (z - NORTH) / length)
-		w.rod(Vector3(rail_x, y + 0.9, z), Vector3(rail_x + 0.1, y + 0.9, z), 0.02, iron)
+		kit.bar(Vector3(rail_x, y, z), Vector3(rail_x, y + 0.92, z), 0.02, steel)
 
-## The lattice masts from the tiles up to the glass roof: four corner tubes, a zigzag of braces on
-## each face, and vines climbing them.
+## The lattice masts along both sides of the courtyard, up to the glass roof, joined along the top by a truss; ivy
+## wound up them on woody stems and hanging from the trusses in curtains; at their feet a stone box of ti plants.
 func _masts() -> void:
-	var steel := Color("6d7377")
-	var colours: Array[Color] = [Color("27412a"), Color("2f5331"), Color("3e6a3b"), Color("557f45"), Color("6e9552")]
-	var seed_value := 4100
-	for mast in MASTS:
-		var h := 0.2
+	var steel: Material = w.material("plain", Color("a3a8a8"))
+	var top := GLASS_Y - 0.5
+	var stems := SurfaceTool.new()
+	stems.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var random := RandomNumberGenerator.new()
+	random.seed = 7800
+	var curtains := []
+	var pads := []
+	var ti := []
+	var straps := []
+	for i in MASTS.size():
+		var mast := MASTS[i]
+		var h := 0.19
 		var corners: Array[Vector2] = [Vector2(-h, -h), Vector2(h, -h), Vector2(h, h), Vector2(-h, h)]
 		for c in corners:
-			w.rod(Vector3(mast.x + c.x, YARD_Y, mast.y + c.y), Vector3(mast.x + c.x, GLASS_Y - 0.6, mast.y + c.y), 0.035, steel)
-		var y := YARD_Y + 0.3
-		var k := 0
-		while y < GLASS_Y - 1.4:
-			for i in 4:
-				var a: Vector2 = corners[i]
-				var b: Vector2 = corners[(i + 1) % 4]
-				var lo: Vector2 = a if k % 2 == 0 else b
-				var hi: Vector2 = b if k % 2 == 0 else a
-				w.rod(Vector3(mast.x + lo.x, y, mast.y + lo.y), Vector3(mast.x + hi.x, y + 0.8, mast.y + hi.y), 0.018, steel)
-			y += 0.8
-			k += 1
-		_block(mast.x - 0.32, mast.x + 0.32, YARD_Y, YARD_Y + 0.2, mast.y - 0.32, mast.y + 0.32, w.material("concrete", Color("a9a49c")))
-		# The vines: narrow leaf cards up the mast, more of them higher up.
-		var random := RandomNumberGenerator.new()
-		random.seed = seed_value
-		var vine: Material = w._leaf_material(seed_value, Vector3(mast.x, 7.0, mast.y), colours, true)
-		var card: ArrayMesh = w._cards(0.9, 2.4, -1.2, 2)
-		var vy := YARD_Y + 2.2
-		while vy < GLASS_Y - 0.6:
-			var leaf: MeshInstance3D = w._mesh(card, Vector3(mast.x + random.randf_range(-0.25, 0.25), vy, mast.y + random.randf_range(-0.25, 0.25)), vine, random.randf() * PI)
-			leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-			vy += random.randf_range(0.9, 1.5)
-		seed_value += 7
+			kit.bar(Vector3(mast.x + c.x, YARD_Y, mast.y + c.y), Vector3(mast.x + c.x, top, mast.y + c.y), 0.028, steel)
+		for k in 13:
+			var y := YARD_Y + 0.4 + k * 0.82
+			for side in 4:
+				var a := corners[side]
+				var b := corners[(side + 1) % 4]
+				kit.bar(Vector3(mast.x + a.x, y, mast.y + a.y), Vector3(mast.x + b.x, y + (0.7 if k % 2 == 0 else -0.0), mast.y + b.y), 0.014, steel)
+		_block(mast.x - 0.42, mast.x + 0.42, YARD_Y, YARD_Y + 0.28, mast.y - 0.42, mast.y + 0.42, w.worn("washed", EDGE))
+		for k in 3:
+			var foot := Vector3(mast.x + random.randf_range(-0.25, 0.25), YARD_Y + 0.26, mast.y + random.randf_range(-0.25, 0.25))
+			(ti if k == 0 else straps).append([foot, random.randf_range(0.7, 1.0)])
+		for k in 2:
+			var points: Array[Vector3] = []
+			var radii: Array[float] = []
+			for step in 8:
+				var a := step * 1.1 + k * PI
+				points.append(Vector3(mast.x + cos(a) * 0.22, YARD_Y + 0.2 + step * 1.25, mast.y + sin(a) * 0.22))
+				radii.append(lerpf(0.055, 0.02, step / 7.0))
+			w._limb(stems, points, radii, 5)
+		curtains.append([Vector3(mast.x - 0.3, top, mast.y), Vector3(mast.x + 0.3, top, mast.y), 5.5, 9.2])
+		pads.append([Vector3(mast.x, 8.0, mast.y), 1.0])
+		if i % 3 < 2:
+			var next := MASTS[i + 1]
+			for y in [top, top - 0.55]:
+				for z in [-h, h]:
+					kit.bar(Vector3(mast.x, y, mast.y + z), Vector3(next.x, y, next.y + z), 0.024, steel)
+			for k in 11:
+				var x0 := lerpf(mast.x, next.x, k / 11.0)
+				var x1 := lerpf(mast.x, next.x, (k + 1) / 11.0)
+				kit.bar(Vector3(x0, top - (0.55 if k % 2 else 0.0), mast.y), Vector3(x1, top - (0.0 if k % 2 else 0.55), mast.y), 0.016, steel)
+			curtains.append([Vector3(mast.x + 0.4, top - 0.1, mast.y), Vector3(next.x - 0.4, top - 0.1, next.y), 0.9, 4.4])
+			for k in 2:
+				pads.append([Vector3(lerpf(mast.x, next.x, 0.3 + 0.4 * k), top - 1.2, mast.y), 1.3])
+	w._mesh(w.commit(stems), Vector3.ZERO, w.material("bark"))
+	kit.ivy(curtains, 7801)
+	w._shade_layers(pads, Kit.IVY_GREENS, random)
+	w._strap_bed(ti, 0.9, 1.05, 7802, Kit.TI_REDS)
+	w._strap_bed(straps, 1.0, 0.9, 7803)
 
-## The trees in their round planters by the lobby's arcade, the bins and the potted plants.
+## What stands along the courtyard's sides: the trees' round planters (the trees are their own fade groups), the
+## bins, and the potted plants on the steps and by the theatre's columns.
 func _yard_props() -> void:
-	var planter: Material = w.material("concrete", Color("8f8a83"))
-	var seed_value := 4300
+	var stone: Material = w.worn("washed", EDGE)
+	var cover: Array[Vector3] = []
 	for at in TREES:
-		_cylinder(PLANTER_R, PLANTER_R, 0.5, Vector3(at.x, YARD_Y + 0.25, at.y), planter, 20)
-		_cylinder(PLANTER_R - 0.12, PLANTER_R - 0.12, 0.02, Vector3(at.x, YARD_Y + 0.5, at.y), w.material("dirt", Color("5b4636")), 20)
-		w._tree(Vector3(at.x, YARD_Y + 0.5, at.y), 7.2, seed_value)
-		w._shrub(Vector3(at.x + 0.5, YARD_Y + 0.5, at.y - 0.3), 0.7, seed_value + 1)
-		seed_value += 11
-	var colours: Array[Color] = [Color("2f6b3c"), Color("2e4f8f"), Color("d9b52f")]
+		kit.cylinder(PLANTER_R, 0.5, Vector3(at.x, YARD_Y + 0.25, at.y), stone, 24)
+		kit.cylinder(PLANTER_R - 0.16, 0.02, Vector3(at.x, YARD_Y + 0.5, at.y), w.material("dirt", Color("5b4636")), 24)
+		cover.append_array(Kit.scatter(Rect2(at - Vector2.ONE * PLANTER_R, Vector2.ONE * PLANTER_R * 2.0), YARD_Y + 0.5, 0.3, 7810, func(p: Vector2) -> bool: return p.distance_to(at) < PLANTER_R - 0.25 and p.distance_to(at) > 0.3))
+	kit.ground_cover(cover, 7811)
 	for bin in BINS:
-		for i in 3:
-			var x := bin.position.x + 0.25 + i * 0.5
-			_block(x - 0.21, x + 0.21, YARD_Y, YARD_Y + 0.85, bin.position.y + 0.04, bin.end.y - 0.04, w.material("plain", colours[i]))
-			_block(x - 0.23, x + 0.23, YARD_Y + 0.85, YARD_Y + 0.92, bin.position.y + 0.02, bin.end.y - 0.02, w.material("plain", colours[i].darkened(0.25)))
-	var terracotta: Material = w.material("plain", Color("9c5e44"))
-	for at in POTS:
-		_cylinder(0.3, 0.22, 0.5, Vector3(at.x, YARD_Y + 0.25, at.y), terracotta, 10)
-		w._shrub(Vector3(at.x, YARD_Y + 0.45, at.y), 0.8, seed_value)
-		seed_value += 5
+		var c := bin.get_center()
+		kit.bins(Vector3(c.x, YARD_Y, c.y))
+	var clay: Array[Material] = [w.material("plain", Color("a5613f")), w.material("plain", Color("8e4f35")), w.material("plain", Color("e2ddd2"))]
+	var ladies := []
+	var arecas := []
+	var straps := []
+	for i in POTS.size():
+		var at := Vector3(POTS[i].x, ground_at(POTS[i].x, POTS[i].y), POTS[i].y)
+		kit.bowl_pot(at, 0.3, clay[i % 3])
+		var soil := at + Vector3(0, 0.3, 0)
+		match i % 3:
+			0: ladies.append([soil, 1.35])
+			1: arecas.append([soil, 1.7])
+			2: straps.append([soil, 1.0])
+	kit.lady_palms(ladies, 7812)
+	kit.clump_palms(arecas, 7813, Kit.ARECA_GREENS, Color("a7a045"), 4)
+	w._strap_bed(straps, 1.15, 1.1, 7814)
 
 ## The glass roof over the courtyard on its steel trusses (spanning north to south), purlins along
 ## it, the glass (casting no shadow: the light comes through; the steel's lattice shadow stays),
-## and the vines spilling over its west edge.
+## and ivy spilling over its west edge.
 func _glass_roof() -> void:
 	var steel: Material = w.material("plain", Color("7a8084"))
 	var z0 := NORTH_WING - 0.6
@@ -1914,7 +2288,7 @@ func _glass_roof() -> void:
 		var z := z0 + 0.6
 		var up := true
 		while z < z1 - 1.0:
-			w.rod(Vector3(x, GLASS_Y - 0.65 if up else GLASS_Y, z), Vector3(x, GLASS_Y if up else GLASS_Y - 0.65, z + 1.0), 0.025, Color("7a8084"))
+			kit.bar(Vector3(x, GLASS_Y - 0.65 if up else GLASS_Y, z), Vector3(x, GLASS_Y if up else GLASS_Y - 0.65, z + 1.0), 0.022, steel)
 			z += 1.0
 			up = not up
 		x += 4.5
@@ -1926,104 +2300,153 @@ func _glass_roof() -> void:
 	panel.size = Vector3(x1 - x0, 0.02, z1 - z0)
 	var glass: MeshInstance3D = w._mesh(panel, Vector3((x0 + x1) / 2.0, GLASS_Y + 0.16, (z0 + z1) / 2.0), w.material("glass", Color("c6d9e0")))
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The vines along the west edge, over the upper corridor (seen from the front over the roofs).
-	var colours: Array[Color] = [Color("27412a"), Color("2f5331"), Color("3e6a3b"), Color("557f45"), Color("6e9552")]
-	var vine: Material = w._leaf_material(4500, Vector3(x0, GLASS_Y - 1.5, CENTRE_Z), colours, true)
-	var random := RandomNumberGenerator.new()
-	random.seed = 4500
-	var vz := z0 + 0.4
-	while vz < z1:
-		var length := random.randf_range(1.6, 3.4)
-		var card: ArrayMesh = w._cards(1.1, length, -length, 2)
-		var leaf: MeshInstance3D = w._mesh(card, Vector3(x0 + random.randf_range(0.0, 0.6), GLASS_Y + 0.1, vz), vine, random.randf() * PI)
-		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-		vz += random.randf_range(0.9, 1.6)
+	kit.ivy([[Vector3(x0 + 0.2, GLASS_Y + 0.15, z0 + 0.3), Vector3(x0 + 0.2, GLASS_Y + 0.15, z1 - 0.3), 0.8, 2.6]], 7820)
 
 # --- Upstairs -----------------------------------------------------------------------------------
 
-## A sloped iron handrail at `height` over a stair's nosings along z, with a baluster every few
-## steps, from its foot to its top.
-func _stair_rail(stair: Array, z: float, height: float) -> void:
-	var iron := Color("2a2b2c")
+## The stairs' body from the side: every tread, up to `reach` past the last one, and under it straight down to the
+## foot (the lobby's, a cupboard inside) or in a quarter arch springing from the floor `curve` past the foot.
+func _stair_side(stair: Array, reach: float, curve: float) -> PackedVector2Array:
 	var foot: float = stair[0]
 	var top: float = stair[1]
-	var y0: float = stair[4]
-	var y1: float = stair[5]
-	w.rod(Vector3(foot, y0 + height, z), Vector3(top, y1 + height, z), 0.03, iron)
-	var steps := roundi((y1 - y0) / RISER)
-	for k in range(0, steps + 1, 3):
-		var t := float(k) / steps
-		var x := lerpf(foot, top, t)
-		var y := lerpf(y0, y1, t)
-		w.rod(Vector3(x, y, z), Vector3(x, y + height, z), 0.015, iron)
+	var way := signf(top - foot)
+	var steps := roundi((stair[5] - stair[4]) / RISER)
+	var run := (top - foot) / steps
+	var rise: float = (stair[5] - stair[4]) / steps
+	var line := PackedVector2Array([Vector2(foot, stair[4] - 0.02)])
+	for k in steps:
+		line.append(Vector2(foot + run * k, stair[4] + rise * (k + 1) - 0.035))
+		line.append(Vector2(foot + run * (k + 1), stair[4] + rise * (k + 1) - 0.035))
+	var end := top + way * reach
+	if reach > 0.0:
+		line.append(Vector2(end, stair[5] - 0.035))
+	if curve <= 0.0:
+		line.append(Vector2(end, stair[4] - 0.02))
+		return line
+	var under: float = stair[5] - 0.42
+	for k in 13:
+		var a := k / 12.0 * PI / 2.0
+		line.append(Vector2(lerpf(end, foot + way * curve, sin(a)), lerpf(stair[4] - 0.02, under, cos(a))))
+	return line
 
-## The three stairs: a solid block under each tread with a dark nosing, the rails; the courtyard
-## stairs' landings across to the galleries, railed on their open sides.
+## The four stairs. The lobby's two ("...152904.jpg", "...152907.jpg"): cream sides stepping up under black treads
+## with white noses, the iron balustrade with its wood handrail from a round newel, a plain door in the end under
+## the mezzanine. The two by the stage (CLOSER VIEW): grey terrazzo treads on a cream body that curves up off the
+## floor to a landing on a white column, the balustrade under a steel handrail on both sides.
 func _stairs() -> void:
-	var marble: Material = w.material("slab", Color("e9dcc6"))
-	var terrazzo: Material = w.material("concrete", Color("cdc7be"))
-	var red: Material = w.material("floor", Color("d8836a"))
-	var white: Material = w.material("stucco", Color("f2eee3"))
-	var nosing: Material = w.material("plain", Color("6f655f"))
+	var body: Material = w.sectioned("stucco", INNER)
+	var black: Material = w.material("plain", Color("26272a"))
+	var white: Material = w.material("plain", Color("f0ede4"))
+	var terrazzo: Material = w.worn("washed", Color("87837f"))
+	var steel: Material = w.material("plain", Color("b9bdbe"))
+	var wood: Material = w.material("plain", HANDRAIL)
 	for i in STAIRS.size():
 		var stair: Array = STAIRS[i]
+		var lobby := i < 2
 		var foot: float = stair[0]
 		var top: float = stair[1]
 		var z0: float = stair[2]
 		var z1: float = stair[3]
-		var y0: float = stair[4]
-		var y1: float = stair[5]
-		var made: Material = marble if i == 0 else terrazzo
-		var steps := roundi((y1 - y0) / RISER)
+		var steps := roundi((stair[5] - stair[4]) / RISER)
 		var run := (top - foot) / steps
+		var way := signf(run)
+		var side := _stair_side(stair, 0.0 if lobby else LANDINGS[i - 2].size.x, 0.0 if lobby else 2.6)
+		kit.prism(side, z1 - z0 - 0.04, Vector3(0, 0, (z0 + z1) / 2.0), body)
 		for k in steps:
-			var h := y0 + (y1 - y0) * (k + 1) / steps
-			var xa := foot + run * k
-			var xb := foot + run * (k + 1)
-			_block(xa, xb, y0 - 0.05, h, z0, z1, made)
-			_block(xa - 0.02 * signf(run), xa + 0.05 * signf(run), h - 0.03, h + 0.004, z0, z1, nosing)
-		if i == 0:
-			# The lobby's: against the north wall, its rail on the open (south) side.
-			_stair_rail(stair, z1 - 0.05, 0.95)
-		else:
-			# The courtyard's: white side walls up to the rail's height along both sides.
-			for z in [z0, z1]:
-				_stair_rail(stair, z + (0.05 if z == z0 else -0.05), 0.95)
-	for landing in LANDINGS:
-		_block(landing.position.x, landing.end.x, YARD_Y - 0.05, UPPER_Y - 0.01, landing.position.y, landing.end.y, white)
-		_block(landing.position.x, landing.end.x, UPPER_Y - 0.01, UPPER_Y, landing.position.y, landing.end.y, red)
-		# Rails on its open sides: east, and the courtyard side beyond the stair.
-		var iron := Color("2a2b2c")
+			var h: float = stair[4] + (stair[5] - stair[4]) * (k + 1) / steps
+			var x0 := foot + run * k
+			_block(x0 - way * 0.02, x0 + run, h - 0.04, h, z0, z1, black if lobby else terrazzo)
+			_block(x0 - way * 0.004, x0 + way * 0.02, h - RISER, h - 0.04, z0 + 0.01, z1 - 0.01, white if lobby else terrazzo)
+			if lobby:
+				_block(x0 - way * 0.03, x0 + way * 0.03, h - 0.045, h + 0.004, z0, z1, white)
+		var lift := (stair[5] - stair[4]) / steps as float
+		var rails: Array = ([z1 - 0.06] if i == 0 else [z0 + 0.06]) if lobby else [z0 + 0.05, z1 - 0.05]
+		for z in rails:
+			kit.patterned_rail(Vector3(foot + run * 0.5, stair[4] + lift, z), Vector3(top, stair[5], z), 0.92, wood if lobby else steel, Vector2(0.085, 0.06) if lobby else Vector2(0.055, 0.055))
+			if lobby: # the newel: a cage of bars under a round wood cap
+				var at := Vector3(foot + run * 0.2, stair[4] + lift, z)
+				kit.cylinder(0.17, 0.07, at + Vector3(0, 0.95, 0), wood, 14)
+				for k in 5:
+					var out := Vector3(cos(TAU * k / 5.0), 0, sin(TAU * k / 5.0)) * 0.1
+					kit.bar(at + out, at + out + Vector3(0, 0.92, 0), 0.012)
+		if lobby:
+			# The end under the mezzanine: a cream door with its padlock, a dark skirting.
+			var end := _west(top)
+			var mid := (z0 + z1) / 2.0
+			end.block(z0, z1, FLOOR_Y, FLOOR_Y + 0.16, 0.0, 0.02, w.material("plain", DARK_WOOD))
+			end.block(mid - 0.42, mid + 0.42, FLOOR_Y, FLOOR_Y + 2.05, 0.0, 0.025, w.material("plain", Color("dccba0")))
+			end.block(mid - 0.37, mid + 0.37, FLOOR_Y + 0.02, FLOOR_Y + 2.0, 0.0, 0.035, w.material("plain", Color("efdfba")))
+			end.block(mid + 0.26, mid + 0.32, FLOOR_Y + 1.0, FLOOR_Y + 1.1, 0.0, 0.07, w.material("plain", Color("8f7a45")))
+	for i in 2:
+		var landing := LANDINGS[i]
+		var north := i == 0
+		var outer := landing.end.y if north else landing.position.y
+		var inward := 1.0 if north else -1.0
+		_block(landing.position.x, landing.end.x, UPPER_Y - 0.42, UPPER_Y - 0.03, landing.position.y, landing.end.y, body)
+		_block(landing.position.x, landing.end.x, UPPER_Y - 0.03, UPPER_Y, landing.position.y, landing.end.y, terrazzo)
 		var x1 := landing.end.x - 0.05
-		w.rod(Vector3(x1, UPPER_Y + 1.0, landing.position.y), Vector3(x1, UPPER_Y + 1.0, landing.end.y), 0.03, iron)
-		for z in [landing.position.y + 0.1, (landing.position.y + landing.end.y) / 2.0, landing.end.y - 0.1]:
-			w.rod(Vector3(x1, UPPER_Y, z), Vector3(x1, UPPER_Y + 1.0, z), 0.015, iron)
-		var outer := landing.end.y - 0.05 if landing.position.y < CENTRE_Z else landing.position.y + 0.05
-		w.rod(Vector3(landing.position.x, UPPER_Y + 1.0, outer), Vector3(x1, UPPER_Y + 1.0, outer), 0.03, iron)
+		kit.patterned_rail(Vector3(landing.position.x, UPPER_Y, outer - inward * 0.05), Vector3(x1, UPPER_Y, outer - inward * 0.05), 0.92, steel, Vector2(0.055, 0.055))
+		kit.patterned_rail(Vector3(x1, UPPER_Y, outer - inward * 0.05), Vector3(x1, UPPER_Y, outer - inward * landing.size.y), 0.92, steel, Vector2(0.055, 0.055))
+		# The column under its corner: round and white on a black foot.
+		var column := Vector3(landing.end.x - 0.3, YARD_Y, outer - inward * 0.3)
+		column.y = ground_at(column.x, column.z)
+		kit.cylinder(0.24, 0.2, column + Vector3(0, 0.1, 0), black, 16)
+		kit.cylinder(0.18, UPPER_Y - 0.42 - column.y, Vector3(column.x, (UPPER_Y - 0.42 + column.y) / 2.0, column.z), white, 16)
 
-## The lobby's mezzanine round the double-height void: its west arm along the front wall and its
-## south arm along the south wall, marble on top and white beneath, an iron railing of balusters
-## and a scroll band (the photos) along its edge to the void.
+## The mezzanine along the front wall ("...152905.jpg" to "...152908.jpg"): cream beams with a white lip, a faceted
+## bay out over the middle door, the iron balustrade with its wood handrail.
 func _mezzanine() -> void:
-	var marble: Material = w.material("slab", Color("e9dcc6"))
-	var white: Material = w.material("stucco", Color("f4f1e8"))
-	var west: Rect2 = UPPER[3]
-	var south: Rect2 = UPPER[4]
-	for arm in [west, south]:
-		_block(arm.position.x, arm.end.x, UPPER_Y - 0.32, UPPER_Y - 0.01, arm.position.y, arm.end.y, white)
-		_block(arm.position.x, arm.end.x, UPPER_Y - 0.01, UPPER_Y, arm.position.y, arm.end.y, marble)
-	var iron := Color("1d1d1d")
-	var edge_x := west.end.x - 0.05
-	var edge_z := south.position.y + 0.05
-	var lines := [[Vector3(edge_x, 0.0, STAIRS[0][3]), Vector3(edge_x, 0.0, edge_z)],
-		[Vector3(edge_x, 0.0, edge_z), Vector3(CORRIDOR, 0.0, edge_z)]]
-	for line in lines:
-		var a: Vector3 = line[0]
-		var b: Vector3 = line[1]
-		for h in [UPPER_Y + 1.0, UPPER_Y + 0.88, UPPER_Y + 0.12]:
-			w.rod(Vector3(a.x, h, a.z), Vector3(b.x, h, b.z), 0.025 if h > UPPER_Y + 0.95 else 0.012, iron)
-		var length := a.distance_to(b)
-		var count := maxi(2, floori(length / 0.14))
-		for k in count + 1:
-			var at := a.lerp(b, float(k) / count)
-			w.rod(Vector3(at.x, UPPER_Y + 0.12, at.z), Vector3(at.x, UPPER_Y + 0.88, at.z), 0.008, iron)
+	var cream: Material = w.material("stucco", INNER)
+	var plain: Material = w.material("plain", TRIM)
+	var stone: Material = w.worn("travertine", Color("f6efe4"))
+	var wood: Material = w.material("plain", HANDRAIL)
+	var edge := FRONT + MEZZANINE
+	var whole := UPPER[3]
+	_block(whole.position.x, edge, UPPER_Y - 0.5, UPPER_Y - 0.03, PAVILION.x, PAVILION.y - OFF_WALL, w.sectioned("stucco", INNER))
+	_block(whole.position.x, edge, UPPER_Y - 0.03, UPPER_Y, whole.position.y, whole.end.y - OFF_WALL, stone)
+	for z in [STAIRS[0][3], BAY_OUT.end.y]:
+		var to: float = BAY_OUT.position.y if z == STAIRS[0][3] else STAIRS[1][2]
+		_block(edge - 0.1, edge + 0.05, UPPER_Y - 0.05, UPPER_Y + 0.05, z, to, plain)
+		kit.patterned_rail(Vector3(edge, UPPER_Y + 0.05, z), Vector3(edge, UPPER_Y + 0.05, to), 0.92, wood)
+	var out := edge + 0.72
+	var bay := PackedVector2Array([Vector2(edge, BAY_OUT.position.y), Vector2(out, BAY_OUT.position.y + 0.55), Vector2(out, BAY_OUT.end.y - 0.55), Vector2(edge, BAY_OUT.end.y)])
+	_prism(bay, UPPER_Y - 0.45, UPPER_Y - 0.03, w.material("plain", Color("f1eee6")))
+	_prism(bay, UPPER_Y - 0.03, UPPER_Y, stone)
+	for k in 3:
+		kit.patterned_rail(Vector3(bay[k].x, UPPER_Y, bay[k].y), Vector3(bay[k + 1].x, UPPER_Y, bay[k + 1].y), 0.97, wood)
+
+## The galleries behind the lobby's stairs: open to them between short piers.
+func _stair_galleries() -> void:
+	var cream: Material = w.material("stucco", INNER)
+	var stone: Material = w.worn("travertine", Color("f6efe4"))
+	var wood: Material = w.material("plain", HANDRAIL)
+	var edge := FRONT + MEZZANINE
+	for i in 2:
+		var area := BEHIND_STAIRS[i]
+		var wall := area.end.y if i == 0 else area.position.y # (its open side, over the stair)
+		var back := area.position.y if i == 0 else area.end.y
+		var into := 1.0 if i == 0 else -1.0
+		var face := back + into * OFF_WALL
+		_block(edge, CORRIDOR, UPPER_Y - 0.03, UPPER_Y, minf(face, wall), maxf(face, wall), stone)
+		_block(edge, CORRIDOR, UPPER_Y, BEHIND_TOP - 0.01, face, face + into * 0.02, cream)
+		_block(edge, CORRIDOR, UPPER_Y, UPPER_Y + 0.16, face, face + into * 0.04, w.material("plain", MAROON))
+		for x in [edge + 1.9, edge + 3.75]:
+			_block(x - 0.15, x + 0.15, UPPER_Y, BEHIND_TOP - 0.01, wall - into * 0.24, wall, cream)
+		_block(edge, CORRIDOR, BEHIND_TOP - 0.45, BEHIND_TOP - 0.01, wall - into * 0.24, wall, cream)
+		kit.patterned_rail(Vector3(edge + 0.95, UPPER_Y, wall - into * 0.1), Vector3(CORRIDOR, UPPER_Y, wall - into * 0.1), 0.92, wood)
+
+var _section: StandardMaterial3D
+## The section's flat dark (display.gdshader's cut_color), for a part that has to look sliced.
+func _section_dark() -> StandardMaterial3D:
+	if _section == null:
+		_section = StandardMaterial3D.new()
+		_section.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_section.albedo_color = Color(0.075, 0.068, 0.062)
+		_section.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_section.disable_fog = true
+	return _section
+
+## What fills the galleries behind the stairs while the student is below: flat dark, like the rooms' section.
+func _behind_fill() -> void:
+	for area in BEHIND_STAIRS:
+		_block(FRONT + 0.02, CORRIDOR - 0.01, UPPER_Y - 0.04, BEHIND_TOP, area.position.y, area.end.y, _section_dark())
