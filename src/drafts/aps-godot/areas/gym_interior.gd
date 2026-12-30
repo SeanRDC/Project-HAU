@@ -62,6 +62,13 @@ const COURT_HALF := 7.5
 const OTHER_END := 128.5
 ## The side entrance (the steps run from the gable at 71 to here) and its middle.
 const VESTIBULE_END := 73.5
+## The concrete ramp up to it from the lane: its foot (local x), and how far its let-down sides
+## reach either side of the middle.
+const RAMP_FOOT := 67.4
+const RAMP_FLARE := 4.4
+const LANE_Y := -0.185
+## What only shows from outside goes in groups whose names start so.
+const OUTDOORS := "Outdoors"
 const SIDE_DOOR := -20.5
 const NORTH := 71.0
 const BAY := 69.5 / 12.0
@@ -238,6 +245,12 @@ static func end_wall(lz: float) -> float:
 
 # --- Floors and collision ------------------------------------------------------------
 
+## The side entrance's ramp at a point, its sides let down to the lane past the doorway's width.
+static func ramp_y(lx: float, lz: float) -> float:
+	var up := clampf((lx - RAMP_FOOT) / (VESTIBULE_END - RAMP_FOOT), 0.0, 1.0)
+	var side := 1.0 - clampf((absf(lz - SIDE_DOOR) - 2.9) / (RAMP_FLARE - 2.9), 0.0, 1.0)
+	return lerpf(LANE_Y, FLOOR, up * side)
+
 ## The height of the stair at a point, or NAN off it.
 static func _stair(stair: Array, lx: float, lz: float) -> float:
 	if lx < stair[0] or lx > stair[1] or lz < stair[2] or lz > stair[3]:
@@ -279,7 +292,7 @@ static func deck_at(lx: float, lz: float) -> float:
 static func floors(lx: float, lz: float) -> Array:
 	var ground := FLOOR
 	if lx < VESTIBULE_END and absf(lz - SIDE_DOOR) < 2.9:
-		ground = 0.15 * mini(floori((lx - NORTH) / 0.5) + 1, 5)
+		ground = ramp_y(lx, lz)
 	var list := [[ground, false]]
 	for stair in STAIRS:
 		var h := _stair(stair, lx, lz)
