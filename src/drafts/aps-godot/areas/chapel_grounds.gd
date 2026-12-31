@@ -90,6 +90,8 @@ const SIGN := Vector2(-1.2, 86.9)
 const BIN := Vector2(-16.3, 76.7)
 const BOARD := Vector2(-32.6, 60.8)
 const CONES: Array[Vector2] = [Vector2(-32.4, 57.6), Vector2(-32.7, 63.2)]
+const STUMPS: Array[Vector2] = [Vector2(13.6, 85.8), Vector2(15.1, 86.9), Vector2(-28.6, 17.6), Vector2(-33.2, 20.2)] ## of trees taken down
+const MANHOLE := Vector2(-14.2, 87.7)
 const TRESTLES: Array[Vector2] = [Vector2(-53.1, 51.55), Vector2(-53.1, 67.25)] ## striped, between the banners
 const P_BOARDS: Array[Vector2] = [Vector2(-52.3, 44.6), Vector2(-52.3, 74.2)] ## yellow boards at the ring's mouths
 const POTS: Array[Vector2] = [Vector2(-22.5, 58.1), Vector2(-22.6, 57.45), Vector2(-22.5, 60.7), Vector2(-22.6, 61.35)] ## by the middle doors
@@ -238,8 +240,9 @@ static func hedge_rows() -> Array:
 	var rows := []
 	for i in Chapel.BOXES.size():
 		var box: Array = Chapel.BOXES[i]
-		var middle: float = (box[2] + box[3]) / 2.0 + (0.0 if i else 0.7)
-		var half := 0.62 if i else 1.0
+		# (a round one before the end of each, so that the units' fans show beside it)
+		var middle: float = box[3] - 0.25 if i else 0.2
+		var half := 0.2
 		rows.append([Chapel.beside(middle - half, Chapel.BOX_OUT + 0.72), Chapel.beside(middle + half, Chapel.BOX_OUT + 0.72)])
 	var foot := PackedVector2Array()
 	for p in Chapel.wing():
@@ -299,6 +302,8 @@ static func _fill() -> void:
 				_solid(post, post, 0.18)
 	for post in bollards() + [SIGN]:
 		_solid(post, post, 0.2)
+	for stump in STUMPS:
+		_solid(stump, stump, 0.24)
 	for thing: Array in [[BIN, 0.36], [BOARD, 0.42], [CONES[0], 0.26], [CONES[1], 0.26]]:
 		_solid(thing[0], thing[0], thing[1])
 	for at in TRESTLES:
@@ -437,6 +442,7 @@ var w: RefCounted
 var kit: Kit ## the world's own frame
 var here: Kit ## the chapel's
 var kerbing: Material
+var marks := [] ## the rain's marks on the kerbs, laid together at the end (chapel metres)
 
 func build(world: RefCounted) -> void:
 	w = world
@@ -456,7 +462,9 @@ func build(world: RefCounted) -> void:
 		_shed_ground()
 		_cages()
 		_things()
-		_lamps())
+		_strewn()
+		_lamps()
+		here.stains(marks))
 
 static func _world(line: PackedVector2Array, side := 1.0) -> PackedVector2Array:
 	var there := PackedVector2Array()
@@ -490,11 +498,24 @@ func _parking() -> void:
 			line.append(Vector3(p.x, 0.17 + Chapel.PLAZA, p.y * side))
 		here.sweep(line, 0.24, 1.5, kerbing)
 		_paint_worn(line, side)
+		_mouldy(line, 0.125, n)
 	var tones := [Color("b63a32"), Color("2f4f9a"), Color("efcf33")]
 	for i in FLAGS.size():
 		kit.banner(Vector3(Chapel.ORIGIN.x + FLAG_X, PLAZA_Y, Chapel.ORIGIN.y + FLAGS[i]), 3.4, Vector3.BACK, Vector2(1.16, 1.75), _cloth(tones[i if i < 3 else 5 - i]))
 	for side: float in [-1.0, 1.0]:
 		here.banner(Vector3(CORNER_FLAG.x, 0.0, CORNER_FLAG.y * side), 3.75, Vector3.BACK, Vector2(1.16, 1.75), _cloth(tones[2]))
+
+## The black that eats up a white kerb from its foot, on both its sides and over its top; where it is the ramp's wall (its
+## first `walls` points), runs down it.
+func _mouldy(line: PackedVector3Array, half: float, walls: int) -> void:
+	for way: float in [-1.0, 1.0]:
+		var edge := PackedVector3Array()
+		for i in line.size():
+			var along := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+			edge.append(line[i] + along.cross(Vector3.UP).normalized() * half * way)
+		marks.append([edge, Vector3(0, -0.2, 0), 0.85, Kit.Stain.DAMP, 0.17])
+		marks.append([edge.slice(0, walls + 1), Vector3(0, -1.1, 0), 0.6, Kit.Stain.RUNS, 0.9])
+		marks.append([edge, line, 0.62, Kit.Stain.BLOTCHES])
 
 ## Where feet and tyres have scraped the kerb, its concrete shows: short grey stretches laid over its edges.
 func _paint_worn(line: PackedVector3Array, side: float) -> void:
@@ -595,6 +616,7 @@ func _ring_and_ramps() -> void:
 			line.append(Vector3(p.x, 0.16 + Chapel.PLAZA, p.y * side))
 		here.sweep(line, 0.22, 1.7, kerbing)
 		_paint_worn(line, side * 2.0)
+		_mouldy(line, 0.115, n)
 		# A line across the foot of the ramp.
 		here.strip(PackedVector2Array([Vector2(KERB[0].x, KERB[0].y * side), Vector2(RING[0].x, RING[0].y * side)]), 0.24, PLAZA_Y + 0.006, kerbing)
 		# The railing, a post about every 1.7 m.
@@ -621,6 +643,7 @@ func _walks() -> void:
 		for i in range(from, line.size() - to):
 			high.append(Vector3(line[i].x, y, line[i].y))
 		kit.sweep(high, 0.16, 0.22, edge)
+		_chipped(high)
 	for side: float in [-1.0, 1.0]:
 		kerb_line.call(Kit.aside(south, side * (WALK_WIDE / 2.0 + 0.07)), WALK_Y + 0.07)
 	var north := north_line()
@@ -631,6 +654,25 @@ func _walks() -> void:
 		kit.long_crack(crack[0], crack[1], 0.28, crack[2], WALK_Y)
 	for post in bollards():
 		kit.square_bollard(Vector3(post.x, LAWN_Y, post.y))
+
+## A walk's kerb as the years left it: grey concrete where its paint has come off, black along its top.
+func _chipped(line: PackedVector3Array) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 7400 + int(line[0].x * 3.0)
+	var stone: Material = w.material("concrete", Color("b9b4a6"))
+	var to := here.frame.affine_inverse()
+	var a := PackedVector3Array()
+	var b := PackedVector3Array()
+	for i in line.size():
+		var way := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+		var across := way.cross(Vector3.UP).normalized() * 0.082
+		a.append(to * (line[i] - across))
+		b.append(to * (line[i] + across))
+		if i < line.size() - 1 and random.randf() < 0.42:
+			kit.piece(Vector3(random.randf_range(0.05, 0.14), 0.012, random.randf_range(0.12, 0.42)), line[i].lerp(line[i + 1], random.randf()) + across * random.randf_range(-0.6, 0.6), stone, atan2(way.x, way.z))
+	marks.append([a, b, 0.5, Kit.Stain.BLOTCHES])
+	for edge: PackedVector3Array in [a, b]:
+		marks.append([edge, Vector3(0, -0.12, 0), 0.6, Kit.Stain.DAMP, 0.1])
 
 ## The kerb of the slanted bays by St. Joseph Hall's parking, a tooth to a bay, the lot's concrete behind it.
 func _teeth() -> void:
@@ -698,10 +740,19 @@ func _planting() -> void:
 		kit.grouped(props()[i]["name"], _plant.bind(props()[i], 1280 + i))
 	var clipped := []
 	var red := []
+	var round_ones := []
 	for side: float in [-1.0, 1.0]:
 		var there := func(p: Vector2) -> Vector2: return Chapel.to_world(Vector2(p.x, p.y * side))
-		for row: Array in hedge_rows():
-			clipped.append([there.call(row[0]), there.call(row[1]), 0.86, 0.95, LAWN_Y])
+		var rows := hedge_rows()
+		for i in rows.size():
+			var a: Vector2 = there.call(rows[i][0])
+			var b: Vector2 = there.call(rows[i][1])
+			if i >= Chapel.BOXES.size():
+				clipped.append([a, b, 0.86, 0.95, LAWN_Y])
+				continue
+			# Before the boxes: big round ones, a little flattened where they stand.
+			var at := (a + b) / 2.0
+			round_ones.append([Vector3(at.x, LAWN_Y + 0.5, at.y), 0.7 + 0.05 * (i % 3)])
 		for row: Array in ring_rows():
 			red.append([there.call(row[0]), there.call(row[1]), 0.8, 0.98, LAWN_Y])
 	# A few red-tipped ones between the walk and the parked cars.
@@ -710,6 +761,7 @@ func _planting() -> void:
 		if absf(x - SOUTH_WALK[0].x) > 4.0:
 			red.append([Vector2(x - 0.2, LOT_Z - 1.05), Vector2(x + 1.0, LOT_Z - 1.5), 0.75, 0.8, LAWN_Y])
 	kit.hedges(clipped, 1371)
+	kit.balls(round_ones, 1373)
 	kit.hedges(red, 1372, Kit.RED_TIPS)
 	# Dry leaves on the walks and the ring (those under the trees: world.gd _fallen_leaves).
 	var random := RandomNumberGenerator.new()
@@ -760,39 +812,148 @@ func _cage(area: Rect2, tall: float) -> void:
 			var foot := from.lerp(to, float(k) / count)
 			kit.bar(foot, foot + Vector3(0, tall, 0), 0.007, wire)
 
-## The yellow generator with its louvres and exhaust in the south cage; pumps in red and their pipes in the north one.
+## The yellow generator with its louvres, doors, warning signs and exhaust in the south cage; the red fire pumps, their
+## pipes, valves and switchboard in the north one.
 func _cages() -> void:
 	_cage(GENERATOR, 1.95)
 	_cage(NORTH_CAGE, 1.9)
 	var y := LAWN_Y + 0.16
 	var g := GENERATOR
 	var body: Material = w.material("plain", Color("e3b11f"))
+	var seam: Material = w.material("plain", Color("a97f14"))
+	var shade: Material = w.material("plain", Color("c99a18"))
 	var dark: Material = w.material("plain", Color("2c2f31"))
+	var steel: Material = w.material("plain", Color("c3c8c9"))
 	var z0 := g.position.y + 0.85
 	var z1 := g.end.y - 0.85
 	var x0 := g.position.x + 1.0
 	var x1 := g.end.x - 1.1
 	kit.block(x0 - 0.1, x1 + 0.1, y, y + 0.22, z0 - 0.05, z1 + 0.05, dark)
 	kit.block(x0, x1, y + 0.22, y + 1.95, z0, z1, body)
-	kit.block(x0 - 0.05, x1 + 0.05, y + 1.95, y + 2.03, z0 - 0.05, z1 + 0.05, w.material("plain", Color("c99a18")))
-	for z: float in [z0 - 0.012, z1 + 0.012]:
-		var k := 0
-		while k < 9: # louvres at its end, doors along it
-			kit.block(x0 + 0.2, x0 + 1.1, y + 0.55 + k * 0.13, y + 0.6 + k * 0.13, z - 0.012, z + 0.012, dark)
-			k += 1
-		for x: float in [x0 + 1.4, x0 + 2.6, x0 + 3.8]:
-			kit.block(x, x + 0.02, y + 0.35, y + 1.85, z - 0.008, z + 0.008, w.material("plain", Color("a97f14")))
-			kit.block(x + 0.15, x + 0.21, y + 1.0, y + 1.16, z - 0.016, z + 0.016, dark)
-	kit.cylinder(0.09, 0.7, Vector3(x1 - 0.5, y + 2.35, (z0 + z1) / 2.0), dark, 10)
-	kit.rod(Vector3(x1 - 0.5, y + 2.66, (z0 + z1) / 2.0), Vector3(x1 - 0.2, y + 2.86, (z0 + z1) / 2.0), 0.08, Color("2c2f31"))
+	kit.block(x0 - 0.05, x1 + 0.05, y + 1.95, y + 2.03, z0 - 0.05, z1 + 0.05, shade)
+	var middle := (z0 + z1) / 2.0
+	for x in [x0 + 0.5, x0 + 1.9, x0 + 3.3]: # hatches on its roof and the eyes it was lifted by
+		kit.block(x, x + 0.95, y + 2.03, y + 2.07, middle - 0.55, middle + 0.55, body)
+		for z: float in [z0 + 0.1, z1 - 0.1]:
+			kit.block(x + 0.4, x + 0.5, y + 2.03, y + 2.12, z - 0.02, z + 0.02, dark)
+	var warning := Image.create(16, 14, false, Image.FORMAT_RGBA8)
+	warning.fill(Color("f4efe0"))
+	warning.fill_rect(Rect2i(0, 0, 16, 5), Color("c62f28"))
+	for row in 7: # a black triangle, a spark in it
+		warning.fill_rect(Rect2i(7 - row, 6 + row, 2 + row * 2, 1), Color("1f1c17") if row % 3 else Color("e9b92b"))
+	var name_plate := Image.create(46, 9, false, Image.FORMAT_RGBA8)
+	name_plate.fill(Color("20313f"))
+	Kit.write(name_plate, "GENERATOR", Vector2i(23, 4), Color("f2ead2"))
+	for face: Array in [[z0 - 0.012, PI], [z1 + 0.012, 0.0]]:
+		var z: float = face[0]
+		var out := 1.0 if face[1] == 0.0 else -1.0
+		# Louvres at its end, then three pairs of doors with their hinges, handles and small vents.
+		kit.block(x0 + 0.14, x0 + 1.16, y + 0.46, y + 1.72, z - 0.01, z + 0.01, shade)
+		for k in 9:
+			kit.block(x0 + 0.2, x0 + 1.1, y + 0.55 + k * 0.13, y + 0.6 + k * 0.13, z - 0.02, z + 0.02, dark)
+			kit.block(x0 + 0.2, x0 + 1.1, y + 0.6 + k * 0.13, y + 0.625 + k * 0.13, z - 0.03, z + 0.03, body)
+		for x: float in [x0 + 1.35, x0 + 2.55, x0 + 3.75]:
+			var wide := minf(1.12, x1 - x - 0.1)
+			if wide < 0.4:
+				continue
+			for edge: Array in [[x, x + 0.018], [x + wide / 2.0, x + wide / 2.0 + 0.018], [x + wide, x + wide + 0.018]]:
+				kit.block(edge[0], edge[1], y + 0.34, y + 1.84, z - 0.008, z + 0.008, seam)
+			for yy: float in [0.34, 1.83]:
+				kit.block(x, x + wide, y + yy, y + yy + 0.018, z - 0.008, z + 0.008, seam)
+			for h: float in [0.55, 1.6]:
+				kit.block(x + 0.01, x + 0.05, y + h, y + h + 0.1, z - 0.02, z + 0.02, dark)
+			kit.block(x + wide / 2.0 + 0.06, x + wide / 2.0 + 0.11, y + 1.0, y + 1.16, z - 0.022, z + 0.022, dark)
+			for k in 4:
+				kit.block(x + 0.1, x + wide / 2.0 - 0.1, y + 1.42 + k * 0.07, y + 1.45 + k * 0.07, z - 0.014, z + 0.014, seam)
+		kit.picture(Vector3(x0 + 1.75, y + 0.95, z + out * 0.012), Vector2(0.34, 0.3), warning, face[1])
+		kit.picture(Vector3(x0 + 2.95, y + 1.22, z + out * 0.012), Vector2(0.95, 0.19), name_plate, face[1])
+	kit.cylinder(0.09, 0.7, Vector3(x1 - 0.5, y + 2.35, middle), dark, 10)
+	kit.cylinder(0.12, 0.05, Vector3(x1 - 0.5, y + 2.1, middle), steel, 10)
+	kit.rod(Vector3(x1 - 0.5, y + 2.66, middle), Vector3(x1 - 0.2, y + 2.86, middle), 0.08, Color("2c2f31"))
+	kit.sweep(PackedVector3Array([Vector3(x0, y + 0.5, z1 - 0.3), Vector3(x0 - 0.25, y + 0.3, z1 - 0.2), Vector3(x0 - 0.5, y + 0.06, z1), Vector3(x0 - 0.9, y + 0.03, z1 + 0.2)]), 0.07, 0.06, dark) # its cable
 	var c := NORTH_CAGE
 	var red: Material = w.material("plain", Color("b8342c"))
+	var deep: Material = w.material("plain", Color("8a221d"))
+	var lying := Basis(Vector3.RIGHT, PI / 2.0)
+	var back := c.position.y + 1.95
 	for x: float in [c.position.x + 0.85, c.position.x + 2.2]:
 		kit.block(x - 0.35, x + 0.55, y, y + 0.14, c.position.y + 0.7, c.position.y + 1.7, dark)
-		kit.cylinder(0.24, 0.8, Vector3(x + 0.1, y + 0.46, c.position.y + 1.2), red, 12, -1.0, Basis(Vector3.RIGHT, PI / 2.0))
-		kit.cylinder(0.06, 1.15, Vector3(x + 0.1, y + 0.72, c.position.y + 1.95), red, 8)
-	kit.block(c.position.x + 0.3, c.end.x - 0.4, y + 1.2, y + 1.34, c.position.y + 1.88, c.position.y + 2.02, red)
-	kit.block(c.end.x - 0.6, c.end.x - 0.25, y, y + 1.25, c.position.y + 0.4, c.position.y + 0.9, w.material("plain", Color("d8d6cc")))
+		# A motor with its cooling ribs, the pump's round housing before it, bolts round its flange.
+		kit.cylinder(0.21, 0.56, Vector3(x + 0.1, y + 0.46, c.position.y + 1.02), red, 14, -1.0, lying)
+		for k in 5:
+			kit.cylinder(0.235, 0.025, Vector3(x + 0.1, y + 0.46, c.position.y + 0.82 + k * 0.1), deep, 14, -1.0, lying)
+		kit.cylinder(0.28, 0.18, Vector3(x + 0.1, y + 0.46, c.position.y + 1.44), red, 16, -1.0, lying)
+		kit.cylinder(0.3, 0.03, Vector3(x + 0.1, y + 0.46, c.position.y + 1.56), deep, 16, -1.0, lying)
+		kit.cylinder(0.1, 0.05, Vector3(x + 0.1, y + 0.46, c.position.y + 1.59), steel, 10, -1.0, lying)
+		kit.cylinder(0.06, 1.15, Vector3(x + 0.1, y + 0.72, back), red, 8)
+		for h: float in [0.5, 0.95]:
+			kit.cylinder(0.095, 0.05, Vector3(x + 0.1, y + h, back), deep, 10)
+		# A valve's wheel and a gauge.
+		kit.cylinder(0.13, 0.025, Vector3(x + 0.1, y + 0.8, back + 0.16), deep, 12, -1.0, lying)
+		kit.cylinder(0.02, 0.18, Vector3(x + 0.1, y + 0.8, back + 0.08), steel, 6, -1.0, lying)
+		kit.cylinder(0.065, 0.03, Vector3(x + 0.1, y + 1.5, back), w.material("plain", Color("f1efe7")), 10, -1.0, lying)
+		kit.cylinder(0.015, 0.16, Vector3(x + 0.1, y + 1.4, back), steel, 6)
+	kit.cylinder(0.075, c.size.x - 0.7, Vector3(c.position.x + c.size.x / 2.0 - 0.05, y + 1.27, back), red, 10, -1.0, Basis(Vector3.BACK, PI / 2.0))
+	for x: float in [c.position.x + 0.5, c.position.x + 1.62, c.end.x - 0.6]:
+		kit.cylinder(0.11, 0.05, Vector3(x, y + 1.27, back), deep, 10, -1.0, Basis(Vector3.BACK, PI / 2.0))
+	var board := Vector3(c.end.x - 0.42, y, c.position.y + 0.65)
+	kit.piece(Vector3(0.38, 1.3, 0.5), board + Vector3(0, 0.65, 0), w.material("plain", Color("d8d6cc")))
+	kit.piece(Vector3(0.4, 0.04, 0.52), board + Vector3(0, 1.32, 0), steel)
+	kit.piece(Vector3(0.3, 0.5, 0.01), board + Vector3(0, 0.95, 0.255), w.material("plain", Color("b9b8ae")))
+	for k in 3:
+		kit.piece(Vector3(0.05, 0.05, 0.02), board + Vector3(-0.09 + k * 0.09, 1.1, 0.262), w.material("plain", [Color("c62f28"), Color("3f9a4a"), Color("e3b11f")][k]))
+
+## What lies about on the lawns: stumps of trees taken down, a manhole's lid, stones along the walks, twigs, dry leaves
+## under the trees; two plastic chairs somebody took out to the sheds.
+func _strewn() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 5611
+	var bark: Material = w.material("bark", Color("d8c9b8"))
+	var cut: Material = w.material("plain", Color("c3a276"))
+	var heart: Material = w.material("plain", Color("9b7a50"))
+	for stump in STUMPS:
+		var foot := Vector3(stump.x, LAWN_Y, stump.y)
+		var wide := random.randf_range(0.17, 0.24)
+		kit.cylinder(wide * 1.25, 0.2, foot + Vector3(0, 0.08, 0), bark, 9, wide)
+		kit.cylinder(wide * 0.94, 0.012, foot + Vector3(0, 0.184, 0), cut, 9)
+		kit.cylinder(wide * 0.45, 0.016, foot + Vector3(0.02, 0.185, 0.01), heart, 8)
+		for k in 4:
+			var a := TAU * k / 4.0 + random.randf()
+			kit.bar(foot + Vector3(cos(a), 0.0, sin(a)) * wide + Vector3(0, 0.06, 0), foot + Vector3(cos(a), 0.0, sin(a)) * (wide + 0.32) + Vector3(0, 0.005, 0), 0.045, bark)
+	var lid := Vector3(MANHOLE.x, LAWN_Y, MANHOLE.y)
+	kit.cylinder(0.56, 0.1, lid + Vector3(0, 0.02, 0), w.material("concrete", Color("d2cdbf")), 18)
+	kit.cylinder(0.41, 0.012, lid + Vector3(0, 0.074, 0), w.material("plain", Color("5b5a55")), 18)
+	for k in 5:
+		var across := sqrt(0.16 - pow((k - 2) * 0.14, 2.0))
+		kit.piece(Vector3(across * 1.8, 0.01, 0.035), lid + Vector3(0, 0.084, (k - 2) * 0.14), w.material("plain", Color("75736c")))
+	var greys: Array[Color] = [Color("a9a498"), Color("8f8b81"), Color("c2bcae"), Color("7b766c")]
+	var stems := trees()
+	var leaves: Array[Vector3] = []
+	for i in 260:
+		var tree := stems[random.randi_range(0, stems.size() - 1)]
+		var way := random.randf() * TAU
+		var at := Vector2(tree.x, tree.y) + Vector2(cos(way), sin(way)) * random.randf_range(0.5, 3.4)
+		if not on_lawn(at.x, at.y) or blocked(at.x, at.y):
+			continue
+		var spot := Vector3(at.x, LAWN_Y + 0.026, at.y)
+		if i % 6 == 0:
+			var size := random.randf_range(0.06, 0.17)
+			kit.piece(Vector3(size, size * 0.6, size * 0.8), spot + Vector3(0, size * 0.1, 0), w.material("plain", greys[i % 4]), way, 0.3)
+		elif i % 6 == 1:
+			var twig := Vector3(cos(way * 3.0), 0.0, sin(way * 3.0)) * random.randf_range(0.14, 0.36)
+			kit.bar(spot - twig, spot + twig + Vector3(0, 0.02, 0), 0.011, w.material("plain", Color("6b543f")))
+			kit.bar(spot, spot + Vector3(-twig.z, 0.03, twig.x) * 0.6, 0.008, w.material("plain", Color("6b543f")))
+		else:
+			leaves.append(spot)
+	# Stones along the walks' kerbs.
+	for line: PackedVector2Array in [Kit.aside(south_line(), WALK_WIDE / 2.0 + 0.3), Kit.aside(south_line(), -WALK_WIDE / 2.0 - 0.3), Kit.aside(north_line(), -WALK_WIDE / 2.0 - 0.45)]:
+		for i in range(2, line.size() - 1, 3):
+			var at := line[i] + Vector2(random.randf_range(-0.12, 0.12), random.randf_range(-0.12, 0.12))
+			var size := random.randf_range(0.05, 0.13)
+			kit.piece(Vector3(size, size * 0.6, size * 0.8), Vector3(at.x, LAWN_Y + 0.03, at.y), w.material("plain", greys[i % 4]), at.x)
+	w._litter(leaves, 5613)
+	kit.plastic_chair(Vector3(SHEDS[2].x + 2.1, LAWN_Y + 0.02, SHEDS[2].y + 0.5), -1.1)
+	kit.plastic_chair(Vector3(SHEDS[2].x + 2.7, LAWN_Y + 0.02, SHEDS[2].y - 0.6), 0.5)
 
 ## The evacuation sign, the red bin, the folding board and cones at the front steps, trestles and yellow boards at the
 ## road, a panel under a red cloth and potted plants before the glass.
