@@ -2014,6 +2014,11 @@ func _sliced(prop: Dictionary) -> bool:
 	var middle := (float(prop["foot"]) + top) / 2.0 # (where it is widest)
 	return minf(depth - middle * back.y - float(prop["half"]), depth - top * back.y) < camera.near
 
+## Whether PGN reaches into the frame of the view south over the chapel's lawn, whose near plane would slice it.
+func _pgn_in_frame() -> bool:
+	return [Pgn.NORTH, Pgn.FACE].any(func(z: float) -> bool:
+		return absf((Vector3(Pgn.EAST + Pgn.BAND_OUT, 0.0, z) - camera.position).dot(camera.global_basis.x)) < view_metres.x / 2.0 + 0.5)
+
 ## Whether a thing standing on the ground (ChapelGrounds.props) covers the student on the screen: nearer to the
 ## camera, and its crown or roof over them. Once it does, they must be well clear of it before it stops.
 func _covers(prop: Dictionary, did: bool) -> bool:
@@ -2052,7 +2057,7 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 		elif cut["name"] == StudentCenter.ROOF_GROUP or cut["name"] == StudentCenter.FRONT_GROUP:
 			hidden = under_arcade
 		elif cut["name"] == Pgn.GROUP:
-			hidden = chapel > 0.4
+			hidden = chapel > 0.4 or (chapel_north > 0.5 and _pgn_in_frame())
 		elif cut["name"] == CoveredCourt.ROOF_GROUP:
 			hidden = CoveredCourt.under_roof(student.position.x, student.position.z)
 		elif cut["name"] == SacredHeart.WALK_ROOF:
@@ -2197,7 +2202,12 @@ func _chapel_view_checks(checks: Dictionary) -> void:
 	stand.call(CHAPEL_SPOT.x, CHAPEL_SPOT.y, 56.0)
 	var pgn_gone: bool = alpha.call(Pgn.GROUP) == 0.0
 	stand.call(-58.0, 34.0, 40.0)
-	checks.pgn_steps_aside = pgn_gone and alpha.call(Pgn.GROUP) == 1.0
+	var pgn_back: bool = alpha.call(Pgn.GROUP) == 1.0
+	# (and from the north lawn once the frame is wide enough to reach it)
+	stand.call(-36.0, 13.2, 84.0)
+	pgn_gone = pgn_gone and alpha.call(Pgn.GROUP) == 0.0
+	stand.call(-20.0, 13.2, 40.0)
+	checks.pgn_steps_aside = pgn_gone and pgn_back and alpha.call(Pgn.GROUP) == 1.0
 	# On the APS road the chapel behind the camera is cut away; zoomed far out it is there, seen from high enough
 	# that the road shows over its roof.
 	ahead = stand.call(0.0, 7.5, 40.0)
