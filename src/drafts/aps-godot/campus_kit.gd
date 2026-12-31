@@ -2027,6 +2027,34 @@ func clump_palms(places: Array, seed_value: int, colors: Array[Color] = ARECA_GR
 
 const FROND := Vector2(1.3, 3.7) ## a frond's drawn width and length
 
+const BAMBOO_GREENS: Array[Color] = [Color("3d5a27"), Color("547431"), Color("6d8f39"), Color("8aa948"), Color("adc25c")]
+
+## A clump of bamboo `radius` across at its foot, up to 9 m tall: culms that lean out, small-leaved sprays up their
+## upper two thirds. As with the trees only a few large cards cast its shade (world.gd _shade_layers).
+func bamboo(at: Vector3, radius: float, seed_value: int) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var straw: Array[Material] = [w.material("plain", Color("b8a95f")), w.material("plain", Color("a59b52")), w.material("plain", Color("8f9a4d"))]
+	var spots := []
+	for i in roundi(radius * 20.0):
+		var a := random.randf() * TAU
+		var r := sqrt(random.randf()) * radius
+		var out := Vector3(cos(a), 0, sin(a))
+		var foot := at + out * r
+		var top := foot + Vector3(0, random.randf_range(6.5, 9.3), 0) + out * (0.4 + r / radius * 1.4) + Vector3(random.randf_range(-0.3, 0.3), 0, random.randf_range(-0.3, 0.3))
+		bar(foot, top, 0.042, straw[i % 3])
+		for k in 6:
+			var t := 0.34 + k * 0.125 + random.randf_range(-0.05, 0.05)
+			var spot := foot.lerp(top, t) + out * random.randf_range(0.1, 0.7) - Vector3(0, 0.05 * k, 0)
+			spots.append([spot, random.randf_range(0.62, 1.05) * (1.0 - 0.1 * absf(k - 2.0)), at + Vector3(0, 4.6, 0)])
+	w._clusters(spots, 1.3, w._sprig_material(BAMBOO_GREENS, 1.3, 11, 2, 96, seed_value % 3), random)
+	var pads := []
+	for k in 6:
+		var a := TAU * k / 6.0 + random.randf_range(-0.4, 0.4)
+		var y := 3.4 + 0.95 * k
+		pads.append([at + Vector3(cos(a) * radius * 0.55, y, sin(a) * radius * 0.55), radius * 0.62 + 0.1 * y])
+	w._shade_layers(pads, BAMBOO_GREENS, random)
+
 ## Royal palms, each [foot, height]: a straight ringed trunk, dark with moss below and pale above, wound
 ## round with white rope from knee height up (`rope`), the smooth green shaft of the crown, and long
 ## fronds that arch out and hang, their leaflets drawn one by one. All their crowns are one draw.

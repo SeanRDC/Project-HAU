@@ -652,7 +652,7 @@ func _plant(prop: Dictionary, seed_value: int) -> void:
 		"north tree", "south tree":
 			w._spreading_tree(at, tall, seed_value, w.SUNNY_GREENS)
 		"north bamboo", "south bamboo":
-			w._bamboo(at, tall, roundi(tall * 24.0), seed_value)
+			kit.bamboo(at, tall, seed_value)
 		"foxtail":
 			kit.young_palms([[at, tall]], seed_value, Kit.FOX_GREENS)
 		"palm":
