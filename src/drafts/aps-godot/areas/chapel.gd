@@ -85,11 +85,14 @@ const LEDGE_WIDE := 2.1
 ## The cross: its place, foot, arms' height, top and half its span; the steel frame's foot.
 const CROSS := {"x": 27.5, "foot": 14.6, "arms": 18.3, "top": 20.2, "span": 1.9, "frame": 11.9}
 
-## The groups the camera layers go by (aps.gd): OUTSIDE is never drawn from inside; what the view inside alone
-## shows is chapel_inside.gd's.
+## The groups the camera layers go by (aps.gd): OUTSIDE and the FRONT_DOORS' leaves are never drawn from inside, the
+## glass storey along the SIDES and its doors are drawn in both; what the view inside alone shows is chapel_inside.gd's.
 const GROUP := "Chapel"
 const OUTSIDE := "ChapelOutside"
+const SIDES := "ChapelSides"
 const DOORS := "ChapelDoors"
+const FRONT_LEAVES := "ChapelFrontLeaves"
+const SIDE_LEAVES := "ChapelSideLeaves"
 
 # --- Its shape --------------------------------------------------------------------------------
 
@@ -193,16 +196,17 @@ static func side_door(bay: int) -> Vector2:
 ## Everything here lies in this box.
 const REACH := Rect2(-9.2, -20.0, 41.7, 40.0)
 
-## Inside the glass and the walls: the hall, before the altar, in the side rooms.
-static func inside(x: float, z: float) -> bool:
-	return in_hall(to_chapel(x, z))
+## Inside the glass and the walls: the hall, before the altar, in the side rooms. (`slack` out past the glass: the
+## view changes over a step later than it is crossed, so nobody on a door's sill makes it flicker.)
+static func inside(x: float, z: float, slack := 0.0) -> bool:
+	return in_hall(to_chapel(x, z), slack)
 
-static func in_hall(p: Vector2) -> bool:
-	if p.x < GLASS_X or p.x > BACK + 0.2 or not REACH.has_point(p):
+static func in_hall(p: Vector2, slack := 0.0) -> bool:
+	if p.x < GLASS_X - slack or p.x > BACK + 0.2 or not REACH.has_point(p):
 		return false
 	var away := absf(p.y)
 	if p.x < 23.4:
-		return by_wall(p).y < -0.12
+		return by_wall(p).y < -0.12 + slack
 	return away < 6.95 or p.x > float(wing_at(away)[0]) + 0.1
 
 ## On the raised floor outside the glass: the terrace before the doors and along both sides.
@@ -282,6 +286,14 @@ static func floor_height(x: float, z: float) -> float:
 	step = side_step(p)
 	return FLOOR - STAIR_RISE * step if step > 0 else NAN
 
+## Where the roof keeps the rain out (Atmosphere.shelter), as world boxes: the hall and the terraces under its edge.
+static func roofed() -> Array[AABB]:
+	var boxes: Array[AABB] = []
+	for part: Array in [[-1.5, 1.0, 9.3, 9.6], [1.0, 12.0, 14.1, 9.2], [12.0, 16.0, 11.3, 9.3], [16.0, 24.0, 9.5, 9.6], [24.0, 28.0, 11.2, 11.0], [28.0, 32.2, 17.0, 11.6]]:
+		var at := to_world(Vector2(part[0], -part[2]))
+		boxes.append(AABB(Vector3(at.x, FLOOR - 0.1, at.y), Vector3(part[1] - part[0], part[3] + 0.1, part[2] * 2.0)))
+	return boxes
+
 # --- Building it ------------------------------------------------------------------------------
 
 var w: RefCounted
@@ -306,11 +318,14 @@ func build(world: RefCounted) -> void:
 			_fins()
 			_roof()
 			for side: float in [-1.0, 1.0]:
-				_side(side)
+				_upper_side(side)
 				_boxes(side)
 				_wing_wall(side)
 			_cross()
 			_lamps())
+		kit.grouped(SIDES, func() -> void:
+			for side: float in [-1.0, 1.0]:
+				_side(side))
 		kit.grouped(DOORS, _doors))
 
 func _facing(side: float) -> Kit:
@@ -469,12 +484,9 @@ func _roof() -> void:
 		var c := v * 2.0 - 1.0
 		return Vector3(BACK, lerpf(shell.call(n, c), rims[n] - ROOF_THICK, u), edge[n].y * c), Vector3.RIGHT, trim)
 
-## A side wall: four bays of glass between double pillars, a beam, the white wall over it with a gold panel in a
-## pointed arch over every bay.
+## A side wall's storey of glass: four bays between double pillars, a beam over them.
 func _side(side: float) -> void:
 	var here := _facing(side)
-	var gold: Material = w.material("stucco", Color("f0bc55"))
-	var gilt: Material = w.material("plain", Color("e9e2cf"))
 	var joint: Material = w.material("plain", Color("dfe9e4"))
 	var length := BAY * BAYS
 	var span := func(a: float, b: float, y0: float, y1: float, z0: float, z1: float, made: Material) -> void:
@@ -505,7 +517,12 @@ func _side(side: float) -> void:
 	span.call(0.6, length + 0.1, GLASS_TOP + 0.1, GLASS_TOP + 0.2, -0.3, 0.19, trim)
 	span.call(0.6, length + 0.1, BEAM_TOP - 0.2, BEAM_TOP - 0.08, -0.3, 0.28, trim)
 	span.call(0.6, length + 0.1, BEAM_TOP - 0.08, BEAM_TOP, -0.3, 0.38, trim)
-	# The wall over the beam, a bay at a time, cut out round its arch.
+
+## The white wall over a side's beam, a bay at a time, a gold panel in a pointed arch in each.
+func _upper_side(side: float) -> void:
+	var here := _facing(side)
+	var gold: Material = w.material("stucco", Color("f0bc55"))
+	var gilt: Material = w.material("plain", Color("e9e2cf"))
 	var tops := [9.45, 9.4, 9.6, 10.0, 10.8]
 	for k in BAYS:
 		var a := k * BAY if k else 0.6
@@ -663,9 +680,11 @@ func _wing_wall(side: float) -> void:
 		lip.append(Vector3(p.x, LEDGE, p.y * side))
 	kit.sweep(lip, 0.34, 0.14, trim)
 	# The back, on the Formation Center.
-	kit.block(BACK, BACK + 0.25, LAWN - 0.1, 11.55, side * 7.4, side * 19.7, white)
-	if side > 0.0:
+	kit.block(BACK, BACK + 0.25, LAWN - 0.1, 11.75, side * 7.4, side * 19.7, white)
+	kit.block(BACK + 0.2, BACK + 1.35, LAWN - 0.1, 11.55, side * 7.4, side * 7.5, white)
+	if side > 0.0: # (a shallow bay behind the altar, with its own flat roof)
 		kit.block(BACK + 1.2, BACK + 1.35, LAWN - 0.1, 11.55, -7.4, 7.4, white)
+		kit.block(BACK - 0.05, BACK + 1.4, 11.5, 11.7, -7.5, 7.5, white)
 
 ## The gold cross on its white steel frame, lit after dark.
 func _cross() -> void:
@@ -717,21 +736,23 @@ func _lamps() -> void:
 ## Every door: two leaves of glass on pivots, each named for aps.gd to swing: its closed turn and the way it opens
 ## are kept on it.
 func _doors() -> void:
-	for door: Array in FRONT_DOORS:
-		var half: float = (door[1] - door[0]) / 2.0 - 0.012
-		for way: float in [-1.0, 1.0]:
-			var hinge := kit.frame * Vector3(GLASS_X, 0.0, door[0] if way < 0.0 else door[1])
-			# (closed, a leaf runs along z towards the middle; it opens in, to the hall)
-			_leaf(hinge, half, 2.84, PI / 2.0 * way, -way)
-	for side: float in [-1.0, 1.0]:
-		var here := _facing(side)
-		for k in BAYS:
-			var door := side_door(k)
-			var half := (door.y - door.x) / 2.0 - 0.012
-			for end: float in [-1.0, 1.0]:
-				var hinge := here.frame * Vector3(side * (door.x if end < 0.0 else door.y), 0.0, -0.12)
-				var along := here.frame.basis * Vector3(-end * side, 0, 0)
-				_leaf(hinge, half, SIDE_DOOR_TOP - 0.02, atan2(-along.z, along.x), -end * side)
+	kit.grouped(FRONT_LEAVES, func() -> void:
+		for door: Array in FRONT_DOORS:
+			var half: float = (door[1] - door[0]) / 2.0 - 0.012
+			for way: float in [-1.0, 1.0]:
+				var hinge := kit.frame * Vector3(GLASS_X, 0.0, door[0] if way < 0.0 else door[1])
+				# (closed, a leaf runs along z towards the middle; it opens in, to the hall)
+				_leaf(hinge, half, 2.84, PI / 2.0 * way, -way))
+	kit.grouped(SIDE_LEAVES, func() -> void:
+		for side: float in [-1.0, 1.0]:
+			var here := _facing(side)
+			for k in BAYS:
+				var door := side_door(k)
+				var half := (door.y - door.x) / 2.0 - 0.012
+				for end: float in [-1.0, 1.0]:
+					var hinge := here.frame * Vector3(side * (door.x if end < 0.0 else door.y), 0.0, -0.12)
+					var along := here.frame.basis * Vector3(-end * side, 0, 0)
+					_leaf(hinge, half, SIDE_DOOR_TOP - 0.02, atan2(-along.z, along.x), -end * side))
 
 ## One leaf from its hinge along its own x: the pane, steel at its foot and head, a long pull either side of it.
 func _leaf(hinge: Vector3, wide: float, tall: float, shut: float, opens: float) -> void:
@@ -744,6 +765,7 @@ func _leaf(hinge: Vector3, wide: float, tall: float, shut: float, opens: float) 
 	pivot.rotation.y = shut
 	pivot.set_meta("shut", shut)
 	pivot.set_meta("opens", opens)
+	pivot.set_meta("wide", wide)
 	saved.add_child(pivot)
 	w.root = pivot
 	var plain := Kit.new(w)
