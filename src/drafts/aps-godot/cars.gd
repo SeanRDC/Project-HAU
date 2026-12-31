@@ -1,6 +1,6 @@
 extends RefCounted
 ## The cars parked on campus: real models of the ones common in the Philippines, built in Blender by
-## script (tools/blender/car_kit.py and one script per car) into models/car_<id>.glb. A model is one
+## script (tools/blender/car_kit.py, car_body.py and one script per car) into models/car_<id>.glb. A model is one
 ## mesh with its nose to -z and its middle on the ground at the origin; its surfaces are named Paint,
 ## Glass, Chrome, Gloss (lamps, alloys, black trim that shines) and Trim (rubber, plastic, seats, the
 ## letters), and get the materials below. All carry colours at their corners: for Paint the dust low
@@ -9,10 +9,14 @@ extends RefCounted
 ## Each model's half width and half length on the ground (metres), for parking and walking round it.
 const MODELS := {
 	"fortuner": Vector2(0.98, 2.42),
+	"innova": Vector2(0.97, 2.39),
+	"vios": Vector2(0.92, 2.23),
+	"city": Vector2(0.9, 2.24),
+	"civic": Vector2(0.95, 2.35),
 }
 ## Roughness, metal and reflection by surface.
 const SHINE := {
-	"Paint": [0.26, 0.0, 0.4],
+	"Paint": [0.28, 0.0, 0.25],
 	"Glass": [0.12, 0.0, 0.24],
 	"Chrome": [0.2, 0.9, 0.5],
 	"Gloss": [0.25, 0.05, 0.3],
@@ -55,9 +59,9 @@ static func _material(surface: String, colour: Color) -> StandardMaterial3D:
 		made.vertex_color_use_as_albedo = true
 		if surface == "Glass":
 			made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		if surface == "Paint": # (the clear lacquer over it)
+		if surface == "Paint": # (a thin clear lacquer over it: more of it and a side seen at a slant turns white with sky)
 			made.clearcoat_enabled = true
-			made.clearcoat = 0.6
+			made.clearcoat = 0.06
 			made.clearcoat_roughness = 0.08
 		made.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 		made.roughness = shine[0]

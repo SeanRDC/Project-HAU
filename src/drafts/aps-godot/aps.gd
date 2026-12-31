@@ -6,6 +6,7 @@ extends Node
 const World := preload("res://world.gd")
 const Student := preload("res://student.gd")
 const Sound := preload("res://audio.gd")
+const Cars := preload("res://cars.gd")
 const Chapel := preload("res://areas/chapel.gd")
 const ChapelGrounds := preload("res://areas/chapel_grounds.gd")
 const ChapelInside := preload("res://areas/chapel_inside.gd")
@@ -2768,12 +2769,8 @@ func _verify_and_capture() -> void:
 		var south_forward := -camera.global_basis.z
 		checks.walk_chapel_south = student.position.x > -2.0 and ChapelGrounds.on_south_walk(student.position.x, student.position.z) \
 			and south_forward.dot(Vector3.FORWARD) > 0.9 and camera.near > 20.0
-		# From the empty bay in the chapel-side parking, out along its slant onto the end of the south walk, and up it.
-		var bay_x := Sjh.PARKING.position.x + 1.4
-		var bay_z := Sjh.PARKING.position.y + 3.6
-		while World.blocked(bay_x, bay_z) and bay_x < 20.0:
-			bay_x += Sjh.SLANT_BAY
-		student.place(bay_x, bay_z)
+		# From the bay kept free in the chapel-side parking, out along its slant onto the end of the south walk, and up it.
+		student.place(Sjh.WALK_BAY, Sjh.PARKING.position.y + 3.6)
 		_snap_follow()
 		for i in 150:
 			var out := Vector2(-sin(Sjh.SLANT), -cos(Sjh.SLANT))
@@ -2852,14 +2849,27 @@ func _verify_and_capture() -> void:
 		var deep := Sjh.world(20.0, -10.0)
 		var walk := Sjh.world(25.0, -1.8)
 		checks.sjh_solid = World.blocked(deep.x, deep.y) and World.blocked(Sjh.MARY.x, Sjh.MARY.y)
-		# The parked Fortuner: whole, in its colours, inside its bay, solid from end to end and no further.
+		# The parked cars: real models of every kind, whole, in their colours, each in a bay of its own, solid from end to end
+		# and no further; most bays are free to walk through.
 		var models := scene.find_children("Car *", "MeshInstance3D", true, false)
-		var modelled: Array[Vector3] = Sjh.cars().filter(func(car: Vector3) -> bool: return Sjh.model_of(car) != "")
-		var parked_ok := not modelled.is_empty() and models.size() == modelled.size()
-		for car in modelled:
+		var rear_models := Sjh.REAR_CARS.filter(func(car: Array) -> bool: return Cars.MODELS.has(car[1])).size()
+		var parked := Sjh.cars()
+		var parked_ok := parked.size() >= 10 and models.size() == parked.size() + rear_models \
+			and Cars.MODELS.keys().all(func(model: String) -> bool: return parked.any(func(car: Vector3) -> bool: return Sjh.model_of(car) == model))
+		for car in parked:
 			var ends := Sjh.half_of(car)
-			parked_ok = parked_ok and World.blocked(car.x, car.y - ends.y + 0.1) and not World.blocked(car.x, car.y - ends.y - 0.4) \
-				and Sjh.on_parking(car.x, car.y - ends.y) and not World.blocked(car.x + 1.3, car.y - 1.0)
+			var turn := Sjh.turn_of(car)
+			var middle := Vector2(car.x, car.y)
+			var nose := Vector2(-sin(turn), -cos(turn))
+			var road := nose if nose.y * (109.0 - car.y) > 0.0 else -nose # (its end towards the road between the rows)
+			var end := middle + road * (ends.y - 0.1)
+			var past := middle + road * (ends.y + 0.4)
+			var beside := middle + road * 1.0 + nose.orthogonal() * 1.3
+			parked_ok = parked_ok and World.blocked(end.x, end.y) and not World.blocked(past.x, past.y) \
+				and Sjh.on_parking(end.x, end.y) and not World.blocked(beside.x, beside.y) \
+				and Sjh.bays().filter(func(bay: Vector2) -> bool: return bay.distance_to(middle) < 0.4).size() == 1
+		checks.parking_mostly_free = Sjh.bays().filter(func(bay: Vector2) -> bool: return not World.blocked(bay.x, bay.y)).size() == Sjh.bays().size() - parked.size() \
+			and parked.size() * 3 < Sjh.bays().size() and not World.blocked(Sjh.WALK_BAY, Sjh.PARKING.position.y + 2.2)
 		for car: MeshInstance3D in models:
 			var box := car.get_aabb()
 			parked_ok = parked_ok and box.size.x < 2.4 and box.size.z < 5.0 and absf(box.position.y) < 0.03 and box.size.y > 1.2 \

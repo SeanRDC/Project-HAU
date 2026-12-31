@@ -127,6 +127,8 @@ const SLANT_BAY := 2.9
 ## The bay (its car's x) kept free where the walk along the chapel comes out (chapel_grounds.gd).
 const WALK_BAY := -25.2
 const FRONT_ROW := Rect2(-48.0, 115.2, 82.0, 5.4)
+## The front row's bays, straight ones.
+const BAY := 2.6
 ## The gap in the front row at the entrance steps (world x).
 const ENTRANCE_GAP := Vector2(-18.5 + EAST_SHIFT, -4.5 + EAST_SHIFT)
 ## The Mary statue at the building's right (west) end, as seen from the front, and the
@@ -177,10 +179,11 @@ const BED_END := -38.6
 const ENTRY := Vector2(-9.9, -6.8)
 const ENTRY_FLOOR := 0.75
 const ENTRY_TOP := 3.4
-## The vehicles parked nose out along the back: local x, kind (0 car, 1 van, 2 pickup), colour.
-const REAR_CARS := [[-19.8, 2, "f1f1ec"], [-17.2, 0, "3a3f44"], [-14.0, 0, "b9bcbd"], [-11.3, 0, "c9cac6"],
-	[-8.2, 1, "e9e2d2"], [-5.4, 1, "e9e2d2"], [-2.5, 2, "f2f2ee"], [0.3, 2, "f2f2ee"], [15.2, 0, "b8322c"],
-	[20.4, 0, "1c2128"], [23.2, 1, "f1f1ec"], [26.0, 1, "e6dcc6"], [28.8, 0, "b9bcbd"], [31.6, 0, "e9e9e6"]]
+## The vehicles parked nose out along the back: local x, what (a model of cars.gd, or a plain "van"
+## or "pickup"), colour.
+const REAR_CARS := [[-19.8, "pickup", "f1f1ec"], [-17.2, "civic", "3a3f44"], [-14.0, "vios", "b9bcbd"], [-11.3, "city", "c9cac6"],
+	[-8.2, "van", "e9e2d2"], [-5.4, "van", "e9e2d2"], [-2.5, "pickup", "f2f2ee"], [0.3, "pickup", "f2f2ee"], [15.2, "vios", "9c1f22"],
+	[20.4, "innova", "1c2128"], [23.2, "van", "f1f1ec"], [26.0, "van", "e6dcc6"], [28.8, "city", "b9bcbd"], [31.6, "fortuner", "e9e9e6"]]
 ## The carports: local x from, x to, roof height, depth out from the wall. The sedans' lean-to,
 ## HAU VEHICLE ONLY, the low one to the west.
 const CARPORTS: Array[Vector4] = [Vector4(-15.4, -9.8, 2.8, 5.8), Vector4(-9.6, 1.8, 3.2, 6.0), Vector4(19.0, 33.4, 2.6, 5.8)]
@@ -442,8 +445,8 @@ static func blocked(x: float, z: float) -> bool:
 			if at.distance_to(post) < 0.25:
 				return true
 	for car in cars():
-		# In the car's own frame: the chapel-side row is turned by SLANT.
-		var turn := slant_for(car.y)
+		# In the car's own frame.
+		var turn := turn_of(car)
 		var d := Vector2(x - car.x, z - car.y)
 		var along := Vector2(d.x * cos(turn) - d.y * sin(turn), d.x * sin(turn) + d.y * cos(turn))
 		var half := half_of(car)
@@ -451,20 +454,27 @@ static func blocked(x: float, z: float) -> bool:
 			return true
 	return false
 
-## The parked car that is a real model so far (cars.gd), by its place in the front row (world x); the
-## others are still plain boxes.
-const FORTUNER_AT := 13.2
+## The cars in the two rows' bays; most bays are free, as on most days: a model of cars.gd, in the
+## chapel-side row or not, its bay (world x), its colour, whether it was backed in (its tail to the north), and
+## how far off straight its driver left it (radians).
+const PARKED := [
+	["innova", true, -39.7, "8f9396", false, 0.03], ["vios", true, -28.1, "e9e9e6", true, -0.02],
+	["civic", true, -13.6, "24303f", false, -0.03], ["city", true, -10.7, "b4b7b9", false, 0.02],
+	["vios", true, 6.7, "9c1f22", false, 0.04], ["city", true, 18.3, "6b1f26", true, -0.03],
+	["city", false, -41.4, "e9e9e6", false, 0.02], ["fortuner", false, -28.4, "1c2128", false, -0.03],
+	["innova", false, 2.8, "2c3f63", false, 0.02], ["civic", false, 8.0, "d9dad8", true, 0.03],
+	["fortuner", false, 13.2, "e9e9e6", false, 0.0], ["vios", false, 26.2, "7d8388", false, -0.03]]
 
 static func model_of(car: Vector3) -> String:
-	return "fortuner" if car.y > PARKING.end.y and absf(car.x - FORTUNER_AT) < 0.5 else ""
+	return PARKED[int(car.z)][0]
 
 static func half_of(car: Vector3) -> Vector2:
-	var model := model_of(car)
-	return Vector2(0.98, BOX_HALF) if model == "" else Cars.half_size(model)
+	return Cars.half_size(model_of(car))
 
-## The turn of a car parked at world z: the chapel-side row slants, the front row not.
-static func slant_for(z: float) -> float:
-	return SLANT if z < PARKING.end.y else 0.0
+## A parked car's turn: the chapel-side row slants, the front row not.
+static func turn_of(car: Vector3) -> float:
+	var own: Array = PARKED[int(car.z)]
+	return (SLANT if own[1] else 0.0) + (PI if own[4] else 0.0) + own[5]
 
 static func floor_height(x: float, z: float) -> float:
 	var at := local(x, z)
@@ -478,38 +488,41 @@ static func floor_height(x: float, z: float) -> float:
 	return NAN
 
 static var _cars: Array[Vector3] = []
-## Half the length of the plain box cars.
+## Half the length of a bay's painted lines' middle from the kerb: a car half as long stands right in it.
 const BOX_HALF := 2.2
 
-## The front row parks with its tail up against the kerb (it follows the building's slant):
-## the world z of a car's middle at world x.
+## The front row parks up against the kerb (it follows the building's slant): the world z of its
+## bays' middle at world x.
 static func _front_row_z(x: float) -> float:
 	var u := local(x, FRONT_ROW.get_center().y).x
 	return world(u, KERB_Z + 0.14 + 0.3 + BOX_HALF).y
 
-## The parked cars: x, z (world), colour index. The chapel-side row is nosed in to the
-## grass by the chapel walk, the front row to the road: both face north. Seeded, so
-## every machine parks the same cars.
-static func cars() -> Array[Vector3]:
-	if not _cars.is_empty():
-		return _cars
-	var random := RandomNumberGenerator.new()
-	random.seed = 1717
+## The middles of all bays (world x, z), the one kept free for the walk left out.
+static func bays() -> Array[Vector2]:
+	var out: Array[Vector2] = []
 	var x := PARKING.position.x + 1.4
 	while x < PARKING.end.x - 1.0:
-		if random.randf() < 0.78:
-			var car := Vector3(x, PARKING.position.y + 2.2, random.randi_range(0, 7))
-			if absf(x - WALK_BAY) > 1.0:
-				_cars.append(car)
+		if absf(x - WALK_BAY) > 1.0:
+			out.append(Vector2(x, PARKING.position.y + 2.2))
 		x += SLANT_BAY
 	x = FRONT_ROW.position.x + 1.4
 	while x < FRONT_ROW.end.x - 1.0:
-		var at_steps := x > ENTRANCE_GAP.x and x < ENTRANCE_GAP.y
-		if not at_steps and random.randf() < 0.72:
-			var car := Vector3(x, _front_row_z(x), random.randi_range(0, 7))
-			car.y -= half_of(car).y - BOX_HALF # (a longer car stands further out from the kerb)
-			_cars.append(car)
-		x += 2.6
+		if x < ENTRANCE_GAP.x or x > ENTRANCE_GAP.y:
+			out.append(Vector2(x, _front_row_z(x)))
+		x += BAY
+	return out
+
+## The parked cars: x, z (world), number in PARKED. The chapel-side row is nosed in to the grass by the
+## chapel walk, the front row stands with its back to the kerb; a longer car reaches further out from both.
+static func cars() -> Array[Vector3]:
+	if _cars.is_empty():
+		for i in PARKED.size():
+			var own: Array = PARKED[i]
+			var longer: float = Cars.half_size(own[0]).y - BOX_HALF
+			if own[1]:
+				_cars.append(Vector3(own[2] + longer * sin(SLANT), PARKING.position.y + 2.2 + longer * cos(SLANT), i))
+			else:
+				_cars.append(Vector3(own[2], _front_row_z(own[2]) - longer, i))
 	return _cars
 
 var w: RefCounted
@@ -1009,10 +1022,10 @@ func _rear_ground() -> void:
 		w.rod(sign_at + Vector3(dx, -0.95, -0.15), sign_at + Vector3(dx, 0.3, 0.02), 0.02, Color("c9b85a"))
 	for car in REAR_CARS:
 		var at := Vector3(car[0], -0.04, BACK - 2.8)
-		if car[1] == 0:
-			_car(at, Color(car[2]), -1.0)
+		if Cars.MODELS.has(car[1]):
+			Cars.park(w.root, car[1], at, Color(car[2]))
 		else:
-			_van(at, Color(car[2]), car[1] == 2)
+			_van(at, Color(car[2]), car[1] == "pickup")
 	# Power poles along the wall, two transformers on the east one, the wires between.
 	var tops: Array[Vector3] = []
 	for px in [-50.2, -8.0, 30.0]:
@@ -1534,38 +1547,9 @@ func _parking() -> void:
 	while x <= FRONT_ROW.end.x:
 		if x < ENTRANCE_GAP.x or x > ENTRANCE_GAP.y:
 			w.box(Vector3(0.08, 0.012, 5.0), Vector3(x, -0.035, _front_row_z(x)), paint)
-		x += 2.6
-	var colours: Array[Color] = [Color("1c2128"), Color("e9e9e6"), Color("8a8e92"), Color("6b1f22"), Color("b8b2a4"),
-		Color("2e3f5a"), Color("c44a2c"), Color("43484c")]
+		x += BAY
 	for car in cars():
-		var at := Vector3(car.x, -0.04, car.y)
-		var model := model_of(car)
-		if model == "":
-			_car(at, colours[int(car.z)], -1.0, slant_for(car.y))
-		else:
-			Cars.park(w.root, model, at, colours[int(car.z)], slant_for(car.y))
-
-## A parked car: body, cabin glass, wheels and lights; `nose` +1 faces +z, -1 faces -z,
-## then the whole car turned by `turn` about the vertical.
-func _car(at: Vector3, colour: Color, nose := 1.0, turn := 0.0) -> void:
-	var spin := Basis(Vector3.UP, turn)
-	var paint: Material = w.material("plain", colour)
-	var glass: Material = w.material("glass", Color("2d3a42"))
-	w.box(Vector3(1.78, 0.62, 4.3), at + spin * Vector3(0, 0.62, 0), paint, turn)
-	w.box(Vector3(1.6, 0.52, 2.2), at + spin * Vector3(0, 1.18, -0.25 * nose), glass, turn)
-	w.box(Vector3(1.5, 0.08, 2.0), at + spin * Vector3(0, 1.47, -0.25 * nose), paint, turn)
-	var wheel := CylinderMesh.new()
-	wheel.top_radius = 0.33
-	wheel.bottom_radius = 0.33
-	wheel.height = 0.24
-	wheel.radial_segments = 10
-	for dx in [-0.82, 0.82]:
-		for dz in [-1.35, 1.35]:
-			var tyre: MeshInstance3D = w._mesh(wheel, at + spin * Vector3(dx, 0.33, dz), w.material("plain", Color("1b1b1b")))
-			tyre.rotation = Vector3(0, turn, PI / 2.0)
-	for dx in [-0.6, 0.6]:
-		w.box(Vector3(0.36, 0.12, 0.04), at + spin * Vector3(dx, 0.78, 2.16 * nose), w.glow(Color("f2efe2"), 0.2, 1.0), turn)
-		w.box(Vector3(0.36, 0.12, 0.04), at + spin * Vector3(dx, 0.78, -2.16 * nose), w.material("plain", Color("a3262a")), turn)
+		Cars.park(w.root, model_of(car), Vector3(car.x, -0.04, car.y), Color(PARKED[int(car.z)][3]), turn_of(car))
 
 # --- The Mary statue garden ------------------------------------------------------------
 
