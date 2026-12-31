@@ -37,7 +37,10 @@ Files:
 | `campus_plan.gd` | **Generated, do not edit.** Every building's real outline and the named places from the team's plan, in Godot metres |
 | `roads.gd` | The campus loop road (centre line as straights and turns) and `across()`, the distance across the road at any point |
 | `campus_kit.gd` | **The parts every polished area is built from** (see [The campus standard](#the-campus-standard)): paving, steps, pillars, roofs, iron, piers, lamps, benches, hedges, palms, ground cover, water, flags; and the check that new areas use it |
-| `areas/chapel.gd` | The chapel, its plaza, oval parking, banners, lawn paths, trees and palms |
+| `areas/chapel.gd` | The chapel's outside, from Sean's photos and the measured drawing approved on 2026-12-31, in chapel metres (x back from the front glass, y up from its floor, z south of its middle line): the roof shell with its three fins and the cross, the glass front, seven curved steps, along each side four bays with a glass door in the middle and a gold panel in a pointed arch, terraces with the air conditioners' boxes and stairs between them, the two wings; its shape for the others (`beside`, `by_wall`, `in_hall`) |
+| `areas/chapel_inside.gd` | The chapel inside: aisle and pews, the vaults, the starred vault before the altar, lamps, saints on stands, the two side rooms, its lights and the view's values |
+| `areas/chapel_altar.gd` | The altar: the carved screen in its niche, the side altars, the round platform and what stands on it; the saints, which the hall uses too |
+| `areas/chapel_grounds.gd` | The ground round the chapel: the parking and its seal, the paved ring and ramps, both walks, the lawns with their trees, bamboo, sheds and cages, the bays' kerb by SJH; which side of the chapel is looked at from where, and what steps aside |
 | `areas/plots.gd` | Reserved plots for everything on the layout not built yet: dashed white outlines, painted names and tags, all hidden in play and shown with **F3** (dev) |
 | `areas/gym.gd` | The Immaculate Heart Gymnasium from outside, under its own pivot, with its porch, steps, tents, props, apron and lane, and the ramp up to its side entrance; its doorways are open. What only shows from outside is in groups named `Outdoors...`. The lane by the north gable is flat past the side entrance, then rises east (`LANE_RISE` x 86..97) to `LANE_TOP` 0.55 m at the back, a low retaining wall along its court side |
 | `areas/gym_interior.gd` | Inside the gym: the court, stands, balcony, lobby, rooms, stage and roof structure, its storeys and collision, and which groups the camera cuts away; what only shows in there is in nodes named `OnlyInside` |
@@ -50,7 +53,7 @@ Files:
 | `areas/epiphany.gd` | The Epiphany of Angels, from `assets/epiphany of angels/` and the gate's photos, square to the grid (axis z 86, `AXIS`): the road of dark octagon pavers (`octagon_grey`) from the Sto. Rosario fence (x -261, `WEST`) to the road by Rotonda 2 (x -213.5, `EAST`), pairs of white diamonds along its bands, the seal near the gate (`_seal_texture`, its top to the gate so it reads upright in the gate view); raised curb walks of pebble-wash slabs with ochre panels; the lawns with eight stone angels on panelled pedestals (four a side, sculpted in Blender, see "Statues from Blender"), carved benches on paved beds, rust-brown crook lamps, fluted urns; the Sto. Rosario Gate: carved piers (`_carving`, one relief surface of 2.8 cm steps built from little hills, shared by every pier) with lantern clusters, the double gate's leaves sweeping up to the middle, wings and pedestrian gates (`_curved_iron`, square bars), the street fence, papal flags, the dark LED board; north the bed of heliconias and the covered walk with its pavilion, both under low roofs of old red-brown sheets (`sheet`); south the spreading trees, wild bushes, the fallen trunk, the Memorare stone, the path, the planted gutter along the road by Rotonda 2, and the Main Gate covered walk along the avenue fence; the black swing gate, the Guardian Angel car gate, the hatched crossing and four yellow-nosed steps up to the side gate colonnade's west pavilion. Its camera: facing north with everything nearer than `cut_z` cut away (`view_for`), turning west to the gate near the street end (`west_for`). No cars |
 | `areas/rotonda.gd` | Rotonda 2, the fountain plaza in front of SFJ, from the campus kit, on the plan's plot (middle `CENTER` (-196.6, 84.3), rim 9.6 m): a band of dark washed stone and a pale rim round an inner disc of pale stone with a star drawn in cobbles (from the drone shot "FOUNTAIN IN FRONT OF SFJ.png"), bollard lights, swan-neck lamps at the rim; in the middle a ring of clipped ground cover round the pool: rough stone slabs for its rim, moving water (`water.gdshader`), the stone bowl and eight foaming jets (`spray.gdshader`). An apron west to the Epiphany's road (its kerb opens there) and the flag circle's west flight (`SideGate.FLIGHTS`, four risers) down to it. Facing north there everything nearer than `CUT_Z` (z 94.6) is cut away; past `HAZE_NORTH` the bare ground goes into the haze |
 | `areas/pgn.gd` | The Peter G. Nepomuceno Building (world coordinates, the plot squared to x): an L, the long block's face on the boulevard at z 49.2 and the wing beside APS on the west road. A dark grey ground floor (`4e555b`, 4.2 m) set back 1 m under the first band; nine 3.3 m floors, each a white band (`f4f5f1`, 1.1 m tall, standing out 1.1 m, rounded at the outside corners) over a row of blue windows (`3c63b4`) in white frames, grey ribbed louvres angled at the bands' edge; a white louvred stair screen, the name in gold, an orange strip over the covered walkway; the roof box with its vents. At the west end a blue glass stair tower (`2648d8`) and a dark louvred corner with the name in steel, beside the paver lane (`MiddleRoad.PGN_LANE`) with potted trees up to the courtyard. In the lane the camera looks north (`lane_for`); the boulevard's south view cuts at `MIDDLE_CUT_Z` 50.4, in front of PGN's bands |
-| `areas/formation.gd` | The Sister Josefina G. Nepomuceno Formation Center (world coordinates, front at x 25 facing the east road), set back inside its plot and joined at the back to the chapel's east wall (`CHAPEL_EDGE`): the north wing 2.3 m clear of the lawn-side sidewalk round the bend (`SIDEWALK_FAR`, from the kerb to 13.5 across), the drop-off between the steps and the road. Cream stucco (`f1e8cb`) with white bands (`f7f1dc`); a 4.4 m ground floor whose open colonnade (raised 0.45 m, three steps) has white grilles over dark doors and the name in grey steel letters on the sign band; two 3.5 m floors of windows between slim fins; a white fabric barrel-vault canopy on steel arches over the roof terrace; the 16.2 m stair tower with two green-glass strips behind white louvres; the curved wings (half discs: north r 6.2 full height, south r 7.5 a storey lower). A concrete way in at the north end, grey stamped pavers on the apron and the way out round the island (its two-trunked tree, lime hedges, grey bollard lamps), the gabled green kiosks (`World._kiosk`). Facing it (`view_for`, turn 3 like MGN) the camera cuts away everything east of `CUT_X` 44.8 |
+| `areas/formation.gd` | The Sister Josefina G. Nepomuceno Formation Center (world coordinates, front at x 25 facing the east road), set back inside its plot, two plain blocks at its back against the chapel's (`SOUTH_BACK`, `NORTH_BACK`): the north wing 2.3 m clear of the lawn-side sidewalk round the bend (`SIDEWALK_FAR`, from the kerb to 13.5 across), the drop-off between the steps and the road. Cream stucco (`f1e8cb`) with white bands (`f7f1dc`); a 4.4 m ground floor whose open colonnade (raised 0.45 m, three steps) has white grilles over dark doors and the name in grey steel letters on the sign band; two 3.5 m floors of windows between slim fins; a white fabric barrel-vault canopy on steel arches over the roof terrace; the 16.2 m stair tower with two green-glass strips behind white louvres; the curved wings (half discs: north r 6.2 full height, south r 7.5 a storey lower). A concrete way in at the north end, grey stamped pavers on the apron and the way out round the island (its two-trunked tree, lime hedges, grey bollard lamps), the gabled green kiosks (`World._kiosk`). Facing it (`view_for`, turn 3 like MGN) the camera cuts away everything east of `CUT_X` 44.8 |
 | `areas/aero.gd` | Aero Hall (the plan's annex; only its front part is built, the strips behind the gym are bare): one storey of navy ribbed walls (`2d3548`) on a white base under dark grey ribbed gable roofs with black fascias; the taller front block's gable faces the gym's GYM doorway. The concrete beside it starts at x 38.8 (SJH's east face, with room for SJH's 2 m shift east). Facing the gym from out here the camera cuts away everything west of `CUT_X` 38.6, past the road's end only (`cut_for`) |
 | `areas/beside_aps.gd` | Beside APS, from `assets/Fix beside aps/`: between the canteen wing's east wall (x 43.45) and the Covered Court (x 53). North of the tip a paved lane (`LANE_Y` -0.05) between the canteen's back and Sacred Heart's front (x 51.2), on past APS's east block (`APS_EAST`, x 36.8..46.7, white, 21 m, sunshade slabs and windows on its lane face) to the gate under the bridge (`GATE_Z` -13.8, the new north bound). In the lane the camera faces the side the student is on, like the boulevard: west at APS's back from the west half (`lane_west`), east at Sacred Heart's front from the east half (`lane_east`), north up the lane in the middle; behind the student's side is cut away, and the controls keep their side while a key is held; past the tip a kerbed island of interlocking pavers (`ISLAND`, x 44.4..48.8, z 23.5..47.5, at 0.0) on the east road: the pergola at its north end (cream stone-block pillars 2.85 m in two rows 3.3 m apart, dark steel frame and ribbed roof, wire mesh, hanging roots, the vine roof and fringe, red concrete tables `b04a33` with benches, palms in stone bowls, clay pots), then green picnic sheds under two tall trees, a palm bowl and a big pot. At the tip's foot round wooden tables under square brown umbrellas (`8e4c38`) and two bins; east of the island an empty parking lane (`PARKING`, 3.8 m, at the road's height) down to the gym's apron. No cars |
 | `areas/court.gd` | The Covered Court, from `assets/images/buildings/covered court beside IH/` (world coordinates; the plot is drawn in `plan.ts`, 4 m east and 3 m south of OSM, the shed x 53..99, z 22..59): floor at 0.3 m; a gabled nave on grey steel portal frames (`7c8186`, columns every 5 m at z 26.3 and 54.7, knee 9.2, ridge 15.2) and a low aisle each side on lattice girders (eave 5.4, top 6.3); pale ribbed roofs; both gables white ribbed sheet round a big arched window grid with louvre panels. Inside: the maroon basketball court across the west end (`7a2e30`, olive border `8a7a47`, grey keys, the winged seal, HOLY ANGEL UNIVERSITY painted beside it), two red volleyball courts (`a03f2f`, orange edges) with black net posts and ladders, white monobloc chairs, concrete bleachers under the north aisle, a concrete parapet along the south side, the west front's steel railing and small stands; the yellow AERO LABORATORY gate at x 93.5 (the lab behind it closed). The roof is its own node (`ROOF_GROUP`), faded while the student is under it; on the floor the camera faces east down the courts (`view_for`) and cuts away everything west of the front. Facing south from the lane the camera cuts away everything north of `CUT_Z` |
@@ -112,16 +115,17 @@ start; an older one is brought to it when it is next worked on.
 
    | For | Use |
    | --- | --- |
-   | Paving | `w.worn("washed", ...)` (pebble-washed stone, pale and dark), `cobbles`, `ground_ring`, `rim_slabs`, `strip`, `crack` |
-   | Steps and edges | `prism` for sloped cheeks, `block` for treads with a pale worn nosing; paint only at the ends by the steps |
+   | Paving | `w.worn("washed", ...)` (pebble-washed stone, pale and dark), `cobbles`, `ground_ring`, `rim_slabs`, `strip`, `crack`; `flat` for any outline; `bare_ground` (earth worn through a lawn, drifts of dry grass) |
+   | Steps and edges | `prism` for sloped cheeks, `block` for treads with a pale worn nosing; paint only at the ends by the steps; `slab` (a raised floor or step on any outline) |
+   | Curved things | `smooth` (a line through points) and `aside` (its other edge) for walks and kerbs; `sweep` (a bar along a line in space: a kerb round a bend, a vault's rib, a coping); `surface` (a bent sheet from a function: a roof's shell, a vault); `gothic` (a pointed arch's outline) |
    | Roads | `w.worn("broomed", ...)` with joints and a `long_crack` down each lane; `kerb` (cast, its road edge taken off, joints, a worn lip); markings laid flat in `w.material("paint", ...)` |
    | Covered walks | `walk_pillar` (waist moulding, dark carved panels), `hip_roof` and `slope` with `covering("clay")` or `covering("sheet")`, rafters' ends under the eaves |
-   | Inside | `w.worn("travertine", ...)` and `w.worn("cotto")` floors (they stay dry in rain), `patterned_rail` (the iron balustrade with ringed drops, its handrail in wood or steel, also up a stair), `arch` (the wall over a flattened or full arch), `hung_lantern`, `form` (a modelled shape from oval rings: a bust, a statue), `ivy` (curtains of it from a truss or a wall's top), `plastic_chair` (single or stacked), `seal` (the university's shield, painted) |
+   | Inside | `w.worn("travertine", ...)` and `w.worn("cotto")` floors (they stay dry in rain), `patterned_rail` (the iron balustrade with ringed drops, its handrail in wood or steel, also up a stair), `arch` (the wall over a flattened or full arch), `hung_lantern`, `form` (a modelled shape from oval rings: a bust, a statue), `ivy` (curtains of it from a truss or a wall's top), `plastic_chair` (single or stacked), `seal` (the university's shield, painted), `clear_glass` with `panes` (see-through glass, for a room behind it) |
    | Walls | `mouldings` (cornices and bands from rows of [bottom, top, how far out, material], returned round the ends), `dentils`, `ionic` columns with `ionic_head`, `pierced_rail` (a low wall of pierced panels), `letters` (raised serif capitals, only those in `GLYPHS`), `garland`, `clad` (metal panels with open joints), `box_canopy` (panels round a canopy, its underside drawn in), `awning_grid` (a window grid with some panes pushed out, fins before it), `mural` (leaning painted bands, on a curved wall too; given one `origin`, the pieces of a cut wall line up); in a `Kit.new(w, turn, point)` turned to the wall, x along it and z out of it |
    | Fences and gates | `pipe_rail` (steel tube, up a slope too), `grille`, `scissor_gate`, `pier`, `iron_line`, `curved_iron`, `chain`, `picket_fence` (low, for gardens) |
-   | Things standing about | `bowl_urn` and `vase_urn` (carved stone), `bowl_pot` (terracotta), `slab_bench`, `bollard`, `swan_lamp`, `scroll_lamp` and `lantern_post` (their lights are in `world.lamps`), `lantern` (the old glass one, to hang), `steel_pole`, `bins`, `flag` |
+   | Things standing about | `bowl_urn` and `vase_urn` (carved stone), `bowl_pot` (terracotta), `slab_bench`, `bollard`, `swan_lamp`, `scroll_lamp` and `lantern_post` (their lights are in `world.lamps`), `lantern` (the old glass one, to hang), `steel_pole`, `bins`, `flag`, `banner` (hung from a bar), `square_bollard`, `picnic_shed`, `bulbs` (a string of them) |
    | Clipped plants | `hedges` in the photos' colours (`HEDGE_GREENS`, `RED_TIPS`, `LIME`), `clipped_tree` (`WHITE_TOPS`), `balls` and `cloud_tree` (balls on one stem), `cones` (small conifers), `ground_cover` |
-   | Trees and wild plants | `royal_palms`, `young_palms` (short stems, for beds under windows), `clump_palms` (arecas, MacArthur palms), `lady_palms` (fans on thin canes, for planters and pots), `bougainvilleas`; `_strap_bed` in `TI_REDS` for ti plants; in `world.gd` `_spreading_tree`, `_bush`, `_strap_bed` |
+   | Trees and wild plants | `royal_palms`, `young_palms` (short stems, for beds under windows), `clump_palms` (arecas, MacArthur palms), `bamboo`, `lady_palms` (fans on thin canes, for planters and pots), `bougainvilleas`; `_strap_bed` in `TI_REDS` for ti plants; in `world.gd` `_spreading_tree`, `_bush`, `_strap_bed` |
    | Lawns | `w.worn("lawn", Color("dcebb4"))` with `tufts` at the edges and fallen leaves (`_litter`) |
    | Water | `water`, `jets` (foaming columns) and `streams` (thin arcs) |
 
@@ -151,10 +155,11 @@ start; an older one is brought to it when it is next worked on.
 - **APS on the grid:** the classroom wing x −63..18 (its real west end, beside
   PGN), the tall balcony block x 18..31, the stair tower x 31.3..36.5, the
   canteen wing x 32.7..43.3 and z −4.2..24.95 (its tip on the plan's z 24.9).
-- **The chapel** is at (4.7, 58.8); its round front faces west at x −25.7.
+- **The chapel**'s own zero, its front glass on its middle line, is at (−21.9, 59.4) (`Chapel.ORIGIN`); it faces
+  west, and its roof runs from x −27.5 at the lowest fin's middle back to 10.3.
 - **Ground levels:** lawn −0.2 (the base under everything), road −0.19, kerb
-  top 0.0, sidewalk and plaza −0.04, lawn path −0.17, canopy tile 0.03, patio
-  −0.05, canteen hall floor 0.45, chapel floor 0.9, gym hall floor 0.75 (the
+  top 0.0, sidewalk −0.04, canopy tile 0.03, patio
+  −0.05, canteen hall floor 0.45, chapel floor 1.06 (`Chapel.FLOOR`; its parking −0.04, its walks −0.15), gym hall floor 0.75 (the
   stands' deck and the balcony 4.95, bleacher rows +0.4 each, the stage 1.95), SJH's
   raised ground floor 0.9 (`Sjh.WALK_Y`: the cars park at road level) and the brown
   sidewalk and stair landing along its front 0.5 (`Sjh.LANDING_Y`); risers 0.1, treads 0.33.
@@ -347,7 +352,9 @@ fixed seed (`61015 + kind.hash()`), so every machine gets identical pixels.
 | dirt | 2.5 | `#9a8566` | pebbles in four browns and darker trodden patches (the picnic strip, the corner garden; building plots tinted `#e8e1cb`) |
 | floor | 2.4 | `#d9bfa9` | peach 30 cm ceramic tiles, light grout, the odd paler tile (the APS hallway, stair treads tinted `#eee9e2`) |
 | ledge | 1.2 | `#8a7d6a` | ledgestone: thin stacked slates in browns and greys with dark gaps (the hallway's front piers) |
-| pavers | 2.4 | `#a69b8d` | stamped concrete: 16 px slabs of slightly different tone with dark joints (the chapel plaza and parking) |
+| pavers | 2.4 | `#a69b8d` | stamped concrete: 16 px slabs of slightly different tone with dark joints (the side gate's walks, PGN's lane) |
+| slates | 3.2 | `#8a8074` | the chapel's parking: big slates stamped in brown-grey concrete, courses 40 cm deep, 35 to 85 cm long, worn pale on their upper edge |
+| stamped | 2.4 | `#85755a` | the ring round it: ochre-brown cobbles about 22 by 15 cm in broken courses, moss in some joints |
 | concrete | 4.0 | `#a3a49c` | faint stains, a saw-cut joint at each tile edge (the gym's apron, lane and walk) |
 | slate | 2.4 | `#605e5c` | grey stone tiles in staggered 16 px courses (the gym's lower walls) |
 | solar | 1.0 | `#26364f` | 16 px cells with lighter lines and a faint sheen (the gym's roof panels) |
@@ -518,14 +525,15 @@ the plants in [The campus standard](#the-campus-standard).)
   shadows. Seeded placement: a thick band along the lawn's kerbs, scattered tufts across
   the lawn, a carpet of half-size clumps between them, rings round tree roots, half-size
   moss where the patio meets walls, the rail and the sidewalk, and grass round the dirt
-  yard. The chapel lawn inside the road loop is kept and mown: its own "lawn" floor and
-  only small clumps (no wild grass or clover) along the kerbs and round the trunks. Under
-  every tree on it, fallen leaves (`_fallen_leaves`): one pixel-leaf decal per tree, 0.6 ×
-  its height across, brown, tan, yellow and olive, thicker towards the trunk. Decals use
+  yard. The chapel's lawns inside the road loop have their own "lawn" floor, worn through to bare earth
+  under the trees (`kit.bare_ground`, places in `ChapelGrounds.BARE`), with small clumps (no wild
+  grass or clover) where `ChapelGrounds.grassy()` allows them, and fallen leaves (`_fallen_leaves`,
+  drawn by `_litter`) round the trunks. Decals use
   nearest filtering (`rendering/textures/decals/filter=0` in `project.godot`): with
   mipmaps the low camera blurs small pixel details on the ground away. Keep the tufts
   under 10 000.
-- **Bamboo** (`_bamboo`): culms are thin rods leaning out from a tight base,
+- **Bamboo**, new work: `kit.bamboo`, the culms with the trees' clusters of small leaves (`BAMBOO_GREENS`), shaded by a
+  few large cards. **Before the standard** (`_bamboo`, still by APS and SJH): culms are thin rods leaning out from a tight base,
   with six small blade clusters each along their upper two thirds, arching out and
   drooping a little, in one `MultiMesh` per clump. Its leaf texture is
   `_leaf_material(seed, center, BAMBOO_COLORS, true)`: thin drooping blades in
@@ -608,8 +616,7 @@ Night lights (in `world.lamps`, visible only at night):
 - Gym entrance lights: omni `#ffd79d`, 1.2, reach 6.0 (front doors, and MGN's porch); 1.0,
   reach 6.5 (two under the side canopy). Gym wall lamps are emissive only
   (`glow(#f6f1e1, 0, 1.6)`), no light.
-- Path bollards (the chapel's south walk): emissive only (`glow(#f2d38c, 0.15, 1.8)`),
-  no light, so a row of them costs nothing.
+- Path bollards (`kit.square_bollard`, the chapel's walks): emissive only, no light, so a row of them costs nothing.
 - Canopy strips: omni `#ffcf92`, 0.55, reach 4.6, plus emissive strips (also the
   Student Center's ceiling, one at every other light panel).
 - Student Center daylight fill, on at every hour while the student is under its roof:
@@ -645,11 +652,11 @@ anything is wet or has specular other than glass.
   0.24 (4000 at full rain), splashes 0.1 x 0.035 at alpha 0.28 (320). Both
   follow the student, and both vanish against a roofed space given to `Atmosphere.shelter()`
   (a particle collision box: the Student Center's arcade, `StudentCenter.roofed()`, and the
-  boulevard's two covered walkways, `MiddleRoad.roofed()`), so it stays dry under a roof also
+  boulevard's two covered walkways, `MiddleRoad.roofed()`, the chapel, `Chapel.roofed()`), so it stays dry under a roof also
   while the roof is faded. The box reaches about 1 m over the roof: drops fall 0.6 m into it
   before they go.
-- **Wet ground** only while it rains, on `road`, `stone`, `brick`, `pavers`,
-  `concrete` and `slate`: albedo down to 70%, roughness 0.18, Schlick-GGX
+- **Wet ground** only while it rains, on the kinds in `WET_KINDS` (`road`, `stone`, `brick`, `pavers`,
+  `concrete`, `slate`, `slates`, `stamped`; add a new outdoor paving there): albedo down to 70%, roughness 0.18, Schlick-GGX
   specular, `metallic_specular` 0.6. The sun dims, ambient and sky go grey, the clouds close over in greys near the sky's own, and where
   the ground ends in the haze the fog is exactly the sky's horizon colour and never denser than 1,
   fog comes closer. Everything returns to the preset when it dries.
@@ -681,6 +688,10 @@ anything is wet or has specular other than glass.
   short view's texels are still finer (1.5 cm against 2.5) and it costs 5 ms less. The boulevard's views and the Main Building's
   take it too: they end just past where the top of the frame meets the ground (about 150 m; nothing
   beyond can be seen), 3.7 cm a texel, and side by side the shadows look the same.
+  The views round the chapel end there as well (up to 25 m further, to where the ground really stops) and take it only
+  while they are wide enough for its texels (`far` under 4.3 times the width, 4.6 to leave it again).
+- **Little leaves are the dearest thing in the sun's map.** On the chapel's lawns they made views up to 10 ms slower until the
+  bamboo cast its shade from a few large cards, as the trees do. Under a roof only what stands in reach of the sun casts (in the chapel, the pews).
 - `shadow_bias 0.03`, `shadow_normal_bias 0.6`, **`shadow_blur 0.55`** (tight,
   crisp edges that do not grain or crawl while panning), `fade_start 1.0`.
 - `directional_shadow_max_distance = camera distance + 45` counts only in the free cam (perspective).
@@ -721,7 +732,8 @@ anything is wet or has specular other than glass.
 | `water.gdshader` | A pool's water (`Kit.water`): ripples moving in a few flat tones, churned white round each jet | `deep`, `light`, the jets' places | Flat tones in pixel cells, no reflections or gloss |
 | `stream.gdshader` | Thin arcing streams of water (`Kit.streams`): white threads that break into beads as they fall | set by the kit | One draw for all of them; the angel fountain's ring |
 | `spray.gdshader` | A fountain's foaming jets (`Kit.jets`): lumpy strands climbing and falling back, single specks round them | set by the kit | Never a smooth cone: from afar it must read as water, not ice |
-| `flag.gdshader` | A flag on its pole (`Kit.flag`), waving with the global `wind` | the picture, at the sprites' density | |
+| `flag.gdshader` | A flag on its pole (`Kit.flag`), waving with the global `wind`; or a banner hung from a bar (`Kit.banner`), which only sways | the picture, at the sprites' density; `hangs` 0 (banners 1) | |
+| `bare_ground.gdshader` | One ground worn through another in soft ragged patches (`Kit.bare_ground`): the rim breaks up in four steps on the sprites' texel grid, tufts stand on inside it | `ground` and `metres` (the kind's texture and tile), `tint`, `strength`, `clouds` (128 px of random values) | One draw for all patches of a call. Its noise is looked up, not worked out: seven values a pixel cost 1 ms a frame |
 | `display.gdshader` | Final grade on the enlarged image: shade towards `shade_tint`, light towards `light_tint`, soft vignette | `warmth 0.06`, `vignette 0.22`, tints from `_set_hour` | Keep this the only colour grade |
 | `manga.gdshader` | The opening's panels only (a canvas shader, not the world). A stand-in photo becomes pen and ink: Sobel edges as ink lines, deep shadow black, shadow diagonal hatching, mid-tones screentone dots, the rest paper | `ink` 1 (photos) or 0 (drawn panels: greyed onto the paper only), `paper #f4f1ea`, `pen #1c1b19`, `tone 4.0` px | Tone and hatching are in screen pixels, like real screentone. Keep it mostly paper: light lines, few blacks |
 | `toon.gdshader` | The 3D cutscene characters (`actor.gd`): every part is exactly its base colour where the light reaches it and its shadow colour where it does not (turned away, or in the sun's cast shadow). The light's colour and strength still tint both, so a character sits in the hour; lamps fall off with distance. The face is a strip of expression textures; `face` picks one | `base_color`, `shade_color` (from `Actor.CAST`), `threshold 0.12` (skin and face -0.35: an anime face stays lit but for its edge; curls 0.3: each curl gets a dark crescent), `light_color` and `highlight` (an optional third tone where the light hits straight on; off at 2.0, curls 0.72), `textured`, `faces`, `face`, `face_count 8` | Two tones a part, never a gradient (the curls' highlight is the one third tone, as the sprite has). Colours come from the portraits' palette, the hair from the sprite |
@@ -1000,7 +1012,7 @@ the world's sprites:
 | 3 | Corridor | 36 |
 | 4 | Canteen (moves the student to the patio) | 28 |
 | 5 | Close-up | 10 |
-| 6 | Chapel (moves the student to the plaza) | 32 |
+| 6 | Chapel (moves the student to its parking) | 32 |
 | 7 | IH Gym (moves the student to the apron in front) | 84 |
 | 8 | Gym side (moves the student to the lane by the side entrance) | 44 |
 | 9 | SJH (moves the student to the south road by the parking) | 64 |
@@ -1017,9 +1029,20 @@ the world's sprites:
   - **Canteen** (`leg_for`): turned −90°, looking east at the canteen front
     (x = 33), sliding in Z. It hands back to APS past the canteen's tip (z > 30)
     and on the strip east of the wing (x > 43).
-  - **Chapel** (`chapel_for`): turned −90°, looking east at the glass front
-    (x = −26), sliding in Z, on the lawn path past z 24, the plaza, the parking
-    and the west road.
+  - **Chapel, three sides** (`ChapelGrounds.sides`, which hands over round the front corners):
+    its **front** (`chapel_for`): turned −90°, looking east at the glass front (x = −26), sliding in Z,
+    from the parking, the ring, the front terrace and the west road, all beyond that road cut away
+    (`FRONT_CUT`); its **south side** (`chapel_south_for`, `south_walk`): facing north from that terrace,
+    lawn and walk, SJH and the south road cut away; its **north side** (`chapel_north_for`): turned right
+    round to face south from that lawn and the walk along the APS road, all past the lawn's kerb cut away
+    (`north_cut`). On both lawns it looks down at least `LAWN_PITCH` (15°).
+    **From the APS road**, facing APS, the chapel stands behind the camera and would hide the road: framed
+    closer than `APS_CUT_WIDTH` (68 m) the lawn and the chapel are cut away from `APS_CUT` on (at once, under
+    a melt), wider than that it looks down at `ROOF_PITCH` (23.6°), so the road shows over the roof.
+    **What stands on the lawns** steps aside one by one: a tree, bamboo or shed (`ChapelGrounds.props()`) fades
+    when it covers the student or a view's near plane would slice it (`_covers`, `_sliced` in `aps.gd`). PGN fades
+    (`Pgn.GROUP`) when it stands in the north lawn's frame.
+  - **Chapel inside** (`nave`): see [Interiors](#interiors-and-the-cutaway).
   - **Gym** (`gym_for`): turned −90°, looking east at the gym's front (x = 58),
     sliding in Z, on the east road past z 38 and the apron. Close up it frames
     the student's own depth so they stay in shot on the road.
@@ -1066,8 +1089,8 @@ the world's sprites:
   zoomed out (from about 15 m) a little below it. Centring fully when zoomed out would
   need the camera to look down more steeply (over 25° at 112 m); the angles are the
   style's, so that was not done. Where an outdoor cut is in force its raise (below) wins.
-  **No empty band under a cut:** the outdoor cuts (SJH, MGN, the boulevard, the chapel
-  south walk) take the near ground away with everything else, so zoomed out the frame
+  **No empty band under a cut:** the outdoor cuts (SJH, MGN, the boulevard, the chapel's
+  lawns) take the near ground away with everything else, so zoomed out the frame
   would show the empty background below the cut's edge. When one is in force the camera
   moves straight up the screen (whole render pixels; the cut stays put) until the edge,
   on the ground at y −0.2, sits on the frame's bottom. The student stands past the cut,
@@ -1179,15 +1202,15 @@ Three static functions in `world.gd` are the whole physics:
 
 - `clamp_position(x, z)`: the outer bounds.
 - `blocked(x, z)`: true for columns, piers, the tower, rails (with a gap at the
-  steps), stalls, tables, posts, the corner garden, reserved plots, the chapel,
+  steps), stalls, tables, posts, the corner garden, reserved plots, the chapel's walls and pews,
   and anything outside `walkable_ground()` (the north road and APS front, the
-  patio, the strip, the west road, the lawn path, the chapel plaza and parking,
+  patio, the strip, the west road, the chapel inside and out with its parking, lawns and walks,
   the boulevard's walks, covered walkways, lanes, crossings and the fountain's apron).
   The outer bounds reach x −192 for the boulevard's west end and z 162 for the lane
   behind SJH (its perimeter wall at z ≈ 157..161).
   Canteen rules are tested in its local frame.
 - `floor_height(x, z)`: the walking height (hall 0.45, steps 0.3/0.15, kerb 0,
-  road −0.19, sidewalk and plaza −0.04, lawn path −0.17, canopy tile 0.03,
+  road −0.19, sidewalk and the chapel's parking −0.04, the chapel's walks −0.15, canopy tile 0.03,
   lawn −0.2). `across_road()` (in `roads.gd`) gives the distance across the
   road anywhere on the loop.
 
@@ -1198,8 +1221,8 @@ add a headless check.
 **Keep them cheap.** The student, every NPC, cat and bird ask `blocked()` and
 `floor_height()` thousands of times a second (about 0.1 ms each). Never rebuild an
 array from constants inside them: keep it in a `static var` the first time (see
-`Gym._blockers()`, `Chapel.south_bays()`), and test a bounding rect before walking a
-long polyline (`ChapelSouth.on_path()`). `Roads.across()` looks only at the road
+`Gym._blockers()`, `ChapelGrounds._fill()`), and test a bounding rect before walking a
+long polyline (`ChapelGrounds.from_south_walk()`). `Roads.across()` looks only at the road
 segments near the point (a 12 m grid); the `road_grid_exact` check proves it matches
 measuring every segment.
 
@@ -1330,10 +1353,22 @@ Build an interior the same way:
   and the north garden's plants and trees (`EpiphanyNorthGreen`). The beams stay, so the pillars
   never stand with nothing on them. The chapel's and MGN's views, which reach
   this far west, yield to it.
+- **The chapel** (`nave` in `aps.gd`, `chapel_inside.gd`). Its view is another one altogether, so it does not glide: at a
+  door it stands at once and the last picture melts over into it. Straight up the aisle (Q and E turn it from there),
+  pitched `PITCH` 6.5° from 60 m, 26 m wide (32 at most), the frame's lower edge on the terrace before the glass, so the
+  altar and the vaults fill the view.
+  **A stage-set ceiling:** a view that looks down, however little, never sees a level ceiling from below. So the vaults and
+  lamps (`ChapelOnlyInside`) climb towards the doors, as they do in a photo from the aisle, and only this view draws them.
+  What stands at its true height (`ChapelInside`) is drawn from outside too, through the clear glass, and in the free cam.
+  In a side room (`nave_room`) the hall before it is cut away at `ROOM_CUT`, never through the student.
+  The glass doors swing away from whoever comes within `DOOR_NEAR` and shut behind (`_swing_doors`); each leaf is a node
+  with its hinge at its origin. The lights in there are on only with the student inside, but for four at night that shine out
+  through the glass.
 - **Layers.** `aps.gd` `_layer_gym` puts the gym's nodes on layer 2 as well as 1, leaves out what
   is in `Outdoors...` groups, and keeps what is in a node named `OnlyInside` for the inside view alone
   (layer 4: the daylight in the doorways). A new thing that has to show inside (the student, a lamp, a
-  person) needs `GymInterior.LAYER` in its layers, or it is not drawn there.
+  person) needs `GymInterior.LAYER` in its layers, or it is not drawn there. The chapel does the same with
+  `ChapelInside.LAYER` (8) and `LAYER_ONLY` (16).
 - **Nothing ends on a floor's surface.** A wall under an upper deck stops 0.1 m short of the deck's top;
   one that reached it showed as a white strip on the floor above. A column keeps its stub in `Interior`
   and its shaft goes with the deck it carries, so cutting the deck leaves no lone columns.
