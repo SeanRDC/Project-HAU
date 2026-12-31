@@ -38,9 +38,10 @@ Files:
 | `roads.gd` | The campus loop road (centre line as straights and turns) and `across()`, the distance across the road at any point |
 | `campus_kit.gd` | **The parts every polished area is built from** (see [The campus standard](#the-campus-standard)): paving, steps, pillars, roofs, iron, piers, lamps, benches, hedges, palms, ground cover, water, flags; and the check that new areas use it |
 | `areas/chapel.gd` | The chapel's outside, from Sean's photos and the measured drawing approved on 2026-12-31, in chapel metres (x back from the front glass, y up from its floor, z south of its middle line): the roof shell with its three fins and the cross, the glass front, seven curved steps, along each side four bays with a glass door in the middle and a gold panel in a pointed arch, terraces with the air conditioners' boxes and stairs between them, the two wings; its shape for the others (`beside`, `by_wall`, `in_hall`) |
-| `areas/chapel_inside.gd` | The chapel inside: aisle and pews, the vaults, the starred vault before the altar, lamps, saints on stands, the two side rooms, its lights and the view's values |
-| `areas/chapel_altar.gd` | The altar: the carved screen in its niche, the side altars, the round platform and what stands on it; the saints, which the hall uses too |
-| `areas/chapel_grounds.gd` | The ground round the chapel: the parking and its seal, the paved ring and ramps, both walks, the lawns with their trees, bamboo, sheds and cages, the bays' kerb by SJH; which side of the chapel is looked at from where, and what steps aside |
+| `areas/chapel_inside.gd` | The chapel inside: aisle and pews, the vaults, the starred vault before the altar, lamps, saints on stands, the pierced frieze, the aisle's polish, the two side rooms, its lights and the view's values |
+| `areas/chapel_altar.gd` | The altar: the carved screen in its niche, the side altars, the round platform and what stands on it |
+| `areas/chapel_figures.gd` | The chapel's statues: saints in embroidered habits, the Guardian Angel, the crucifix, gilt angels and flowers, all of one part's in one mesh coloured at its corners |
+| `areas/chapel_grounds.gd` | The ground round the chapel: the parking and its seal, the paved ring and ramps, both walks, the lawns with their trees, bamboo, sheds and cages and what lies about on them, the street lamps, the bays' kerb by SJH; which side of the chapel is looked at from where, and what steps aside |
 | `areas/plots.gd` | Reserved plots for everything on the layout not built yet: dashed white outlines, painted names and tags, all hidden in play and shown with **F3** (dev) |
 | `areas/gym.gd` | The Immaculate Heart Gymnasium from outside, under its own pivot, with its porch, steps, tents, props, apron and lane, and the ramp up to its side entrance; its doorways are open. What only shows from outside is in groups named `Outdoors...`. The lane by the north gable is flat past the side entrance, then rises east (`LANE_RISE` x 86..97) to `LANE_TOP` 0.55 m at the back, a low retaining wall along its court side |
 | `areas/gym_interior.gd` | Inside the gym: the court, stands, balcony, lobby, rooms, stage and roof structure, its storeys and collision, and which groups the camera cuts away; what only shows in there is in nodes named `OnlyInside` |
@@ -121,9 +122,9 @@ start; an older one is brought to it when it is next worked on.
    | Roads | `w.worn("broomed", ...)` with joints and a `long_crack` down each lane; `kerb` (cast, its road edge taken off, joints, a worn lip); markings laid flat in `w.material("paint", ...)` |
    | Covered walks | `walk_pillar` (waist moulding, dark carved panels), `hip_roof` and `slope` with `covering("clay")` or `covering("sheet")`, rafters' ends under the eaves |
    | Inside | `w.worn("travertine", ...)` and `w.worn("cotto")` floors (they stay dry in rain), `patterned_rail` (the iron balustrade with ringed drops, its handrail in wood or steel, also up a stair), `arch` (the wall over a flattened or full arch), `hung_lantern`, `form` (a modelled shape from oval rings: a bust, a statue), `ivy` (curtains of it from a truss or a wall's top), `plastic_chair` (single or stacked), `seal` (the university's shield, painted), `clear_glass` with `panes` (see-through glass, for a room behind it) |
-   | Walls | `mouldings` (cornices and bands from rows of [bottom, top, how far out, material], returned round the ends), `dentils`, `ionic` columns with `ionic_head`, `pierced_rail` (a low wall of pierced panels), `letters` (raised serif capitals, only those in `GLYPHS`), `garland`, `clad` (metal panels with open joints), `box_canopy` (panels round a canopy, its underside drawn in), `awning_grid` (a window grid with some panes pushed out, fins before it), `mural` (leaning painted bands, on a curved wall too; given one `origin`, the pieces of a cut wall line up); in a `Kit.new(w, turn, point)` turned to the wall, x along it and z out of it |
+   | Walls | `mouldings` (cornices and bands from rows of [bottom, top, how far out, material], returned round the ends), `dentils`, `ionic` columns with `ionic_head`, `pierced_rail` (a low wall of pierced panels), `letters` (raised serif capitals, only those in `GLYPHS`), `garland`, `clad` (metal panels with open joints), `box_canopy` (panels round a canopy, its underside drawn in), `awning_grid` (a window grid with some panes pushed out, fins before it), `mural` (leaning painted bands, on a curved wall too; given one `origin`, the pieces of a cut wall line up), `stains` (black runs under an edge, damp at a foot, blotches on a flat top: many strips in one draw), `picture` (a painted image on a wall or a board; small letters for it in `SMALL`); in a `Kit.new(w, turn, point)` turned to the wall, x along it and z out of it |
    | Fences and gates | `pipe_rail` (steel tube, up a slope too), `grille`, `scissor_gate`, `pier`, `iron_line`, `curved_iron`, `chain`, `picket_fence` (low, for gardens) |
-   | Things standing about | `bowl_urn` and `vase_urn` (carved stone), `bowl_pot` (terracotta), `slab_bench`, `bollard`, `swan_lamp`, `scroll_lamp` and `lantern_post` (their lights are in `world.lamps`), `lantern` (the old glass one, to hang), `steel_pole`, `bins`, `flag`, `banner` (hung from a bar), `square_bollard`, `picnic_shed`, `bulbs` (a string of them) |
+   | Things standing about | `bowl_urn` and `vase_urn` (carved stone), `bowl_pot` (terracotta), `slab_bench`, `bollard`, `swan_lamp`, `scroll_lamp` and `lantern_post` (their lights are in `world.lamps`), `lantern` (the old glass one, to hang), `steel_pole`, `bins`, `flag`, `banner` (hung from a bar), `square_bollard`, `picnic_shed`, `bulbs` (a string of them), `spot_lamp` (a can on a yoke) |
    | Clipped plants | `hedges` in the photos' colours (`HEDGE_GREENS`, `RED_TIPS`, `LIME`), `clipped_tree` (`WHITE_TOPS`), `balls` and `cloud_tree` (balls on one stem), `cones` (small conifers), `ground_cover` |
    | Trees and wild plants | `royal_palms`, `young_palms` (short stems, for beds under windows), `clump_palms` (arecas, MacArthur palms), `bamboo`, `lady_palms` (fans on thin canes, for planters and pots), `bougainvilleas`; `_strap_bed` in `TI_REDS` for ti plants; in `world.gd` `_spreading_tree`, `_bush`, `_strap_bed` |
    | Lawns | `w.worn("lawn", Color("dcebb4"))` with `tufts` at the edges and fallen leaves (`_litter`) |
@@ -353,8 +354,9 @@ fixed seed (`61015 + kind.hash()`), so every machine gets identical pixels.
 | floor | 2.4 | `#d9bfa9` | peach 30 cm ceramic tiles, light grout, the odd paler tile (the APS hallway, stair treads tinted `#eee9e2`) |
 | ledge | 1.2 | `#8a7d6a` | ledgestone: thin stacked slates in browns and greys with dark gaps (the hallway's front piers) |
 | pavers | 2.4 | `#a69b8d` | stamped concrete: 16 px slabs of slightly different tone with dark joints (the side gate's walks, PGN's lane) |
-| slates | 3.2 | `#8a8074` | the chapel's parking: big slates stamped in brown-grey concrete, courses 40 cm deep, 35 to 85 cm long, worn pale on their upper edge |
+| slates | 3.2 | `#8a8074` | the chapel's parking: stones of many sizes (20 to 80 cm) stamped in brown concrete round each other, ochre, brown and grey-green, dark joints, pale upper edges, blots of lichen and rust |
 | stamped | 2.4 | `#85755a` | the ring round it: ochre-brown cobbles about 22 by 15 cm in broken courses, moss in some joints |
+| gilded | 4.0 | `#c99d54` | the chapel's gold arch panels: ochre gold gone cloudy, brown where the damp got in, pale flakes |
 | concrete | 4.0 | `#a3a49c` | faint stains, a saw-cut joint at each tile edge (the gym's apron, lane and walk) |
 | slate | 2.4 | `#605e5c` | grey stone tiles in staggered 16 px courses (the gym's lower walls) |
 | solar | 1.0 | `#26364f` | 16 px cells with lighter lines and a faint sheen (the gym's roof panels) |
@@ -617,6 +619,7 @@ Night lights (in `world.lamps`, visible only at night):
   reach 6.5 (two under the side canopy). Gym wall lamps are emissive only
   (`glow(#f6f1e1, 0, 1.6)`), no light.
 - Path bollards (`kit.square_bollard`, the chapel's walks): emissive only, no light, so a row of them costs nothing.
+- What shows by day only (the front's reflection in the chapel's glass) is in `world.by_day`; `set_night` hides it.
 - Canopy strips: omni `#ffcf92`, 0.55, reach 4.6, plus emissive strips (also the
   Student Center's ceiling, one at every other light panel).
 - Student Center daylight fill, on at every hour while the student is under its roof:
@@ -734,6 +737,7 @@ anything is wet or has specular other than glass.
 | `spray.gdshader` | A fountain's foaming jets (`Kit.jets`): lumpy strands climbing and falling back, single specks round them | set by the kit | Never a smooth cone: from afar it must read as water, not ice |
 | `flag.gdshader` | A flag on its pole (`Kit.flag`), waving with the global `wind`; or a banner hung from a bar (`Kit.banner`), which only sways | the picture, at the sprites' density; `hangs` 0 (banners 1) | |
 | `bare_ground.gdshader` | One ground worn through another in soft ragged patches (`Kit.bare_ground`): the rim breaks up in four steps on the sprites' texel grid, tufts stand on inside it | `ground` and `metres` (the kind's texture and tile), `tint`, `strength`, `clouds` (128 px of random values) | One draw for all patches of a call. Its noise is looked up, not worked out: seven values a pixel cost 1 ms a frame |
+| `stains.gdshader` | Rain's marks on pale walls (`Kit.stains`), multiplied over the wall in hard steps on the sprites' texel grid: black runs, damp, blotches | `grime`, `clouds`; a strip's strength, kind and reach are in its vertex colour | Strips lie right on their wall; the shader lifts them 3 cm towards the camera |
 | `display.gdshader` | Final grade on the enlarged image: shade towards `shade_tint`, light towards `light_tint`, soft vignette | `warmth 0.06`, `vignette 0.22`, tints from `_set_hour` | Keep this the only colour grade |
 | `manga.gdshader` | The opening's panels only (a canvas shader, not the world). A stand-in photo becomes pen and ink: Sobel edges as ink lines, deep shadow black, shadow diagonal hatching, mid-tones screentone dots, the rest paper | `ink` 1 (photos) or 0 (drawn panels: greyed onto the paper only), `paper #f4f1ea`, `pen #1c1b19`, `tone 4.0` px | Tone and hatching are in screen pixels, like real screentone. Keep it mostly paper: light lines, few blacks |
 | `toon.gdshader` | The 3D cutscene characters (`actor.gd`): every part is exactly its base colour where the light reaches it and its shadow colour where it does not (turned away, or in the sun's cast shadow). The light's colour and strength still tint both, so a character sits in the hour; lamps fall off with distance. The face is a strip of expression textures; `face` picks one | `base_color`, `shade_color` (from `Actor.CAST`), `threshold 0.12` (skin and face -0.35: an anime face stays lit but for its edge; curls 0.3: each curl gets a dark crescent), `light_color` and `highlight` (an optional third tone where the light hits straight on; off at 2.0, curls 0.72), `textured`, `faces`, `face`, `face_count 8` | Two tones a part, never a gradient (the curls' highlight is the one third tone, as the sprite has). Colours come from the portraits' palette, the hair from the sprite |
@@ -782,6 +786,14 @@ triangles each. The weathering is baked in their vertex colours: clean stone `#c
 `#545249` in the hollows and in streaks, lichen `#949182` on what faces the sky.
 
 Run Godot's import (`--headless --import`) after changing a model.
+
+### Small statues built in code
+
+The chapel's (`areas/chapel_figures.gd`) are 0.4 to 2 m tall, 20 to 100 px in the closest view, so they are not from
+Blender: each is a few pleated rings (`shell`), limbs and balls, and **its colours sit on its corners**. A robe carries
+its embroidery (`VINE`, `SPRIG`) and a face its eyes at about one pixel each, with no texture. All the statues of one
+part are one mesh and one draw. Two things to keep: such a mesh needs a name (`merge_static` bakes unnamed ones and
+drops their colours), and what a mantle or a niche hides gets no triangles (that took 54,000 away).
 
 ## Cutscene characters (3D)
 
