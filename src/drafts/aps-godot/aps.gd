@@ -1144,13 +1144,16 @@ func _update_camera(delta: float) -> void:
 	# that can be seen, and the smaller shadow map does for what is left (4 ms a frame less, and side by
 	# side the shadows look the same).
 	var street := clampf(middle + middle_north + djdn_front, 0.0, 1.0) * (1.0 - haze)
-	if street > 0.0 and forward.y < -0.05:
+	# (so do the views round the chapel, whose lawns are full of leaves)
+	var churchyard := clampf(chapel + chapel_north + south_walk + formation, 0.0, 1.0) * (1.0 - haze) * (1.0 - nave)
+	if street + churchyard > 0.0 and forward.y < -0.05:
 		var top := camera.position.y + up.y * view_metres.y / 2.0
-		far = lerpf(far, minf(far, (-1.5 - top) / forward.y), street)
+		# (from the chapel's parking the widest view reaches a little past 240 m)
+		far = lerpf(far, minf(far + 25.0 * churchyard, (-1.5 - top) / forward.y), clampf(street + churchyard, 0.0, 1.0))
 	# Inside the gym it ends past the hall's far wall.
 	far = lerpf(far, distance + GymInterior.SPAN, arena if _indoors == "gym" else nave)
 	camera.far = far
-	_shadow_map(far, street > 0.5 or _indoors != "")
+	_shadow_map(far, street > 0.5 or _indoors != "" or (churchyard > 0.5 and far < width * (4.6 if _short_shadows else 4.3)))
 	edges.set_shader_parameter("haze", Vector2(environment.fog_depth_begin, environment.fog_depth_end) if haze > 0.5 else Vector2(1e5, 2e5))
 	sky_material.set_shader_parameter("horizon_at", horizon_at)
 	_haze_here(snappedf(haze, 0.01))
@@ -1161,7 +1164,7 @@ func _update_camera(delta: float) -> void:
 ## ends in the haze (about 1.5 cm). An orthographic view's shadows are spread from its near plane to its
 ## far one, whatever the light's own distance says; at 8192 a short view pays 5 ms for texels far finer
 ## than its pixels. The boulevard's views and the Main Building's (about 150 m deep) take the small one too:
-## 3.7 cm a texel.
+## 3.7 cm a texel. Those round the chapel take it when they are wide enough for its texels: one to 1.7 pixels.
 func _shadow_map(far: float, on_boulevard := false) -> void:
 	var short := on_boulevard or far < (130.0 if _short_shadows else 110.0)
 	if short != _short_shadows:
