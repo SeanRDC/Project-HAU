@@ -26,6 +26,7 @@ extends RefCounted
 ## local +z out of the front (north), local z 0 the plot's front edge.
 
 const Roads := preload("res://roads.gd")
+const Cars := preload("res://cars.gd")
 
 ## The plot's front edge (plan outline): east end, west end, set back SETBACK metres
 ## from it. Mikko's map (2026-10-16) has SJH further from the road than the OSM outline,
@@ -445,9 +446,21 @@ static func blocked(x: float, z: float) -> bool:
 		var turn := slant_for(car.y)
 		var d := Vector2(x - car.x, z - car.y)
 		var along := Vector2(d.x * cos(turn) - d.y * sin(turn), d.x * sin(turn) + d.y * cos(turn))
-		if absf(along.x) < 0.98 and absf(along.y) < 2.2:
+		var half := half_of(car)
+		if absf(along.x) < half.x and absf(along.y) < half.y:
 			return true
 	return false
+
+## The parked car that is a real model so far (cars.gd), by its place in the front row (world x); the
+## others are still plain boxes.
+const FORTUNER_AT := 13.2
+
+static func model_of(car: Vector3) -> String:
+	return "fortuner" if car.y > PARKING.end.y and absf(car.x - FORTUNER_AT) < 0.5 else ""
+
+static func half_of(car: Vector3) -> Vector2:
+	var model := model_of(car)
+	return Vector2(0.98, BOX_HALF) if model == "" else Cars.half_size(model)
 
 ## The turn of a car parked at world z: the chapel-side row slants, the front row not.
 static func slant_for(z: float) -> float:
@@ -465,12 +478,14 @@ static func floor_height(x: float, z: float) -> float:
 	return NAN
 
 static var _cars: Array[Vector3] = []
+## Half the length of the plain box cars.
+const BOX_HALF := 2.2
 
 ## The front row parks with its tail up against the kerb (it follows the building's slant):
 ## the world z of a car's middle at world x.
 static func _front_row_z(x: float) -> float:
 	var u := local(x, FRONT_ROW.get_center().y).x
-	return world(u, KERB_Z + 0.14 + 0.3 + 2.2).y
+	return world(u, KERB_Z + 0.14 + 0.3 + BOX_HALF).y
 
 ## The parked cars: x, z (world), colour index. The chapel-side row is nosed in to the
 ## grass by the chapel walk, the front row to the road: both face north. Seeded, so
@@ -491,7 +506,9 @@ static func cars() -> Array[Vector3]:
 	while x < FRONT_ROW.end.x - 1.0:
 		var at_steps := x > ENTRANCE_GAP.x and x < ENTRANCE_GAP.y
 		if not at_steps and random.randf() < 0.72:
-			_cars.append(Vector3(x, _front_row_z(x), random.randi_range(0, 7)))
+			var car := Vector3(x, _front_row_z(x), random.randi_range(0, 7))
+			car.y -= half_of(car).y - BOX_HALF # (a longer car stands further out from the kerb)
+			_cars.append(car)
 		x += 2.6
 	return _cars
 
@@ -1521,7 +1538,12 @@ func _parking() -> void:
 	var colours: Array[Color] = [Color("1c2128"), Color("e9e9e6"), Color("8a8e92"), Color("6b1f22"), Color("b8b2a4"),
 		Color("2e3f5a"), Color("c44a2c"), Color("43484c")]
 	for car in cars():
-		_car(Vector3(car.x, -0.04, car.y), colours[int(car.z)], -1.0, slant_for(car.y))
+		var at := Vector3(car.x, -0.04, car.y)
+		var model := model_of(car)
+		if model == "":
+			_car(at, colours[int(car.z)], -1.0, slant_for(car.y))
+		else:
+			Cars.park(w.root, model, at, colours[int(car.z)], slant_for(car.y))
 
 ## A parked car: body, cabin glass, wheels and lights; `nose` +1 faces +z, -1 faces -z,
 ## then the whole car turned by `turn` about the vertical.

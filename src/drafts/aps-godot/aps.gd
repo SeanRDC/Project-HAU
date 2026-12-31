@@ -2852,6 +2852,19 @@ func _verify_and_capture() -> void:
 		var deep := Sjh.world(20.0, -10.0)
 		var walk := Sjh.world(25.0, -1.8)
 		checks.sjh_solid = World.blocked(deep.x, deep.y) and World.blocked(Sjh.MARY.x, Sjh.MARY.y)
+		# The parked Fortuner: whole, in its colours, inside its bay, solid from end to end and no further.
+		var models := scene.find_children("Car *", "MeshInstance3D", true, false)
+		var modelled: Array[Vector3] = Sjh.cars().filter(func(car: Vector3) -> bool: return Sjh.model_of(car) != "")
+		var parked_ok := not modelled.is_empty() and models.size() == modelled.size()
+		for car in modelled:
+			var ends := Sjh.half_of(car)
+			parked_ok = parked_ok and World.blocked(car.x, car.y - ends.y + 0.1) and not World.blocked(car.x, car.y - ends.y - 0.4) \
+				and Sjh.on_parking(car.x, car.y - ends.y) and not World.blocked(car.x + 1.3, car.y - 1.0)
+		for car: MeshInstance3D in models:
+			var box := car.get_aabb()
+			parked_ok = parked_ok and box.size.x < 2.4 and box.size.z < 5.0 and absf(box.position.y) < 0.03 and box.size.y > 1.2 \
+				and range(car.mesh.get_surface_count()).all(func(i: int) -> bool: return car.get_surface_override_material(i) != null)
+		checks.parked_cars_modelled = parked_ok
 		checks.sjh_walkway_and_parking = not World.blocked(walk.x, walk.y) \
 			and is_equal_approx(World.floor_height(walk.x, walk.y), Sjh.WALK_Y) and not World.blocked(-11.0, 109.0) \
 			and is_equal_approx(World.floor_height(-11.0, 109.0), -0.19) and Sjh.on_parking(-30.0, 99.0)
