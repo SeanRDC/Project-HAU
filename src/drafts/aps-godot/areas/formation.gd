@@ -19,7 +19,7 @@ const Roads := preload("res://roads.gd")
 ## colonnade, and the back.
 const FRONT_X := 25.0
 const RECESS_X := 22.6
-const BACK_X := 10.0
+const BACK_X := 11.6 ## (clear of the chapel's altar niche)
 ## The middle block (z span), the stair tower north of it (z span, its front, its back).
 const MIDDLE := Vector2(48.5, 64.5)
 const TOWER := Vector2(45.0, 48.5)
@@ -29,10 +29,10 @@ const TOWER_BACK := 19.5
 ## the south one, a storey lower, from the middle block's south corner.
 const NORTH_WING := Vector3(18.5, 45.0, 6.2)
 const SOUTH_WING := Vector3(17.5, 64.5, 7.5)
-## The chapel's east wall, which the back meets (the plot edge the two share, campus_plan.gd).
-const CHAPEL_EDGE := [Vector2(9.9, 44.8), Vector2(3.7, 69.0)]
-## The top of the chapel's roof (chapel.gd's top layer).
-const CHAPEL_TOP := 9.32
+## The plain blocks at the back, against the chapel's back wall (x 10.3): south of the middle with a stair in it, and
+## in the corner by the north wing (Sean's photos of 2026-10-19).
+const SOUTH_BACK := Rect2(10.55, 64.5, 9.2, 15.1)
+const NORTH_BACK := Rect2(10.55, 40.2, 4.6, 8.3)
 ## Storeys: a tall ground floor (its top is the sign band), then two; the roof terrace;
 ## the stair tower above it.
 const GROUND := 4.4
@@ -46,12 +46,12 @@ const TERRACE_Y := 0.45
 const STEPS := Rect2(25.4, 48.6, 0.9, 15.8)
 const COLUMNS: Array[float] = [48.9, 51.45, 54.0, 56.55, 59.1, 61.65, 64.2]
 ## The drop-off: the paver apron along the steps, the concrete way in from the road at
-## its north end, the paver way out round the island's south end, and the walk on south
-## past the low wing to the chapel's lawn.
+## its north end, the paver way out round the island's south end, where the walk round the
+## chapel's lawn comes out (WALK_GAP, x from..to; chapel_grounds.gd).
 const APRON := Rect2(26.3, 47.0, 4.2, 22.4)
 const DRIVE_IN := Rect2(30.5, 47.0, 6.6, 9.8)
 const DRIVE_OUT := Rect2(26.3, 69.4, 10.8, 3.4)
-const SOUTH_WALK := Rect2(26.3, 72.8, 2.2, 3.6)
+const WALK_GAP := Vector2(31.35, 33.05)
 const DRIVE_Y := -0.05
 const APRON_Y := -0.04
 ## The island in the loop (an ellipse: centre, radii) with the tree.
@@ -96,22 +96,10 @@ static func in_island(x: float, z: float) -> bool:
 	var d := (Vector2(x, z) - ISLAND) / ISLAND_RADII
 	return d.length_squared() <= 1.0
 
-## The chapel's east wall's x at z.
-static func chapel_x(z: float) -> float:
-	var a: Vector2 = CHAPEL_EDGE[0]
-	var b: Vector2 = CHAPEL_EDGE[1]
-	return lerpf(a.x, b.x, (z - a.y) / (b.y - a.y))
-
-## The piece joining the back to the chapel's east wall, from z to z.
-static func join(from: float, to: float) -> PackedVector2Array:
-	return PackedVector2Array([Vector2(chapel_x(from) - 0.1, from), Vector2(BACK_X + 0.1, from), Vector2(BACK_X + 0.1, to), Vector2(chapel_x(to) - 0.1, to)])
-
 ## The building's footprint on the ground (the colonnade is open in front of RECESS_X).
 static func inside(x: float, z: float) -> bool:
-	var a: Vector2 = CHAPEL_EDGE[0]
-	var b: Vector2 = CHAPEL_EDGE[1]
-	if z >= a.y and z <= b.y and x <= BACK_X + 0.1 and x >= chapel_x(z) - 0.1:
-		return true # joined to the chapel
+	if SOUTH_BACK.has_point(Vector2(x, z)) or NORTH_BACK.has_point(Vector2(x, z)):
+		return true
 	if x >= BACK_X and x <= RECESS_X and z >= MIDDLE.x and z <= MIDDLE.y:
 		return true
 	if x >= BACK_X and x <= TOWER_FRONT and z >= TOWER.x and z <= TOWER.y:
@@ -123,7 +111,7 @@ static func inside(x: float, z: float) -> bool:
 
 static func walkable(x: float, z: float) -> bool:
 	var at := Vector2(x, z)
-	for area in [TERRACE, STEPS, APRON, DRIVE_IN, DRIVE_OUT, SOUTH_WALK, NORTH_LAWN]:
+	for area in [TERRACE, STEPS, APRON, DRIVE_IN, DRIVE_OUT, NORTH_LAWN]:
 		if area.has_point(at):
 			return true
 	return on_sidewalk(x, z)
@@ -153,7 +141,7 @@ static func floor_height(x: float, z: float) -> float:
 		return TERRACE_Y
 	if STEPS.has_point(at):
 		return TERRACE_Y - 0.13 * (1 + floori((x - STEPS.position.x) / 0.3))
-	if APRON.has_point(at) or SOUTH_WALK.has_point(at):
+	if APRON.has_point(at):
 		return APRON_Y
 	if DRIVE_IN.has_point(at) or DRIVE_OUT.has_point(at):
 		return DRIVE_Y
@@ -261,15 +249,14 @@ func _ground() -> void:
 	var concrete: Material = w.material("concrete", Color("c2c1b9"))
 	var edge: Material = w.material("stucco", Color("cfcdc3"))
 	_rect_ground(APRON, APRON_Y, pavers)
-	_rect_ground(SOUTH_WALK, APRON_Y, pavers)
 	_rect_ground(DRIVE_IN, DRIVE_Y, concrete)
 	_rect_ground(DRIVE_OUT, DRIVE_Y, pavers)
 	# Low grey kerbs where the paving meets the lawn.
 	w.box(Vector3(DRIVE_IN.size.x + APRON.size.x - 0.6, 0.14, 0.16), Vector3((APRON.position.x + DRIVE_IN.end.x) / 2.0 + 0.3, -0.06, APRON.position.y), edge)
 	w.box(Vector3(0.16, 0.14, TERRACE.position.y - APRON.position.y), Vector3(APRON.position.x, -0.06, (APRON.position.y + TERRACE.position.y) / 2.0), edge)
-	w.box(Vector3(0.16, 0.14, SOUTH_WALK.end.y - MIDDLE.y), Vector3(APRON.position.x, -0.06, (MIDDLE.y + SOUTH_WALK.end.y) / 2.0), edge)
-	w.box(Vector3(0.16, 0.14, SOUTH_WALK.size.y), Vector3(SOUTH_WALK.end.x, -0.06, SOUTH_WALK.get_center().y), edge)
-	w.box(Vector3(34.3 - SOUTH_WALK.end.x, 0.14, 0.16), Vector3((SOUTH_WALK.end.x + 34.3) / 2.0, -0.06, DRIVE_OUT.end.y), edge) # to the sidewalk
+	w.box(Vector3(0.16, 0.14, DRIVE_OUT.end.y - MIDDLE.y), Vector3(APRON.position.x, -0.06, (MIDDLE.y + DRIVE_OUT.end.y) / 2.0), edge)
+	for run: Vector2 in [Vector2(APRON.position.x, WALK_GAP.x), Vector2(WALK_GAP.y, 34.3)]: # to the sidewalk, open at the walk
+		w.box(Vector3(run.y - run.x, 0.14, 0.16), Vector3((run.x + run.y) / 2.0, -0.06, DRIVE_OUT.end.y), edge)
 	# The sidewalk: grey pavers from the lawn-side kerb out, along the stretches it runs.
 	var road := Roads.points()
 	var lefts := Roads.lefts()
@@ -316,12 +303,7 @@ func _middle() -> void:
 			w.framed_window(Vector3(FRONT_X, y, window[0]), window[1], 1.25, Vector3.RIGHT, posmod(k + roundi(window[0]), 3) == 0, roundi(window[1] / 1.0) - 1)
 	for z in [49.1, 52.4, 57.0, 60.75, 64.1]:
 		w.box(Vector3(0.3, 2.0 * STOREY, 0.22), Vector3(FRONT_X + 0.15, GROUND + STOREY, z), band)
-	# The chapel runs on east to the back, at its own height and under its own roof (its
-	# top layer, chapel.gd), so the two stand as one and the back wall rises out of it.
-	var edge: Vector2 = CHAPEL_EDGE[0]
-	var end: Vector2 = CHAPEL_EDGE[1]
-	_prism(join(edge.y, end.y), -0.2, CHAPEL_TOP - 0.2, cream)
-	_prism(join(edge.y, end.y), CHAPEL_TOP - 0.2, CHAPEL_TOP, w.material("stucco", Color("e9ebe7")))
+	_backs()
 	# The colonnade: the recessed wall with white steel grilles over dark glass doors,
 	# square columns, the steel name over them on the sign band.
 	var grille: Material = w.material("plain", Color("f2f0e8"))
@@ -362,6 +344,49 @@ func _middle() -> void:
 		w.rod(top, foot, 0.03, rail)
 		for post in [Vector3(RECESS_X + 0.6, TERRACE_Y, z), Vector3(STEPS.position.x, TERRACE_Y, z), Vector3(STEPS.end.x - 0.05, APRON_Y, z)]:
 			w.rod(post, Vector3(post.x, post.y + 0.95, z), 0.025, rail)
+
+## The two blocks behind, seen from the chapel's lawns: cream, a joint round them at every floor, a white coping;
+## in the south one's face two tall strips of green glass, a small window a floor and two doors at the foot, and
+## high on a corner of each a screen of white louvres standing out.
+func _backs() -> void:
+	var joint: Material = w.material("plain", Color("a59f8b"))
+	var white: Material = w.material("plain", Color("eceae2"))
+	var glass: Material = w.material("glass", Color("4f8d74"))
+	var top := ROOF + 0.55
+	for area: Rect2 in [SOUTH_BACK, NORTH_BACK]:
+		var middle := area.get_center()
+		w.box(Vector3(area.size.x, top + 0.2, area.size.y), Vector3(middle.x, (top - 0.2) / 2.0, middle.y), cream)
+		w.box(Vector3(area.size.x + 0.3, 0.36, area.size.y + 0.3), Vector3(middle.x, top + 0.18, middle.y), band)
+		for y: float in [3.3, 5.9, 8.4, 10.7]:
+			w.box(Vector3(area.size.x + 0.02, 0.05, area.size.y + 0.02), Vector3(middle.x, y, middle.y), joint)
+	var z := SOUTH_BACK.end.y
+	var x0 := SOUTH_BACK.position.x
+	for strip: Array in [[2.35, 3.5, 9.0], [5.1, 1.7, 10.9]]: # (from the corner, foot, top)
+		var x: float = x0 + strip[0]
+		w.box(Vector3(0.86, strip[2] - strip[1], 0.06), Vector3(x, (strip[1] + strip[2]) / 2.0, z + 0.01), glass)
+		for side: float in [-0.46, 0.46]:
+			w.box(Vector3(0.07, strip[2] - strip[1] + 0.14, 0.12), Vector3(x + side, (strip[1] + strip[2]) / 2.0, z + 0.03), white)
+		var y: float = strip[1]
+		while y < strip[2] + 0.1:
+			w.box(Vector3(0.92, 0.06, 0.12), Vector3(x, y, z + 0.03), white)
+			y += 0.61
+	for y: float in [4.7, 7.4, 10.2]:
+		w.box(Vector3(1.5, 0.42, 0.06), Vector3(x0 + 7.1, y, z + 0.01), glass)
+		for side: float in [-0.78, -0.26, 0.26, 0.78]:
+			w.box(Vector3(0.05, 0.5, 0.1), Vector3(x0 + 7.1 + side, y, z + 0.03), white)
+		w.box(Vector3(1.6, 0.05, 0.14), Vector3(x0 + 7.1, y - 0.24, z + 0.04), white)
+	w.box(Vector3(0.95, 2.1, 0.08), Vector3(x0 + 0.85, 0.95, z + 0.02), w.material("plain", Color("2c3236")))
+	w.box(Vector3(0.95, 2.1, 0.08), Vector3(x0 + 2.3, 0.95, z + 0.02), w.material("plain", Color("6f7c86")))
+	for side: Array in [[Vector3(SOUTH_BACK.end.x - 1.25, 0, z + 0.55), 1.0], [Vector3(NORTH_BACK.position.x + 1.6, 0, NORTH_BACK.position.y - 0.45), -1.0]]:
+		var at: Vector3 = side[0]
+		var y := 4.6
+		while y < ROOF - 0.6:
+			w.box(Vector3(2.6, 0.05, 0.14), Vector3(at.x, y, at.z + 0.5 * side[1]), white, 0.0, 0.5 * side[1])
+			w.box(Vector3(0.14, 0.05, 1.1), Vector3(at.x + 1.24, y, at.z), white)
+			w.box(Vector3(0.14, 0.05, 1.1), Vector3(at.x - 1.24, y, at.z), white)
+			y += 0.24
+		for x: float in [-1.27, 0.0, 1.27]:
+			w.box(Vector3(0.07, ROOF - 5.0, 0.07), Vector3(at.x + x, (ROOF + 4.2) / 2.0 - 0.1, at.z + 0.42 * side[1]), white)
 
 ## The stair tower: taller than the roof, two strips of green glass up its front behind
 ## white louvres, a flat cap standing out over it.
