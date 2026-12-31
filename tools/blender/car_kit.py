@@ -504,6 +504,8 @@ class Car:
                     self.add(key[0], verts, part, key[1:], given, both=True)
         ins = np.where(detail(mids), 0.0, ins)
         worst = np.argsort(-ins)[:3]
+        if ins[worst[0]] > 0.015:  # (too few faces left for it: a roof folds up)
+            raise SystemExit("Error: the net stands %.0f mm off the body at %s: give it a higher limit" % (ins[worst[0]] * 1000, mids[worst[0]].round(2)))
         return len(faces), [(round(float(ins[w]) * 1000, 1), mids[w].round(2).tolist()) for w in worst]  # (mm outside, where)
 
     # --- Writing it out ---

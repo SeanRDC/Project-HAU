@@ -198,6 +198,8 @@ class Body:
         view, outline = pocket
         if hasattr(view, "gap"):
             return np.where((p[:, 0] < 0.3) if view.turn < 90 else (p[:, 0] > self.base - 0.1), view.gap(outline, p), 1e9)
+        if view is top:  # (a pickup's bed)
+            return np.where((p[:, 2] > 1.0) & (p[:, 0] > 1.9), gap_to(outline, p[:, 0], p[:, 1]), 1e9)
         ahead = view(np.zeros(1), np.zeros(1))[1][0] < 0
         middle = np.abs(p[:, 1]) if min(a for a, _ in outline) >= 0 else p[:, 1]
         return np.where((p[:, 0] < -0.3) if ahead else (p[:, 0] > self.base + 0.3), gap_to(outline, middle, p[:, 2]), 1e9)
@@ -224,7 +226,7 @@ class Body:
 
     def glass(self, front, back, panes, frame, solid, front_edge=0.05, back_edge=0.05, dip=(0.012, 0.01), back_dip=(0.01, 0.01), back_frame=0.028, black=FRAME, clear=0.42, back_solid=0.7, wires=True, bare=()):
         """`front` and `back`: the windscreen's and back window's (lower z, upper z) at their corners, `dip` how much further they
-        reach in the middle; `panes` the side windows and `frame` the black round them, as seen from the side; `solid` how
+        reach in the middle; `panes` the side windows and `frame` the black round them (or a list of such frames), as seen from the side; `solid` how
         dark each pane is; `bare` places all under the black where the paint's net is left out."""
         car = self.car
         for sheet, (curve_, (z0, z1), edge, dips) in enumerate(((self.SCREEN, front, front_edge, dip), (self.BACK, back, back_edge, back_dip))):
@@ -249,15 +251,17 @@ class Body:
                 for z in np.arange(z0 + 0.04, z1 - 0.02, 0.03 if z1 - z0 < 0.4 else 0.04):
                     car.ribbon("Gloss", self.skin, view, across(z, edge + 0.03, 0.0, 5), 0.004, 0.0095, (0.09, 0.06, 0.05), both=False)
         self.panes = list(panes) + list(bare)
-        car.patch("Gloss", self.skin, side, frame, 0.006, 0.013, black, holes=panes, behind=True)
+        for one in frame if np.ndim(frame[0]) == 2 or isinstance(frame[0][0], (tuple, list)) else [frame]:
+            low, high = min(s for s, _ in one), max(s for s, _ in one)
+            car.patch("Gloss", self.skin, side, one, 0.006, 0.013, black, holes=[pane for pane in panes if low < sum(s for s, _ in pane) / len(pane) < high], behind=True)
         for pane, dark in zip(panes, solid):
             car.patch("Glass", self.skin, side, pane, 0.008, 0.0, TINTED + (dark,))
 
-    def scuttle(self, z, ahead=0.09, half=0.68):
+    def scuttle(self, z, ahead=0.09, half=0.68, lift=0.005):
         """The black tray between the bonnet and the windscreen, whose foot is at height z."""
         foot = lambda y: float(self.SCREEN(z)) + self.bows[0] * (y / 0.65) ** 2
         ys = np.linspace(-half, half, 9)
-        self.car.patch("Trim", self.skin, top, [(foot(y) - ahead * (1 - 0.5 * (y / half) ** 2), y) for y in ys] + [(foot(y) + 0.02, y) for y in ys[::-1]], 0.005, 0.015, BLACK, grid=0.1, both=False, behind=True)
+        self.car.patch("Trim", self.skin, top, [(foot(y) - ahead * (1 - 0.5 * (y / half) ** 2), y) for y in ys] + [(foot(y) + 0.02, y) for y in ys[::-1]], lift, 0.015, BLACK, grid=0.1, both=False, behind=True)
 
     def windows(self, p):
         """How far from the nearest pane, negative on it."""
@@ -396,8 +400,9 @@ class Body:
             line = [self.on(side, s0 + long * t, z + 0.004 * math.sin(math.pi * t), 0.01 + 0.026 * math.sin(math.pi * min(1.0, max(0.0, t * 1.1 - 0.05))) ** 0.5)[0] for t in np.linspace(0, 1, 9)]
             self.car.tube("Chrome" if chrome else "Paint", line, [0.007, 0.013, 0.015, 0.015, 0.015, 0.015, 0.015, 0.013, 0.007], sides=8, both=True)
 
-    def mirrors(self, at, foot, k=0.92, material="Paint", strip=True, colour=WHITE):
-        """The door mirrors: a shell with its middle at `at`, on a black foot from `foot`, the glass behind, a lamp's strip."""
+    def mirrors(self, at, foot, k=0.92, material="Paint", strip=True, colour=WHITE, tall=1.0, thick=1.0):
+        """The door mirrors: a shell with its middle at `at`, on a black foot from `foot`, the glass behind, a lamp's strip.
+        `tall`, `thick`: a van's stand upright and are flatter."""
         car = self.car
 
         def ring(y, s, z, ds, dz):
@@ -405,7 +410,7 @@ class Body:
             c, q = np.cos(a), np.sin(a)
             return np.stack([s + ds * np.sign(c) * np.abs(c) ** 0.7, np.full(16, y), z + dz * np.sign(q) * np.abs(q) ** 0.75], 1)
         s0, y0, z0 = at
-        rows = [(y0 + (y - 0.98) * k, s0 + (s - 0.668) * k, z0 + (z - 1.276) * k, ds * k, dz * k) for y, s, z, ds, dz in
+        rows = [(y0 + (y - 0.98) * k, s0 + (s - 0.668) * k, z0 + (z - 1.276) * k * tall, ds * k * thick, dz * k * tall) for y, s, z, ds, dz in
                 ((0.868, 0.675, 1.262, 0.03, 0.035), (0.885, 0.672, 1.266, 0.066, 0.064), (0.92, 0.668, 1.272, 0.083, 0.08), (0.98, 0.668, 1.276, 0.09, 0.086), (1.04, 0.675, 1.278, 0.084, 0.082), (1.08, 0.688, 1.277, 0.066, 0.068), (1.098, 0.7, 1.275, 0.034, 0.038))]
         car.loft(material, [ring(*r)[::-1] for r in rows], colour, both=True, crease=60.0)
         car.loft("Gloss", [ring(y, s + 0.004, z - dz * 0.62, ds * 1.02, dz * 0.42)[::-1] for y, s, z, ds, dz in rows], (0.03, 0.03, 0.033), both=True, crease=60.0)
@@ -415,7 +420,7 @@ class Body:
         if strip:
             car.tube("Gloss", [(s0 + (s - 0.668) * k, y0 + (y - 0.98) * k, z0 + (z - 1.276) * k) for s, y, z in ((0.592, 0.9, 1.254), (0.583, 0.93, 1.256), (0.577, 0.98, 1.258), (0.582, 1.02, 1.259), (0.598, 1.055, 1.259))], 0.0065, (0.75, 0.42, 0.12), 6, both=True)
         a = np.linspace(0, 2 * math.pi, 16, endpoint=False)
-        car.loft("Gloss", [np.stack([np.full(16, s0 + s * k), y0 + 0.088 * k * g * np.cos(a), z0 + 0.066 * k * g * np.sin(a)], 1) for s, g in ((0.077, 1.0), (0.098, 0.97))], (0.16, 0.19, 0.22), both=True)
+        car.loft("Gloss", [np.stack([np.full(16, s0 + s * k), y0 + 0.088 * k * g * np.cos(a), z0 + 0.066 * k * tall * g * np.sin(a)], 1) for s, g in ((0.077 * thick, 1.0), (0.077 * thick + 0.021, 0.97))], (0.16, 0.19, 0.22), both=True)
 
     def wipers(self, *lines, back=None):
         """Each from (y, z) to (y, z) on the windscreen; `back` one on the back window."""
