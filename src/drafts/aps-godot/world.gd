@@ -116,7 +116,7 @@ const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
 	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "clay": 2.0, "floor": 2.4, "ledge": 1.2,
 	"octagon": 2.4, "turfstone": 2.4, "setts": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 2.6, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6, "travertine": 2.4, "cotto": 3.2, "marble": 1.6,
-	"ashlar": 3.2, "cladding": 4.0, "epoxy": 4.0, "chipped": 2.8}
+	"ashlar": 3.2, "cladding": 4.0, "epoxy": 4.0, "chipped": 2.8, "slates": 3.2, "stamped": 2.4}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
 const WEATHERED := ["stucco", "concrete", "brick", "stone", "ledge", "ashlar"]
@@ -130,7 +130,7 @@ const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile
 	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "925f49",
 	"octagon": "946352", "paint": "f4f4f2", "whitesheet": "d0cdc1", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
 	"diamond": "ebe3d3", "herringbone": "5f5c55", "turfstone": "5f6150", "setts": "565b60", "travertine": "cdb99c", "cotto": "c4674a", "marble": "efede7",
-	"ashlar": "4a4c52", "cladding": "e6e8ea", "epoxy": "5b6469", "chipped": "e4e6e3"}
+	"ashlar": "4a4c52", "cladding": "e6e8ea", "epoxy": "5b6469", "chipped": "e4e6e3", "slates": "8a8074", "stamped": "85755a"}
 
 var root: Node3D
 var lamps: Array[Light3D] = []
@@ -980,6 +980,52 @@ func _texture(kind: String) -> Texture2D:
 				var x := -random.randi_range(0, 9)
 				while x < 128:
 					var long := random.randi_range(8, 12)
+		"slates":
+			# The chapel's parking: big slates stamped in brown-grey concrete, 40 cm deep and 35 to 85 cm long, their
+			# joints broken from course to course, each a little different and mottled, worn pale on its upper edge.
+			var browns: Array[Color] = [Color("8a8074"), Color("7e756a"), Color("958b7e"), Color("847a6e"), Color("8f8374"), Color("787065")]
+			for row in 8:
+				var x := random.randi_range(0, 20) - 34
+				var stop := x + 128
+				while x < stop:
+					var long := random.randi_range(14, 34)
+					if stop - x - long < 12:
+						long = stop - x
+					var tone := browns[random.randi_range(0, 5)]
+					for dx in long:
+						for dy in 16:
+							var shade := tone
+							if dx == 0 or dy == 0:
+								shade = Color("5d564c") if (dx + dy) % 5 else Color("6a6257")
+							elif dx == 1 or dy == 1:
+								shade = tone.lightened(0.1)
+							elif random.randf() < 0.1:
+								shade = tone.darkened(0.09) if random.randf() < 0.6 else tone.lightened(0.07)
+							image.set_pixel(posmod(x + dx, 128), row * 16 + dy, shade)
+					x += long
+		"stamped":
+			# The ring round it: small ochre-brown cobbles stamped in broken courses, about 22 by 15 cm, moss in some joints.
+			var ochres: Array[Color] = [Color("8b7a5c"), Color("7d6e55"), Color("978662"), Color("857457"), Color("736850"), Color("8f7b56")]
+			for row in 16:
+				var x := random.randi_range(0, 8) - 12
+				var stop := x + 128
+				while x < stop:
+					var long := random.randi_range(9, 14)
+					if stop - x - long < 8:
+						long = stop - x
+					var tone := ochres[random.randi_range(0, 5)]
+					var mossy := random.randf() < 0.16
+					for dx in long:
+						for dy in 8:
+							var shade := tone
+							if dx == 0 or dy == 0:
+								shade = Color("5d6240") if mossy and random.randf() < 0.7 else Color("564b3b")
+							elif dy == 1:
+								shade = tone.lightened(0.12)
+							elif random.randf() < 0.09:
+								shade = tone.darkened(0.1)
+							image.set_pixel(posmod(x + dx, 128), row * 8 + dy, shade)
+					x += long
 					var tone := greys[random.randi_range(0, 4)]
 					_rect(image, x, row * 8, long, 8, Color("37352f"))
 					_rect(image, x, row * 8, long - 1, 7, tone)
