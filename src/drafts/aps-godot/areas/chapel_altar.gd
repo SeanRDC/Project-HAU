@@ -636,7 +636,12 @@ func _platform() -> void:
 			var a := TAU * i / 72.0
 			oval.append(Vector2(float(STAGE["x"]) + cos(a) * half.x, sin(a) * half.y))
 		var top := float(STAGE["rise"]) * (int(STAGE["steps"]) - k)
-		kit.slab(oval, 0.0, top, marble, black if k % 2 == 0 else marble)
+		kit.slab(oval, top - float(STAGE["rise"]) - 0.01, top, marble, black if k % 2 == 0 else marble)
+		if k == int(STAGE["steps"]) - 1: # (what the cut into a side room shows of its inside)
+			var dark := StandardMaterial3D.new()
+			dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			dark.albedo_color = Color(0.075, 0.068, 0.062) # (aps.gd CUT_COLOR)
+			kit.flat(oval, kit.frame.origin.y + 0.014, dark)
 		# (a white lip along every step's edge, over the black)
 		var lip := PackedVector3Array()
 		for i in 73:

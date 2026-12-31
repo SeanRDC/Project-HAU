@@ -86,7 +86,7 @@ the gatehouse and the colonnade.
 
 The chapel can be walked round and into. From the parking the camera faces its front, from the lawn and walk on either
 side that side of it; trees, bamboo and picnic sheds step aside when they would cover you. Its glass doors, three in
-front and four along each side, swing open as you come near; inside, the camera looks up the aisle at the altar. F1 has
+front and four along each side, swing open as you come near; inside, the roof is cut away and the camera looks down into the hall, towards the altar. F1 has
 the parking, the inside, a terrace, both lawns' walks and the picnic corner.
 
 Behind the chapel, the Formation Center faces the east road: walk up from the road onto
@@ -207,7 +207,7 @@ because their kernel grows with zoom.
 | `roads.gd` | The campus loop road round the chapel lawn, and the distance across it |
 | `campus_kit.gd` | The campus kit: the parts every polished area is built from (paving, steps, pillars, roofs, iron, piers, lamps, benches, hedges, palms, ground cover, water, flags), and the check that new areas use it (`docs/godot-art-style.md`, "The campus standard") |
 | `areas/chapel.gd` | The Chapel of the Holy Guardian Angel from outside: the white roof shell with its fins and cross, the glass front and curved steps, the glass bays with their doors and gold arches, the terraces with the air conditioners' boxes and stairs, the two wings; its shape, floors and solids |
-| `areas/chapel_inside.gd` | Inside the chapel: the aisle and pews, the vaults and the starred one before the altar, the lamps, the saints, the side rooms, its lights; the values of the view in there |
+| `areas/chapel_inside.gd` | Inside the chapel: the aisle and pews, the yellow windows, the starred vault over the altar, the lamps, the saints, the side rooms, its lights; the values of the view in there |
 | `areas/chapel_altar.gd` | Its altar: the carved screen, the side altars, the round platform with the table, the desk and the chairs |
 | `areas/chapel_figures.gd` | The chapel's statues: the saints, the Guardian Angel, the crucifix, gilt angels, flowers |
 | `areas/chapel_grounds.gd` | The ground round the chapel: the parking with its seal and banners, the paved ring and ramps, the south and the north walk, the lawns with bare earth, trees, bamboo, palms, picnic sheds, the generator and the pumps in their cages, the evacuation sign, two street lamps, stumps, stones and leaves; which side of the chapel the camera faces from where |

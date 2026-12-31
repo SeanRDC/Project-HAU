@@ -38,7 +38,7 @@ Files:
 | `roads.gd` | The campus loop road (centre line as straights and turns) and `across()`, the distance across the road at any point |
 | `campus_kit.gd` | **The parts every polished area is built from** (see [The campus standard](#the-campus-standard)): paving, steps, pillars, roofs, iron, piers, lamps, benches, hedges, palms, ground cover, water, flags; and the check that new areas use it |
 | `areas/chapel.gd` | The chapel's outside, from Sean's photos and the measured drawing approved on 2026-12-31, in chapel metres (x back from the front glass, y up from its floor, z south of its middle line): the roof shell with its three fins and the cross, the glass front, seven curved steps, along each side four bays with a glass door in the middle and a gold panel in a pointed arch, terraces with the air conditioners' boxes and stairs between them, the two wings; its shape for the others (`beside`, `by_wall`, `in_hall`) |
-| `areas/chapel_inside.gd` | The chapel inside: aisle and pews, the vaults, the starred vault before the altar, lamps, saints on stands, the pierced frieze, the aisle's polish, the two side rooms, its lights and the view's values |
+| `areas/chapel_inside.gd` | The chapel inside: aisle and pews, the yellow windows, the starred vault over the altar, lamps, saints on stands, the pierced frieze, the aisle's polish, the two side rooms, its lights and the view's values |
 | `areas/chapel_altar.gd` | The altar: the carved screen in its niche, the side altars, the round platform and what stands on it |
 | `areas/chapel_figures.gd` | The chapel's statues: saints in embroidered habits, the Guardian Angel, the crucifix, gilt angels and flowers, all of one part's in one mesh coloured at its corners |
 | `areas/chapel_grounds.gd` | The ground round the chapel: the parking and its seal, the paved ring and ramps, both walks, the lawns with their trees, bamboo, sheds and cages and what lies about on them, the street lamps, the bays' kerb by SJH; which side of the chapel is looked at from where, and what steps aside |
@@ -694,7 +694,7 @@ anything is wet or has specular other than glass.
   The views round the chapel end there as well (up to 25 m further, to where the ground really stops) and take it only
   while they are wide enough for its texels (`far` under 4.3 times the width, 4.6 to leave it again).
 - **Little leaves are the dearest thing in the sun's map.** On the chapel's lawns they made views up to 10 ms slower until the
-  bamboo cast its shade from a few large cards, as the trees do. Under a roof only what stands in reach of the sun casts (in the chapel, the pews).
+  bamboo cast its shade from a few large cards, as the trees do. In the chapel's hall only what stands at its true height casts, not what is left of the vault.
 - `shadow_bias 0.03`, `shadow_normal_bias 0.6`, **`shadow_blur 0.55`** (tight,
   crisp edges that do not grain or crawl while panning), `fade_start 1.0`.
 - `directional_shadow_max_distance = camera distance + 45` counts only in the free cam (perspective).
@@ -1365,14 +1365,21 @@ Build an interior the same way:
   and the north garden's plants and trees (`EpiphanyNorthGreen`). The beams stay, so the pillars
   never stand with nothing on them. The chapel's and MGN's views, which reach
   this far west, yield to it.
-- **The chapel** (`nave` in `aps.gd`, `chapel_inside.gd`). Its view is another one altogether, so it does not glide: at a
-  door it stands at once and the last picture melts over into it. Straight up the aisle (Q and E turn it from there),
-  pitched `PITCH` 6.5° from 60 m, 26 m wide (32 at most), the frame's lower edge on the terrace before the glass, so the
-  altar and the vaults fill the view.
-  **A stage-set ceiling:** a view that looks down, however little, never sees a level ceiling from below. So the vaults and
-  lamps (`ChapelOnlyInside`) climb towards the doors, as they do in a photo from the aisle, and only this view draws them.
-  What stands at its true height (`ChapelInside`) is drawn from outside too, through the clear glass, and in the free cam.
-  In a side room (`nave_room`) the hall before it is cut away at `ROOM_CUT`, never through the student.
+- **Every inside is 2.5D like the outside** (Sean, 2026-12-31): turned the usual `ORBIT_REST`, looking down far enough that the
+  floor, the tops of things and two of their sides show, with light that casts shadows. Never square on and nearly level: the
+  chapel was that at first (6.5°, straight up the aisle, under a painted-looking ceiling) and read as a flat picture.
+- **The chapel** (`nave` in `aps.gd`, `chapel_inside.gd`). At a door its view stands at once and the last picture melts over
+  into it: pitched `PITCH` 20°, 32 m wide (42 at most), the student low in the frame so that the altar shows from the doors.
+  **Opened like an architect's model:** the roof, the vault and the front are cut away. On the side walls stand only the yellow
+  windows, over the altar the back half of the starred vault, which climbs towards the view (`STAR.climb`, steeper than the
+  pitch) so that its underside shows. All that is in `ChapelOnlyInside`, which only this view draws; what stands at its true
+  height (`ChapelInside`) is drawn from outside too, through the clear glass, and in the free cam.
+  **The wall seen edge on loses its windows and lamps** (`ChapelInside.FADES`, `hidden`): they would hang before the altar. Q and E
+  past the middle swap the two sides.
+  **One light casts the shadows** (`ChapelWindowLight`, `by_hour`), slanting in from the high windows on the north side; the sun
+  itself does not reach in there.
+  In a side room (`nave_room`) the hall before it is cut away through the foot of its last pillar (`ROOM_CUT`), never through the
+  student, from the spot on where that wall would cover them at the view's turn (`room_for`).
   The glass doors swing away from whoever comes within `DOOR_NEAR` and shut behind (`_swing_doors`); each leaf is a node
   with its hinge at its origin. The lights in there are on only with the student inside, but for four at night that shine out
   through the glass.

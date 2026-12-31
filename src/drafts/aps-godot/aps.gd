@@ -641,7 +641,7 @@ func _snap_follow() -> void:
 	gable = gable_for(student.position.x, student.position.z)
 	arena = arena_for(student.position.x, student.position.z)
 	nave = 1.0 if Chapel.inside(student.position.x, student.position.z) else 0.0
-	nave_room = ChapelInside.room_for(student.position.x, student.position.z)
+	nave_room = ChapelInside.room_for(student.position.x, student.position.z, orbit)
 	face = face_for(student.position.x, student.position.z)
 	perch = perch_for(student.position.x, student.position.z, student.level())
 	hall = Hallway.hall_for(student.position.x, student.position.z)
@@ -677,9 +677,8 @@ func _snap_follow() -> void:
 ## -270° west at MGN from the west road (it takes over from the chapel view; at the
 ## corner it hands a quarter turn on to SJH's), and on the boulevard -180° south at the
 ## Main Building's side or 0° north at PGN's (crossing the median it glides round through east).
-## (In the chapel's hall it rests straight up the aisle; Q and E turn it from there.)
 func _yaw() -> float:
-	return orbit - ORBIT_REST * nave - PI / 2.0 * _turns()
+	return orbit - PI / 2.0 * _turns()
 
 ## The camera's turn in quarter turns (SJH's and the boulevard's south half turns count
 ## two, MGN's three; the boulevard's north view adds none); the controls use it too.
@@ -749,7 +748,7 @@ func _update_camera(delta: float) -> void:
 	gable = lerpf(gable, gable_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	arena = lerpf(arena, arena_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	perch = lerpf(perch, perch_for(student.position.x, student.position.z, student.level()), 1.0 - exp(-delta * 3.0))
-	nave_room = lerpf(nave_room, ChapelInside.room_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
+	nave_room = lerpf(nave_room, ChapelInside.room_for(student.position.x, student.position.z, orbit), 1.0 - exp(-delta * 3.0))
 	face = lerpf(face, face_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	sjh = lerpf(sjh, Sjh.view_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	mgn = lerpf(mgn, mgn_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
@@ -812,7 +811,7 @@ func _update_camera(delta: float) -> void:
 	var inside_lift := lerpf(ARENA_DISTANCE * tan(deg_to_rad(ARENA_PITCH)), PERCH_DISTANCE * tan(deg_to_rad(PERCH_PITCH)), perch)
 	distance = lerpf(distance, inside_distance, arena)
 	lift = lerpf(lift, inside_lift, arena)
-	# In the chapel's hall too it is a low view on the student, facing the altar.
+	# In the chapel's hall it looks down on the student, facing the altar, the roof cut away.
 	var nave_focus := Vector3(arena_x, student.position.y + 1.0, arena_z)
 	distance = lerpf(distance, ChapelInside.DISTANCE, nave)
 	lift = lerpf(lift, ChapelInside.DISTANCE * tan(deg_to_rad(ChapelInside.PITCH)), nave)
@@ -954,8 +953,9 @@ func _update_camera(delta: float) -> void:
 		camera.near = maxf(camera.near, west_kerb * smoothstep(0.0, 1.0, chapel) * (1.0 - nave))
 	# In one of the chapel's side rooms the hall stands before it: all up to the room is cut away.
 	if nave_room * nave > 0.0:
-		var room_cut := minf(ChapelInside.ROOM_CUT, student.position.x - Chapel.ORIGIN.x - 0.35) # (never through the student)
-		var room_edge := (Vector3(Chapel.ORIGIN.x + room_cut, Chapel.FLOOR, focus.z) - camera.position).dot(forward)
+		# (through the foot of the hall's last pillar on that side, but never through the student, head to foot)
+		var pillar := Chapel.to_world(Vector2(ChapelInside.ROOM_CUT, 7.0 * signf(student.position.z - Chapel.ORIGIN.y)))
+		var room_edge := minf((Vector3(pillar.x, Chapel.FLOOR, pillar.y) - camera.position).dot(forward), (student.position + Vector3(0, 1.83, 0) - camera.position).dot(forward) - 0.3)
 		camera.near = maxf(camera.near, room_edge * smoothstep(0.0, 1.0, nave_room * nave))
 	if chapel_north > 0.0:
 		var aps_kerb := (Vector3(focus.x, 0.0, ChapelGrounds.north_cut(follow.x)) - camera.position).dot(forward)
@@ -1089,8 +1089,9 @@ func _update_camera(delta: float) -> void:
 	if nave > 0.0:
 		var edge_x := Chapel.ORIGIN.x + lerpf(ChapelInside.FRAME_FROM, ChapelInside.ROOM_CUT, smoothstep(0.0, 1.0, nave_room))
 		var sill := (Vector3(edge_x, Chapel.FLOOR, follow.y) - camera.position).dot(up)
-		var feet := (Vector3(follow.x, student.position.y, follow.y) - camera.position).dot(up) - ChapelInside.FRAME_FEET * view_metres.y
-		onto = lerpf(onto, maxf(sill, feet) + view_metres.y / 2.0, nave)
+		var feet := (Vector3(follow.x, student.position.y, follow.y) - camera.position).dot(up)
+		var low := minf(maxf(sill, feet - ChapelInside.FRAME_FEET * view_metres.y), feet - ChapelInside.FRAME_LEAST * view_metres.y)
+		onto = lerpf(onto, low + view_metres.y / 2.0, nave)
 	onto = roundf(onto / pixel) * pixel * (1.0 - inside)
 	camera.position += up * onto
 	# Those cuts take the near ground away too; zoomed out, the frame would reach past the
@@ -1353,6 +1354,8 @@ func _set_hour(value: float) -> void:
 	# Cloud shadows by day, a touch lighter in the slanting light; few at a clear noon.
 	edges.set_shader_parameter("clouds", p.clouds)
 	world.set_night(lamps)
+	if _chapel_lights:
+		ChapelInside.by_hour(_chapel_lights.get_node(ChapelInside.WINDOW_LIGHT), p)
 	if atmosphere:
 		atmosphere.set_hour(hour, lamps, p)
 	if sound:
@@ -1883,6 +1886,7 @@ func _layer_gym(gym_node: Node3D) -> void:
 	(camera.get_node("PixelEdges") as VisualInstance3D).layers |= ChapelInside.LAYER # (no sun in there: its lamps light it)
 	camera.cull_mask = OUTSIDE_MASK
 	_chapel_lights = scene.get_node(ChapelInside.GROUP).get_node(ChapelInside.LIGHTS)
+	ChapelInside.by_hour(_chapel_lights.get_node(ChapelInside.WINDOW_LIGHT), PRESETS[hour])
 	for leaf: Node3D in chapel_node.find_children("ChapelLeaf*", "Node3D", true, false):
 		var closed: float = leaf.get_meta("shut")
 		var middle := leaf.position + Vector3(cos(closed), 0.0, -sin(closed)) * float(leaf.get_meta("wide"))
@@ -1988,9 +1992,9 @@ func _collect_cutaways() -> void:
 	_wing_open = scene.find_child(Djdn.WING_OPEN, true, false)
 	_cafe_room = scene.find_child(StudentCenter.CAFE_GROUP, true, false)
 	for group in [MiddleRoad.NORTH_GROUP, MiddleRoad.SOUTH_GROUP, StudentCenter.ROOF_GROUP, StudentCenter.FRONT_GROUP, CoveredCourt.ROOF_GROUP, SacredHeart.WALK_ROOF,
-			Pgn.GROUP] + Djdn.FADES + Epiphany.FADES + SideGate.FADES + StudentCenter.FADES:
+			Pgn.GROUP] + Djdn.FADES + Epiphany.FADES + SideGate.FADES + StudentCenter.FADES + ChapelInside.FADES:
 		var items := []
-		var stack: Array[Node] = [scene.find_child(group, group.begins_with("Djdn") or group in Epiphany.FADES or group in SideGate.FADES, false)]
+		var stack: Array[Node] = [scene.find_child(group, group.begins_with("Djdn") or group in Epiphany.FADES or group in SideGate.FADES or group in ChapelInside.FADES, false)]
 		while not stack.is_empty():
 			var node: Node = stack.pop_back()
 			if node is GeometryInstance3D:
@@ -2068,6 +2072,8 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 			hidden = StudentCenter.roof_hidden(cut["name"], student.position.x, student.position.z)
 		elif cut["name"] in SideGate.FADES:
 			hidden = SideGate.roof_hidden(cut["name"], student.position.x, student.position.z, djdn_front > 0.5)
+		elif cut["name"] in ChapelInside.FADES:
+			hidden = ChapelInside.hidden(cut["name"], orbit)
 		elif cut["name"] in Djdn.FADES:
 			hidden = Djdn.hidden(cut["name"], student.position.x, student.position.z, student.level())
 		else:
@@ -2087,7 +2093,7 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 	_interior_lights.visible = GymInterior.inside(p.x, p.y)
 	# (the free cam flown from in there keeps the lamps, not the windows' light: that would fall on all of the campus)
 	_chapel_lights.visible = _indoors == "chapel" or (free_cam.active and Chapel.inside(student.position.x, student.position.z))
-	(_chapel_lights.get_node("ChapelWindowLight") as Node3D).visible = _indoors == "chapel"
+	(_chapel_lights.get_node(ChapelInside.WINDOW_LIGHT) as Node3D).visible = _indoors == "chapel"
 	_arcade_lights.visible = under_arcade
 	_djdn_lights.visible = Djdn.inside(student.position.x, student.position.z)
 	var closed := djdn_in > 0.5 and not free_cam.active
@@ -2264,8 +2270,8 @@ func _chapel_inside_checks(checks: Dictionary) -> void:
 	var here := func() -> Vector2: return Chapel.to_chapel(student.position.x, student.position.z)
 	var hall_node := scene.get_node(ChapelInside.GROUP)
 	checks.chapel_inside_built = hall_node.get_node_or_null(ChapelInside.ONLY) != null and _chapel_lights.get_child_count() > 10 and _leaves.size() == 22
-	# In at the middle door with one key, up to the pews, the view already the hall's own: low, straight up the aisle, the
-	# altar whole in it. The door swings open before the student and shuts behind.
+	# In at the middle door with one key, up to the pews, the view already the hall's own: turned as everywhere, looking down
+	# into it, the altar's saints in it. The door swings open before the student and shuts behind.
 	stand.call(-9.0, 0.0, 40.0)
 	var outside_mask := camera.cull_mask
 	var door: Array = _leaves.filter(func(leaf: Array) -> bool: return leaf[1].distance_to(Chapel.to_world(Vector2(Chapel.GLASS_X, 0.0))) < 0.3)[0]
@@ -2277,9 +2283,9 @@ func _chapel_inside_checks(checks: Dictionary) -> void:
 	checks.walk_into_chapel = _indoors == "chapel" and (here.call() as Vector2).x > 8.0 and absf((here.call() as Vector2).y) < 0.3 \
 		and absf(student.position.y - Chapel.FLOOR) < 0.05 and _chapel_lights.visible
 	checks.chapel_doors_swing = opened and door[2] == 0.0
-	checks.chapel_inside_view = is_equal_approx(target_width, ChapelInside.WIDTH) and forward.dot(Vector3.RIGHT) > 0.98 \
+	checks.chapel_inside_view = is_equal_approx(target_width, ChapelInside.WIDTH) and absf(atan2(-forward.z, forward.x) - orbit) < 0.01 \
 		and absf(rad_to_deg(asin(-forward.y)) - ChapelInside.PITCH) < 0.5 \
-		and _all_visible([Chapel.ORIGIN.x + Altar.WALL], [Chapel.FLOOR, Chapel.FLOOR + 8.0], [Chapel.ORIGIN.y - 6.0, Chapel.ORIGIN.y + 6.0]) \
+		and _all_visible([Chapel.ORIGIN.x + Altar.WALL], [Chapel.FLOOR, Chapel.FLOOR + 4.5], [Chapel.ORIGIN.y - 6.0, Chapel.ORIGIN.y + 6.0]) \
 		and _all_visible([student.position.x], [student.position.y, student.position.y + 1.83], [student.position.z])
 	# In there only the hall is drawn, against the dark, and nothing of the outside but the glass storey.
 	var alone := outside_mask == OUTSIDE_MASK and camera.cull_mask == CHAPEL_MASK and environment.background_mode == Environment.BG_COLOR
@@ -2291,6 +2297,16 @@ func _chapel_inside_checks(checks: Dictionary) -> void:
 	for part in hall_node.get_node(ChapelInside.ONLY).find_children("*", "VisualInstance3D", true, false):
 		alone = alone and (part as VisualInstance3D).layers & OUTSIDE_MASK == 0
 	checks.chapel_alone_inside = alone and sun.layers & CHAPEL_MASK == 0
+	# Turned either way with Q and E, the wall seen edge on is without its windows and lamps, which would hang before the altar.
+	var rest := orbit
+	var swapped := true
+	for turn: float in [-ORBIT_MAX, ORBIT_MAX]:
+		orbit = turn
+		_update_cutaways(0.0, true)
+		swapped = swapped and _cut_alpha(ChapelInside.SOUTH) == (0.0 if turn > 0.0 else 1.0) and _cut_alpha(ChapelInside.NORTH) == (1.0 if turn > 0.0 else 0.0)
+	orbit = rest
+	_update_cutaways(0.0, true)
+	checks.chapel_windows_swap = swapped
 	# The same key back out again, and the width from before.
 	_control_turns(Vector2.ZERO)
 	_hold_through(Vector2(0, 1), 200)
@@ -2333,7 +2349,9 @@ func _chapel_inside_checks(checks: Dictionary) -> void:
 			solid = solid and World.blocked(there.x, there.y)
 	checks.chapel_hall_walkable = free and solid
 	# Up the platform's steps from the aisle, and into the south room: the hall's side wall cut away, the student whole.
+	# Before the platform the altar stands whole in the view, up to the stars.
 	stand.call(22.0, 0.0, ChapelInside.WIDTH)
+	checks.chapel_altar_framed = _all_visible([Chapel.ORIGIN.x + Altar.WALL], [Chapel.FLOOR, Chapel.FLOOR + ChapelInside.ALTAR_CROWN], [Chapel.ORIGIN.y - 6.0, Chapel.ORIGIN.y + 6.0])
 	_hold_through(Vector2(0, -1), 40)
 	checks.chapel_platform = absf(student.position.y - Chapel.FLOOR - Altar.STAGE_TOP) < 0.05 and (here.call() as Vector2).x < Altar.TABLE.position.x
 	stand.call(24.9, 5.6, ChapelInside.WIDTH)
@@ -2344,6 +2362,28 @@ func _chapel_inside_checks(checks: Dictionary) -> void:
 	checks.chapel_side_room = in_room.y > 8.5 and _indoors == "chapel" and nave_room > 0.9 \
 		and (student.position - camera.position).dot(toward) > camera.near and _all_visible([student.position.x], [student.position.y, student.position.y + 1.83], [student.position.z]) \
 		and (Vector3(Chapel.ORIGIN.x + 23.0, Chapel.FLOOR + 1.0, student.position.z) - camera.position).dot(toward) < camera.near
+	# Wherever they stand by the end of the hall's side walls, however the view is turned, no wall is left before them
+	# (from the knees up: right beside a pillar its foot stands before their shoes).
+	var rest_turn := orbit
+	var open := true
+	for turn: float in [-ORBIT_MAX, 0.0, rest_turn, ORBIT_MAX]:
+		orbit = turn
+		for p: Vector2 in [Vector2(24.6, 5.9), Vector2(25.3, 6.6), Vector2(26.5, 6.0), Vector2(31.0, 5.0), Vector2(24.6, 7.4), Vector2(28.75, 9.0)]:
+			for side: float in [-1.0, 1.0]:
+				stand.call(p.x, p.y * side, ChapelInside.WIDTH)
+				var back := camera.global_basis.z
+				for up: float in [0.6, 1.7]:
+					for aside: float in [-0.3, 0.3]:
+						var from := student.position + Vector3(0, up, 0) + camera.global_basis.x * aside
+						for i in range(1, 60):
+							var at := from + back * i * 0.25
+							var q := Chapel.to_chapel(at.x, at.z)
+							if (at - camera.position).dot(-back) < camera.near:
+								break
+							if q.x < 24.0 and q.x > 1.0 and at.y < Chapel.FLOOR + 4.8 and absf(q.y) > Chapel.beside(0.0, 0.0).y - 0.222 * (q.x - Chapel.SIDE.x) - 0.45 and absf(q.y) < Chapel.beside(0.0, 0.0).y - 0.222 * (q.x - Chapel.SIDE.x) + 0.3:
+								open = false
+	orbit = rest_turn
+	checks.chapel_openings_clear = open
 	stand.call(-14.0, 0.0, 56.0)
 
 ## The gym inside: built, entered by its doorways and side entrance, its storeys,

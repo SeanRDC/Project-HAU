@@ -2,16 +2,15 @@ extends RefCounted
 ## The chapel's inside, from Sean's photos (assets/CHAPEL: "images (4)", "(5)", "(8)", "(9)", "(10)") and the drawing
 ## measured off them that Sean approved (2026-12-31).
 ##
-## A white aisle between black edges runs up to the altar through two blocks of dark pews. Over them a cream vault
-## springs from the beams along the sides; at every bay a pointed side vault runs in from a yellow window, edged with
-## brown-gold ribs. Before the altar it gives way to a blue vault full of gold stars, four gold ribs up to a round
-## tracery. Under that a round platform of four steps carries the altar table, and in a deep pointed niche stands the
+## A white aisle between black edges runs up to the altar through two blocks of dark pews. Over the beams along
+## the sides stands a pointed yellow window to every bay, in a gold rib; over the altar a blue vault full of gold stars, gold
+## ribs up to a round tracery. Under that a round platform of four steps carries the altar table, and in a deep pointed niche stands the
 ## carved screen with its saints, a smaller altar on either side. Two white panelled rooms open to left and right.
 ##
-## Everything is in chapel metres (chapel.gd). The view inside (aps.gd) faces the altar, low, over the doors. A view
-## that looks down, however little, never sees a level ceiling from below: so its ceilings and lamps (ONLY) are a stage
-## set that climbs towards the doors, as they do in a photo taken from the aisle. What stands at its true height
-## (GROUP) is drawn from outside too, through the glass.
+## Everything is in chapel metres (chapel.gd). The view inside (aps.gd) is the game's own 2.5D: turned a little, looking
+## down on the floor, the roof and the near side cut away as on an architect's model. So over the beams only the yellow
+## windows stand (_windows), over the altar half of the starred vault. Those (ONLY) only that view draws; what stands at its
+## true height (GROUP) is drawn from outside too, through the glass.
 
 const Kit := preload("res://campus_kit.gd")
 const Chapel := preload("res://areas/chapel.gd")
@@ -21,36 +20,46 @@ const Figures := preload("res://areas/chapel_figures.gd")
 const GROUP := "ChapelInside"
 const ONLY := "ChapelOnlyInside"
 const LIGHTS := "ChapelInsideLights"
+const WINDOW_LIGHT := "ChapelWindowLight"
+## Each side's windows and lamps. The view is turned a little, so it sees one side wall well and the other edge on, and
+## what stands high on that one hangs before the altar: those fade (hidden).
+const NORTH := "ChapelHighNorth"
+const SOUTH := "ChapelHighSouth"
+const FADES: Array[String] = [NORTH, SOUTH]
 ## The camera's layers in here (aps.gd): LAYER for what the view inside shares with the one outside, LAYER_ONLY for
 ## what it alone shows.
 const LAYER := 8
 const LAYER_ONLY := 16
 
 ## The view: how steeply it looks down, from how far, the width it glides to and the widest it goes.
-const PITCH := 6.5
+const PITCH := 20.0
 const DISTANCE := 60.0
-const WIDTH := 26.0
-const CAP := 32.0
+const WIDTH := 32.0
+const CAP := 42.0
 ## The frame's lower edge lies on the terrace this far before the glass (x), and the student stands at least this
 ## much of the frame's height over it.
-const FRAME_FROM := -5.2
-const FRAME_FEET := 0.3
-## In a side room everything before this line (x) is cut away: the hall's own side wall would stand in front.
+const FRAME_FROM := -2.6
+const FRAME_FEET := 0.25
+## and never less than this, though the floor ends before it.
+const FRAME_LEAST := 0.13
+## In a side room everything before this line (x, on its floor) is cut away: the hall's own side wall would stand in front.
 const ROOM_CUT := 24.4
 
 ## The pews: the first row's back, from row to row, how many, and where a row starts by the aisle.
 const PEW := {"first": 3.0, "step": 1.05, "rows": 18, "inner": 1.3}
 const AISLE := Vector2(0.92, 1.27) ## the white, and the outside of its black edges
-## The vault: where it springs, its middle line's height at the doors, before the altar and over the altar's wall.
+## The vault: where it springs, its middle line's height over the altar's wall; half a window's width under it, its height.
 const SPRING := 4.8
-const CROWNS := [[0.6, 15.6], [23.74, 11.5], [32.43, 8.4]]
-const RIB_TIP := 1.2 ## a bay's two ribs meet this far from the middle line
-const RIB_FOOT := 2.55 ## and start this far either side of its middle
-## The starred vault: from, to (x), half its width at either end.
-const STAR := {"from": 23.74, "to": 32.43, "near": 6.35, "far": 6.6}
+const ALTAR_CROWN := 8.4
+const PANE := Vector2(2.45, 3.0)
+## The starred vault: from, to (x), half its width at either end. Before `cut` it is cut away; what stands climbs from the
+## altar's wall towards the view (`climb`), or a view that looks down would see nothing of its underside.
+const STAR := {"from": 23.74, "to": 32.43, "near": 6.35, "far": 6.6, "cut": 26.5, "climb": 0.74}
 const MEDAL := Vector2(28.14, 1.38) ## the round tracery in it: its middle, its radius
 ## The bowl lamps, a pair to a bay: x, how far from the middle line, their rims' height.
-const LAMPS := [[3.4, 7.0, 10.5], [9.2, 5.9, 9.75], [14.74, 4.95, 8.8], [20.7, 4.1, 7.5]]
+## (The pair before the altar is left out with the vault it hangs from, or it would hang before the side altars.)
+const LAMPS := [[3.4, 7.0, 6.4], [9.2, 5.9, 6.4], [14.74, 4.95, 6.4]]
+const LAMP_CUT := 8.2 ## (their rods are cut off here with the vault)
 ## The side rooms: their back wall (x), their far end (from the middle line), their height and that of the panelling.
 const ROOM := {"wall": 32.2, "end": 17.2, "top": 9.2, "panel": 4.7}
 ## Their chairs: the first row (from the middle line), how many rows, from row to row, and the way through them (x).
@@ -64,25 +73,13 @@ const TV := [23.2, 6.14, 6.84, 2.24, 2.66]
 
 # --- Its shape --------------------------------------------------------------------------------
 
-## The vault's foot on a side wall, from the middle line.
-static func wall(x: float) -> float:
-	return Chapel.SIDE.y - 0.222 * (x - Chapel.SIDE.x) - 0.5
-
-static func crown(x: float) -> float:
-	for i in CROWNS.size() - 1:
-		if x <= CROWNS[i + 1][0]:
-			return lerpf(CROWNS[i][1], CROWNS[i + 1][1], clampf((x - CROWNS[i][0]) / (CROWNS[i + 1][0] - CROWNS[i][0]), 0.0, 1.0))
-	return CROWNS[CROWNS.size() - 1][1]
+## The starred vault's middle line over the altar.
+static func canopy(x: float) -> float:
+	return ALTAR_CROWN + (float(STAR["to"]) - x) * float(STAR["climb"])
 
 ## How high the arch stands at `t` of its half width, 0 to 1.
 static func arch(t: float) -> float:
 	return pow(maxf(0.0, 1.0 - t * t), 0.72)
-
-static func vault(x: float, z: float) -> float:
-	return SPRING + (crown(x) - SPRING) * arch(z / wall(x))
-
-static func bay_middle(k: int) -> float:
-	return Chapel.SIDE.x + (k + 0.5) * Chapel.BAY * Chapel.COS
 
 static func pew_end(x: float) -> float:
 	return 8.8 - 0.235 * (x - 2.0)
@@ -120,10 +117,18 @@ static func room_blocked(p: Vector2) -> bool:
 static func _chairs_from(away: float) -> float:
 	return maxf(25.2, float(Chapel.wing_at(minf(away + 0.6, ROOM["end"]))[0]) + 1.3)
 
-## How far into a side room a spot is: 0 before the altar, 1 past the room's opening.
-static func room_for(x: float, z: float) -> float:
+## How far into a side room a spot is: 0 before the altar, 1 in the room's opening, from where the end of the hall's side wall
+## would stand before a student there: the further back they are the sooner, the more the view is turned (`orbit`) that way.
+static func room_for(x: float, z: float, orbit: float) -> float:
 	var p := Chapel.to_chapel(x, z)
-	return smoothstep(6.9, 7.9, absf(p.y)) if p.x > 23.4 and Chapel.in_hall(p) else 0.0
+	if p.x < 23.4 or not Chapel.in_hall(p):
+		return 0.0
+	var from := 5.35 - maxf(0.0, tan(orbit * signf(p.y)) * (p.x - 23.7))
+	return smoothstep(from, from + 0.4, absf(p.y))
+
+## Whether the view, turned `orbit` from straight up the aisle, sees that side's wall edge on.
+static func hidden(group: String, orbit: float) -> bool:
+	return orbit > 0.0 if group == SOUTH else orbit <= 0.0
 
 # --- Building it ------------------------------------------------------------------------------
 
@@ -144,30 +149,27 @@ func build(world: RefCounted) -> void:
 	kit.grouped(GROUP, func() -> void:
 		_floor()
 		_pews()
-		w._flush()
-		var pews: int = w.root.get_child_count()
 		for side: float in [-1.0, 1.0]:
 			_side(side)
-		Altar.new().build(kit, CROWNS[2][1], SPRING - 0.05, STAR["far"])
+		Altar.new().build(kit, ALTAR_CROWN, SPRING - 0.05, STAR["far"])
 		_saints()
 		kit.grouped(ONLY, func() -> void:
 			_threshold()
 			_sheen()
 			for side: float in [-1.0, 1.0]:
 				_daylight(side)
-				_side_vaults(side)
 				_room(side)
-			_crown()
 			_stars()
 			_medallion()
-			_lamps())
+			for side: float in [-1.0, 1.0]:
+				kit.grouped(SOUTH if side > 0.0 else NORTH, func() -> void:
+					_windows(side)
+					_lamps(side)))
 		_lights()
-		# (under a roof: the sun that comes in through the glass finds the pews, the rest needs no shadow)
+		# (what is left of the vault would shade the hall it is cut away from)
 		w._flush()
-		for part: Node in w.root.get_children().slice(pews):
-			for thing in [part] + part.find_children("*", "GeometryInstance3D", true, false):
-				if thing is GeometryInstance3D:
-					(thing as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		for thing: GeometryInstance3D in (w.root.get_node(ONLY) as Node).find_children("*", "GeometryInstance3D", true, false):
+			thing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 ## A material that shines by itself, brighter by day or by night, its own colour under other light `tone`.
 func _shining(tone: Color, light: Color, day: float, night: float) -> StandardMaterial3D:
@@ -182,8 +184,8 @@ func _shining(tone: Color, light: Color, day: float, night: float) -> StandardMa
 
 ## Cream tiles up to the glass, the white aisle's large tiles between black edges with a cream line along them.
 func _floor() -> void:
-	var outline := PackedVector2Array([Chapel.beside(-0.3, -0.1, -1.0), Chapel.beside(-0.3, -0.1), Chapel.beside(24.0, -0.1), Vector2(24.1, 7.4), Vector2(32.5, 7.4),
-		Vector2(32.5, -7.4), Vector2(24.1, -7.4), Chapel.beside(24.0, -0.1, -1.0)])
+	var outline := PackedVector2Array([Chapel.beside(-0.3, -0.1, -1.0), Chapel.beside(-0.3, -0.1), Chapel.beside(24.0, -0.1), Vector2(24.1, 7.4), Vector2(32.5, 7.4), Vector2(32.5, 3.1), Vector2(33.4, 3.1),
+		Vector2(33.4, -3.1), Vector2(32.5, -3.1), Vector2(32.5, -7.4), Vector2(24.1, -7.4), Chapel.beside(24.0, -0.1, -1.0)])
 	kit.flat(outline, Chapel.FLOOR + 0.008, w.material("floor", Color(1.12, 1.13, 1.1)))
 	var marble: Material = w.material("plain", Color("f7f4ec"))
 	kit.block(0.7, 23.2, -0.02, 0.024, -AISLE.x, AISLE.x, marble)
@@ -441,12 +443,9 @@ func _room(side: float) -> void:
 		on.block(a, b, panel, panel + 0.1, 0.0, 0.09, trim)
 		on.block(a, b, panel - 0.07, panel, 0.0, 0.05, shade)
 		_blind_arches(on, a, b)
-	# Its ceiling, climbing to the view like the hall's.
-	kit.surface(1, 1, func(u: float, v: float) -> Vector3:
-		return Vector3(lerpf(back, 24.0, u), lerpf(top, top + 2.6, u), side * lerpf(7.0, end + 0.1, v)), Vector3.DOWN, _shining(Color("eae5da"), Color("fff0d8"), 0.34, 0.2))
 	var amber := _shining(Color("f0b862"), Color("ffc066"), 0.7, 1.4)
 	var small := Figures.new(kit)
-	bowl_lamp(kit, small, Vector3(28.6, 6.4, side * 11.6), 10.1, amber)
+	bowl_lamp(kit, small, Vector3(28.6, 6.4, side * 11.6), LAMP_CUT, amber)
 	_vents(side)
 	# The chairs: varnished frames, cane seats, three slats in the back.
 	for row in int(CHAIR_ROWS.y):
@@ -563,81 +562,51 @@ func _daylight(side: float) -> void:
 	var sky := _shining(Color("2f3d46"), Color("eaf3f1"), 0.92, 0.03)
 	var green := _shining(Color("252b22"), Color("b4c39a"), 0.6, 0.02)
 	var length := Chapel.BAY * Chapel.BAYS
-	here.block(side * 0.8, side * length, 1.0, 3.7, 0.5, 0.52, sky)
-	here.block(side * 0.8, side * length, -0.1, 1.0, 0.5, 0.52, green)
+	for band: Array in [[1.0, 3.7, sky], [-0.1, 1.0, green]]: # (nothing of them shows from behind)
+		here.surface(1, 1, func(u: float, v: float) -> Vector3: return Vector3(side * lerpf(1.6, length - 0.9, u), lerpf(band[0], band[1], v), 0.35), Vector3.FORWARD, band[2])
 
-## The pointed side vaults over a side's windows, the ribs along their edges, the vault between them.
-func _side_vaults(side: float) -> void:
-	var cool: Material = w.material("plain", Color("eef1f0"))
-	var web := _shining(Color("f7e2ae"), Color("ffd98c"), 0.24, 0.08)
+## What stands on a side wall where the vault is cut away: over every bay a yellow window in its pointed arch, pale plaster
+## round it and a gold rib within, leaded in squares; between them the feet of the vault's ribs, cut off flat.
+func _windows(side: float) -> void:
+	var here := _facing(kit, side)
 	var pane := _shining(Color("d9b765"), Color("ffe08a"), 0.95, 0.12)
-	var lead: Material = w.material("plain", Color("b28c46"))
-	var on := func(x: float, v: float) -> Vector3:
-		var z := lerpf(wall(x), RIB_TIP, v)
-		return Vector3(x, vault(x, z), z * side)
-	var radius := (2.4 * 2.4 + 3.62 * 3.62) / (2.0 * 2.4)
-	var point := func(t: float) -> float: return radius * sin(acos(1.0 - 2.4 * (1.0 - absf(t)) / radius)) / 3.62
+	var lead: Material = w.material("plain", Color("a9823c"))
+	var foot := SPRING + 0.02
+	var line_at := func(half: float, rise: float, middle: float, out: float) -> PackedVector3Array:
+		var line := PackedVector3Array([Vector3(middle - half - 0.03, foot, out)]) # (a sweep turns over on a plumb line)
+		for p in Kit.gothic(half, rise, foot + 0.35, middle, 12):
+			line.append(Vector3(p.x, p.y, out))
+		line.append(Vector3(middle + half + 0.03, foot, out))
+		return line
 	for k in Chapel.BAYS:
-		var middle := bay_middle(k)
-		var top := SPRING + 3.7 * (1.0 + 0.3 * ((crown(middle) - SPRING) / 3.6 - 1.0))
-		kit.surface(20, 14, func(u: float, v: float) -> Vector3:
-			var t := u * 2.0 - 1.0
-			var x := middle + t * RIB_FOOT * (1.0 - v)
-			var edge: Vector3 = on.call(middle + (-1.0 if t < 0.0 else 1.0) * RIB_FOOT * (1.0 - v), v)
-			return Vector3(x, lerpf(edge.y, lerpf(top, vault(middle, RIB_TIP), v), point.call(t)), lerpf(wall(x), RIB_TIP, v) * side), Vector3.DOWN, web)
-		for way: float in [-1.0, 1.0]:
-			var line := PackedVector3Array()
-			for i in 23:
-				var p: Vector3 = on.call(middle + way * RIB_FOOT * (1.0 - i / 22.0), i / 22.0)
-				line.append(p - Vector3(0, 0.02, 0))
-			_rib(line, 0.23)
-		# The window in the wall: yellow glass, two mullions and a transom.
-		var glass := func(t: float, v: float, out: float) -> Vector3:
-			var x := middle + t * RIB_FOOT
-			return Vector3(x, lerpf(SPRING - 0.02, SPRING + (top - SPRING) * float(point.call(t)), v), (wall(x) + out) * side)
-		kit.surface(20, 1, func(u: float, v: float) -> Vector3: return glass.call(u * 2.0 - 1.0, v, 0.02), Vector3(0, 0, -side), pane)
-		for t: float in [-0.36, 0.36]:
-			kit.bar(glass.call(t, 0.0, -0.03), glass.call(t, 1.0, -0.03), 0.035, lead)
-		for v: float in [0.32, 0.64]:
-			kit.bar(glass.call(-0.8, v, -0.03), glass.call(0.8, v, -0.03), 0.028, lead)
+		var middle := side * (k + 0.5) * Chapel.BAY
+		var edge: PackedVector3Array = line_at.call(PANE.x - 0.1, PANE.y - 0.45, middle, -0.12)
+		var count := edge.size() - 1
+		here.surface(count, 1, func(u: float, v: float) -> Vector3:
+			var p := edge[roundi(u * count)]
+			return Vector3(p.x, lerpf(foot, p.y, v), p.z), Vector3.FORWARD, pane)
+		here.sweep(line_at.call(PANE.x + 0.12, PANE.y - 0.18, middle, -0.12), 0.62, 0.2, trim)
+		here.sweep(line_at.call(PANE.x - 0.06, PANE.y - 0.4, middle, -0.2), 0.34, 0.12, w.material("plain", Color("c08a3a")))
+		var tall := func(x: float) -> float: # (the arch's height over the wall at x from its middle)
+			for i in range(1, edge.size()):
+				if edge[i].x >= middle + x:
+					return lerpf(edge[i - 1].y, edge[i].y, inverse_lerp(edge[i - 1].x, edge[i].x, middle + x))
+			return foot
+		for x: float in [-1.6, -0.8, 0.0, 0.8, 1.6]:
+			here.bar(Vector3(middle + x, foot, -0.15), Vector3(middle + x, tall.call(x), -0.15), 0.05 if absf(x) == 0.8 else 0.03, lead)
+		for y: float in [0.75, 1.5, 2.2]:
+			var x := PANE.x - 0.1
+			while x > 0.1 and float(tall.call(-x)) < foot + y:
+				x -= 0.06
+			here.bar(Vector3(middle - x, foot + y, -0.15), Vector3(middle + x, foot + y, -0.15), 0.045 if y == 1.5 else 0.03, lead)
 	for k in Chapel.BAYS + 1:
-		kit.surface(6, 16, func(u: float, v: float) -> Vector3:
-			var a := bay_middle(k - 1) + RIB_FOOT * (1.0 - v) if k else 0.6
-			var b := bay_middle(k) - RIB_FOOT * (1.0 - v) if k < Chapel.BAYS else float(STAR["from"])
-			return on.call(lerpf(a, b, u), v), Vector3.DOWN, cool)
-
-## The vault's middle, the thick edge where the view cuts it open, and round that the dark the gym's hall has too, over
-## what the first bay's windows reach past it.
-func _crown() -> void:
-	var night := StandardMaterial3D.new()
-	night.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	night.albedo_color = Color(0.075, 0.068, 0.062) # (aps.gd CUT_COLOR)
-	night.disable_fog = true
-	var rim := func(u: float) -> Vector2:
-		var t := sin((u * 2.0 - 1.0) * PI / 2.0)
-		return Vector2((wall(0.6) + 0.4) * t, SPRING + (crown(0.6) - SPRING + 0.4) * arch(t))
-	var around := kit.surface(48, 1, func(u: float, v: float) -> Vector3:
-		var p: Vector2 = rim.call(u)
-		return Vector3(0.54, lerpf(p.y, 26.0, v), p.x), Vector3.LEFT, night)
-	around.name = "ChapelDark"
-	around.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for side: float in [-1.0, 1.0]:
-		for part: Array in [[0.2, -1.0, 12.0, 30.0], [0.55, SPRING - 0.1, 11.4, 12.2]]: # (past the corner pier, and over it)
-			var beyond := kit.surface(1, 1, func(u: float, v: float) -> Vector3:
-				return Vector3(part[0], lerpf(part[1], 26.0, v), side * lerpf(part[2], part[3], u)), Vector3.LEFT, night)
-			beyond.name = "ChapelDarkSide"
-			beyond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	kit.surface(24, 8, func(u: float, v: float) -> Vector3:
-		var x := lerpf(0.6, STAR["from"], u)
-		var z := RIB_TIP * (v * 2.0 - 1.0)
-		return Vector3(x, vault(x, z), z), Vector3.DOWN, w.material("plain", Color("eef1f0")))
-	kit.surface(48, 1, func(u: float, v: float) -> Vector3:
-		var t := sin((u * 2.0 - 1.0) * PI / 2.0)
-		var half := wall(0.6)
-		return Vector3(0.58, SPRING + (crown(0.6) - SPRING + 0.45 * v) * arch(t), (half + 0.45 * v) * t), Vector3.LEFT, trim)
+		var x := side * clampf(k * Chapel.BAY, 0.75, Chapel.BAY * Chapel.BAYS - 0.2)
+		here.block(x - 0.3, x + 0.3, foot, foot + 0.62, -0.52, 0.12, trim)
+		here.block(x - 0.36, x + 0.36, foot + 0.62, foot + 0.72, -0.58, 0.18, trim)
+		here.block(x - 0.13, x + 0.13, foot, foot + 0.6, -0.6, -0.5, w.material("plain", Color("c08a3a")))
 
 ## The blue vault over the altar: four cells, each a pointed fall from the middle to one side, small gold stars in rows all
-## over, gold ribs between the cells and round the edges.
+## over, gold ribs between the cells and round the edges; cut open towards the view along a pale edge at STAR's `cut`.
 func _stars() -> void:
 	var blue := _shining(Color("2b4a96"), Color("2b47a0"), 0.15, 0.09)
 	var middle := (float(STAR["from"]) + float(STAR["to"])) / 2.0
@@ -648,14 +617,17 @@ func _stars() -> void:
 		var u := (a if q == 1 else -a) if q < 2 else a * b
 		var v := a * b if q < 2 else (a if q == 3 else -a)
 		var x := middle + u * half
-		var rise := crown(x) - SPRING - (0.0 if q < 2 else 0.35 * a * a)
+		var rise := canopy(x) - SPRING - (0.0 if q < 2 else 0.35 * a * a)
 		return Vector3(x, SPRING - 0.05 + rise * arch(v if q < 2 else u), v * float(wide.call(x)))
+	var open := (middle - float(STAR["cut"])) / half # (as far before the middle as it stands)
 	var random := RandomNumberGenerator.new()
 	random.seed = 15
 	var stars := SurfaceTool.new()
 	stars.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for q in 4:
-		kit.surface(14, 28, func(u: float, v: float) -> Vector3: return cell.call(q, u, v * 2.0 - 1.0), Vector3.DOWN, blue)
+		kit.surface(14, 28, func(u: float, v: float) -> Vector3:
+			var a := u * open if q == 0 else u
+			return cell.call(q, a, lerpf(maxf(-1.0, -open / maxf(a, 0.001)), 1.0, v) if q > 1 else v * 2.0 - 1.0), Vector3.DOWN, blue)
 		var rows := 5 if q < 2 else 10
 		for i in rows:
 			var a := (i + 0.75) / (rows + 0.35)
@@ -664,7 +636,7 @@ func _stars() -> void:
 			for k in count:
 				var b := (k + (0.5 if i % 2 else 0.25) + random.randf_range(-0.08, 0.08)) / count * 1.88 - 0.94
 				var at: Vector3 = cell.call(q, a, b)
-				if Vector2(at.x - MEDAL.x, at.z).length() < MEDAL.y + 0.3:
+				if Vector2(at.x - MEDAL.x, at.z).length() < MEDAL.y + 0.3 or at.x < float(STAR["cut"]) + 0.15:
 					continue
 				var along: Vector3 = (cell.call(q, a + 0.01, b) - at).normalized()
 				var over: Vector3 = (cell.call(q, a, b + 0.01) - at).normalized()
@@ -679,14 +651,19 @@ func _stars() -> void:
 		for side: float in [-1.0, 1.0]:
 			var line := PackedVector3Array()
 			for i in 17:
-				var a := lerpf(1.0, 0.2, i / 16.0)
+				var a := lerpf(1.0 if way > 0.0 else open, 0.2, i / 16.0)
 				line.append(cell.call(0 if way < 0.0 else 1, a, side) - Vector3(0, 0.03, 0))
 			_rib(line, 0.25)
-	for q in 4:
+	for q in range(1, 4):
 		var edge := PackedVector3Array()
 		for i in 41:
-			edge.append(cell.call(q, 1.0, i / 20.0 - 1.0) - Vector3(0, 0.02, 0))
+			edge.append(cell.call(q, 1.0, lerpf(-1.0 if q == 1 else -open, 1.0, i / 40.0)) - Vector3(0, 0.02, 0))
 		_rib(edge, 0.27 if q < 2 else 0.2)
+	var cut := PackedVector3Array()
+	for i in 49:
+		var v := i / 24.0 - 1.0
+		cut.append((cell.call(0, open, v / open) if absf(v) < open else cell.call(3 if v > 0.0 else 2, absf(v), -open / absf(v))) + Vector3(-0.06, 0.12, 0))
+	kit.sweep(cut, 0.3, 0.24, trim)
 
 ## A rib: a broad gold band with darker edges, a lighter one along its middle.
 func _rib(line: PackedVector3Array, wide: float) -> void:
@@ -709,10 +686,9 @@ static func _star(tool: SurfaceTool, at: Vector3, out: Vector3, size: float, spi
 			tool.add_vertex(p)
 
 ## The round tracery where the ribs meet: cream stone cut into foils and slim lights with green behind them, small lamps
-## round it, and the white strip of the air duct from the hall's vault.
+## round it.
 func _medallion() -> void:
-	var slope := (float(CROWNS[1][1]) - float(CROWNS[2][1])) / (float(STAR["to"]) - float(STAR["from"]))
-	var at := Vector3(MEDAL.x, crown(MEDAL.x) - 0.32, 0.0)
+	var at := Vector3(MEDAL.x, canopy(MEDAL.x) - 0.32, 0.0)
 	var made := StandardMaterial3D.new()
 	made.albedo_texture = _tracery()
 	made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -726,7 +702,7 @@ func _medallion() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * MEDAL.y * 2.0
 	# (a little steeper than the vault, so that its pattern shows)
-	var tilt := atan(slope) + deg_to_rad(8.0)
+	var tilt := atan(float(STAR["climb"])) + deg_to_rad(8.0)
 	var out := Vector3(-sin(tilt), -cos(tilt), 0.0)
 	var right := Vector3.BACK
 	kit.mesh(quad, at, made, Basis(right, out.cross(right), out)).name = "ChapelTracery"
@@ -734,13 +710,7 @@ func _medallion() -> void:
 	for k in 8:
 		var a := TAU * (k + 0.5) / 8.0
 		var p := Vector2(MEDAL.x + cos(a) * (MEDAL.y + 0.3), sin(a) * (MEDAL.y + 0.3))
-		kit.mesh(_ball(0.07), Vector3(p.x, SPRING - 0.05 + (crown(p.x) - SPRING) * arch(p.y / 6.4) - 0.08, p.y), lens)
-	var duct: Material = w.material("plain", Color("f3f2ec"))
-	var line := PackedVector3Array()
-	for i in 5:
-		var x := lerpf(float(STAR["from"]) + 0.15, MEDAL.x - MEDAL.y * 0.9, i / 4.0)
-		line.append(Vector3(x, crown(x) - 0.08, 0.0))
-	kit.sweep(line, 0.3, 0.05, duct)
+		kit.mesh(_ball(0.07), Vector3(p.x, SPRING - 0.05 + (canopy(p.x) - SPRING) * arch(p.y / 6.4) - 0.08, p.y), lens)
 
 static func _ball(radius: float, segments := 10) -> SphereMesh:
 	var ball := SphereMesh.new()
@@ -801,14 +771,12 @@ static func _tracery_tone(p: Vector2) -> Color:
 		return leaf
 	return cream
 
-## The bowl lamps, their iron and lead in one mesh.
-func _lamps() -> void:
+## A side's bowl lamps, their iron and lead in one mesh.
+func _lamps(side: float) -> void:
 	var amber := _shining(Color("f0b862"), Color("ffc066"), 0.7, 1.4)
 	var iron := Figures.new(kit)
 	for lamp: Array in LAMPS:
-		for side: float in [-1.0, 1.0]:
-			var at := Vector3(lamp[0], lamp[2], side * float(lamp[1]))
-			bowl_lamp(kit, iron, at, vault(at.x, at.z), amber)
+		bowl_lamp(kit, iron, Vector3(lamp[0], lamp[2], side * float(lamp[1])), LAMP_CUT, amber)
 	iron.done()
 
 ## A lamp as in the photos: an eight-sided bowl of amber glass in lead, a band of small crosses round its rim, an arc and a
@@ -841,8 +809,14 @@ static func bowl_lamp(on: Kit, lead: Figures, at: Vector3, ceiling: float, amber
 	lead.ball(at + Vector3(0, 1.12, 0), Vector3(0.045, 0.06, 0.045), Figures.one(iron), 6, 4)
 	lead.limb(at + Vector3(0, 1.1, 0), Vector3(at.x, ceiling, at.z), 0.013, 0.013, iron, iron, 5)
 
-## The light in here: warm, from the lamps and the tracery's; by day the windows' too, from over the doors. Only while
-## the student is inside (aps.gd). After dark the hall shines out through the glass as well.
+## The windows' light at an hour of aps.gd's PRESETS: the day's own, softened by the glass; after dark the lamps'.
+static func by_hour(light: Light3D, preset: Dictionary) -> void:
+	light.light_color = Color("ffcf98") if preset["lamps"] else Color(String(preset["sun"])).lerp(Color("fff6e6"), 0.5)
+	light.light_energy = 0.55 if preset["lamps"] else 0.35 + 0.5 * float(preset["energy"])
+
+## The light in here: warm, from the lamps and the tracery's; and one that slants in from the high windows on the north
+## side and casts the shadows (by_hour). Only while the student is inside (aps.gd). After dark the hall shines out through the
+## glass as well.
 func _lights() -> void:
 	var group := Node3D.new()
 	group.name = LIGHTS
@@ -864,11 +838,15 @@ func _lights() -> void:
 		put.call(Vector3(27.6, 5.0, side * 11.8), 2.2, 11.0, Color("fff0d6"))
 	put.call(Vector3(26.4, 6.2, 0.0), 2.0, 10.0, Color("fff0d6"))
 	var windows := DirectionalLight3D.new()
-	windows.name = "ChapelWindowLight"
-	windows.light_color = Color("fff1d8")
-	windows.light_energy = 0.62
+	windows.name = WINDOW_LIGHT
+	windows.shadow_enabled = true
+	windows.shadow_blur = 0.55
+	windows.shadow_bias = 0.03
+	windows.shadow_normal_bias = 0.6
+	windows.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	windows.directional_shadow_max_distance = DISTANCE + 60.0
 	windows.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
-	windows.basis = Basis.looking_at(Vector3(0.82, -0.52, 0.18))
+	windows.basis = Basis.looking_at(Vector3(0.42, -0.74, 0.5))
 	group.add_child(windows)
 	for side: float in [-1.0, 1.0]:
 		for x: float in [4.0, 14.0]:
