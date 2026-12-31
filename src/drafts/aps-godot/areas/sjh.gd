@@ -179,11 +179,10 @@ const BED_END := -38.6
 const ENTRY := Vector2(-9.9, -6.8)
 const ENTRY_FLOOR := 0.75
 const ENTRY_TOP := 3.4
-## The vehicles parked nose out along the back: local x, what (a model of cars.gd, or a plain "van"
-## or "pickup"), colour.
-const REAR_CARS := [[-19.8, "pickup", "f1f1ec"], [-17.2, "civic", "3a3f44"], [-14.0, "vios", "b9bcbd"], [-11.3, "city", "c9cac6"],
-	[-8.2, "van", "e9e2d2"], [-5.4, "van", "e9e2d2"], [-2.5, "pickup", "f2f2ee"], [0.3, "pickup", "f2f2ee"], [15.2, "vios", "9c1f22"],
-	[20.4, "innova", "1c2128"], [23.2, "van", "f1f1ec"], [26.0, "van", "e6dcc6"], [28.8, "city", "b9bcbd"], [31.6, "fortuner", "e9e9e6"]]
+## The vehicles parked nose out along the back: local x, model (cars.gd), colour.
+const REAR_CARS := [[-19.8, "hilux", "f1f1ec"], [-17.2, "civic", "3a3f44"], [-14.0, "vios", "b9bcbd"], [-11.3, "city", "c9cac6"],
+	[-8.2, "hiace", "e9e2d2"], [-5.4, "hiace", "e9e2d2"], [-2.5, "hilux", "f2f2ee"], [0.3, "hilux", "f2f2ee"], [15.2, "vios", "9c1f22"],
+	[20.4, "innova", "1c2128"], [23.2, "hiace", "f1f1ec"], [26.0, "hiace", "e6dcc6"], [28.8, "city", "b9bcbd"], [31.6, "fortuner", "e9e9e6"]]
 ## The carports: local x from, x to, roof height, depth out from the wall. The sedans' lean-to,
 ## HAU VEHICLE ONLY, the low one to the west.
 const CARPORTS: Array[Vector4] = [Vector4(-15.4, -9.8, 2.8, 5.8), Vector4(-9.6, 1.8, 3.2, 6.0), Vector4(19.0, 33.4, 2.6, 5.8)]
@@ -461,7 +460,7 @@ const PARKED := [
 	["innova", true, -39.7, "8f9396", false, 0.03], ["vios", true, -28.1, "e9e9e6", true, -0.02],
 	["civic", true, -13.6, "24303f", false, -0.03], ["city", true, -10.7, "b4b7b9", false, 0.02],
 	["vios", true, 6.7, "9c1f22", false, 0.04], ["city", true, 18.3, "6b1f26", true, -0.03],
-	["city", false, -41.4, "e9e9e6", false, 0.02], ["fortuner", false, -28.4, "1c2128", false, -0.03],
+	["hiace", false, -41.4, "f1f1ec", false, 0.02], ["hilux", false, -28.4, "3a3f44", false, -0.03],
 	["innova", false, 2.8, "2c3f63", false, 0.02], ["civic", false, 8.0, "d9dad8", true, 0.03],
 	["fortuner", false, 13.2, "e9e9e6", false, 0.0], ["vios", false, 26.2, "7d8388", false, -0.03]]
 
@@ -1022,10 +1021,7 @@ func _rear_ground() -> void:
 		w.rod(sign_at + Vector3(dx, -0.95, -0.15), sign_at + Vector3(dx, 0.3, 0.02), 0.02, Color("c9b85a"))
 	for car in REAR_CARS:
 		var at := Vector3(car[0], -0.04, BACK - 2.8)
-		if Cars.MODELS.has(car[1]):
-			Cars.park(w.root, car[1], at, Color(car[2]))
-		else:
-			_van(at, Color(car[2]), car[1] == "pickup")
+		Cars.park(w.root, car[1], at, Color(car[2]))
 	# Power poles along the wall, two transformers on the east one, the wires between.
 	var tops: Array[Vector3] = []
 	for px in [-50.2, -8.0, 30.0]:
@@ -1113,29 +1109,6 @@ func _east_entrance() -> void:
 	w.box(Vector3(0.04, 2.2, 1.3), Vector3(-HALF - 1.92, 2.4, -4.9), louvre)
 	for i in 11:
 		w.box(Vector3(0.06, 0.04, 1.3), Vector3(-HALF - 1.95, 1.4 + i * 0.2, -4.9), w.material("plain", Color("4c5155")))
-
-## A van or a pickup nosed out from the wall (-z): a tall body with the vans' brown and
-## orange stripe, or a cab and an open bed; a dark windscreen, wheels and lights.
-func _van(at: Vector3, colour: Color, pickup: bool) -> void:
-	var paint: Material = w.material("plain", colour)
-	if pickup:
-		w.box(Vector3(1.8, 1.25, 1.9), at + Vector3(0, 1.2, -1.45), paint)
-		w.box(Vector3(1.8, 0.75, 3.0), at + Vector3(0, 0.8, 0.95), paint)
-	else:
-		w.box(Vector3(1.85, 1.6, 4.9), at + Vector3(0, 1.15, 0), paint)
-		w.box(Vector3(1.87, 0.12, 4.2), at + Vector3(0, 1.0, 0.2), w.material("plain", Color("8a4a2c")))
-	w.box(Vector3(1.6, 0.6, 0.05), at + Vector3(0, 1.55, -2.45), w.material("glass", Color("2d3a42")))
-	var wheel := CylinderMesh.new()
-	wheel.top_radius = 0.36
-	wheel.bottom_radius = 0.36
-	wheel.height = 0.24
-	wheel.radial_segments = 10
-	for dx in [-0.85, 0.85]:
-		for dz in [-1.6, 1.6]:
-			var tyre: MeshInstance3D = w._mesh(wheel, at + Vector3(dx, 0.36, dz), w.material("plain", Color("1b1b1b")))
-			tyre.rotation = Vector3(0, 0, PI / 2.0)
-	for dx in [-0.62, 0.62]:
-		w.box(Vector3(0.36, 0.14, 0.04), at + Vector3(dx, 0.9, -2.45), w.glow(Color("f2efe2"), 0.2, 1.0))
 
 ## The paving of the lane round the east end (5 mm under the road's sidewalk), and the
 ## palm and shrubs at the east corner (world). The photos' trees along the perimeter wall

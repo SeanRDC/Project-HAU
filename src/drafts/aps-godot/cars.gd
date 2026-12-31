@@ -13,6 +13,8 @@ const MODELS := {
 	"vios": Vector2(0.92, 2.23),
 	"city": Vector2(0.9, 2.24),
 	"civic": Vector2(0.95, 2.35),
+	"hiace": Vector2(0.9, 2.36),
+	"hilux": Vector2(0.98, 2.68),
 }
 ## Roughness, metal and reflection by surface.
 const SHINE := {

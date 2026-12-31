@@ -2852,9 +2852,8 @@ func _verify_and_capture() -> void:
 		# The parked cars: real models of every kind, whole, in their colours, each in a bay of its own, solid from end to end
 		# and no further; most bays are free to walk through.
 		var models := scene.find_children("Car *", "MeshInstance3D", true, false)
-		var rear_models := Sjh.REAR_CARS.filter(func(car: Array) -> bool: return Cars.MODELS.has(car[1])).size()
 		var parked := Sjh.cars()
-		var parked_ok := parked.size() >= 10 and models.size() == parked.size() + rear_models \
+		var parked_ok := parked.size() >= 10 and models.size() == parked.size() + Sjh.REAR_CARS.size() \
 			and Cars.MODELS.keys().all(func(model: String) -> bool: return parked.any(func(car: Vector3) -> bool: return Sjh.model_of(car) == model))
 		for car in parked:
 			var ends := Sjh.half_of(car)
@@ -2867,12 +2866,13 @@ func _verify_and_capture() -> void:
 			var beside := middle + road * 1.0 + nose.orthogonal() * 1.3
 			parked_ok = parked_ok and World.blocked(end.x, end.y) and not World.blocked(past.x, past.y) \
 				and Sjh.on_parking(end.x, end.y) and not World.blocked(beside.x, beside.y) \
-				and Sjh.bays().filter(func(bay: Vector2) -> bool: return bay.distance_to(middle) < 0.4).size() == 1
+				and Sjh.bays().filter(func(bay: Vector2) -> bool: return bay.distance_to(middle) < ends.y - Sjh.BOX_HALF + 0.2).size() == 1
 		checks.parking_mostly_free = Sjh.bays().filter(func(bay: Vector2) -> bool: return not World.blocked(bay.x, bay.y)).size() == Sjh.bays().size() - parked.size() \
 			and parked.size() * 3 < Sjh.bays().size() and not World.blocked(Sjh.WALK_BAY, Sjh.PARKING.position.y + 2.2)
 		for car: MeshInstance3D in models:
 			var box := car.get_aabb()
-			parked_ok = parked_ok and box.size.x < 2.4 and box.size.z < 5.0 and absf(box.position.y) < 0.03 and box.size.y > 1.2 \
+			var size := Cars.half_size(car.name.get_slice(" ", 1)) * 2.0
+			parked_ok = parked_ok and box.size.x < size.x + 0.5 and absf(box.size.z - size.y) < 0.1 and absf(box.position.y) < 0.03 and box.size.y > 1.2 \
 				and range(car.mesh.get_surface_count()).all(func(i: int) -> bool: return car.get_surface_override_material(i) != null)
 		checks.parked_cars_modelled = parked_ok
 		checks.sjh_walkway_and_parking = not World.blocked(walk.x, walk.y) \
