@@ -7,7 +7,7 @@ extends Node3D
 ## See "Weather and atmosphere" in docs/godot-art-style.md.
 
 ## Ground materials that get wet. Floors under a roof ("tile", "floor") stay dry.
-const WET_KINDS := ["road", "stone", "brick", "pavers", "concrete", "slate"]
+const WET_KINDS := ["road", "stone", "brick", "pavers", "concrete", "slate", "slates", "stamped"]
 const World := preload("res://world.gd")
 
 var world
