@@ -37,6 +37,7 @@ Files:
 | `campus_plan.gd` | **Generated, do not edit.** Every building's real outline and the named places from the team's plan, in Godot metres |
 | `roads.gd` | The campus loop road (centre line as straights and turns) and `across()`, the distance across the road at any point |
 | `campus_kit.gd` | **The parts every polished area is built from** (see [The campus standard](#the-campus-standard)): paving, steps, pillars, roofs, iron, piers, lamps, benches, hedges, palms, ground cover, water, flags; and the check that new areas use it |
+| `cars.gd` | The parked cars that are real models (see [Cars from Blender](#cars-from-blender)): their sizes, materials and `park()` |
 | `areas/chapel.gd` | The chapel's outside, from Sean's photos and the measured drawing approved on 2026-12-31, in chapel metres (x back from the front glass, y up from its floor, z south of its middle line): the roof shell with its three fins and the cross, the glass front, seven curved steps, along each side four bays with a glass door in the middle and a gold panel in a pointed arch, terraces with the air conditioners' boxes and stairs between them, the two wings; its shape for the others (`beside`, `by_wall`, `in_hall`) |
 | `areas/chapel_inside.gd` | The chapel inside: aisle and pews, the yellow windows, the starred vault over the altar, lamps, saints on stands, the pierced frieze, the aisle's polish, the two side rooms, its lights and the view's values |
 | `areas/chapel_altar.gd` | The altar: the carved screen in its niche, the side altars, the round platform and what stands on it |
@@ -766,8 +767,8 @@ black-and-white manga memory of the campus, page by page, in Tagalog. The look:
 
 ## Statues from Blender
 
-Statues are the one thing modelled in Blender instead of built from code (the campus's buildings,
-ground and plants stay in GDScript).
+Statues and cars ([below](#cars-from-blender)) are the only things modelled in Blender instead of built
+from code (the campus's buildings, ground and plants stay in GDScript).
 
 The boulevard's angel fountain group is a model built in Blender (`tools/blender/angel_fountain.py`
 writes `models/angel_fountain.glb` and `assets/drafts/3d/angel_fountain.blend`), not boxes:
@@ -794,6 +795,26 @@ Blender: each is a few pleated rings (`shell`), limbs and balls, and **its colou
 its embroidery (`VINE`, `SPRIG`) and a face its eyes at about one pixel each, with no texture. All the statues of one
 part are one mesh and one draw. Two things to keep: such a mesh needs a name (`merge_static` bakes unnamed ones and
 drops their colours), and what a mantle or a niche hides gets no triangles (that took 54,000 away).
+
+## Cars from Blender
+
+The parked cars are being changed from plain boxes to models of real cars common in the Philippines, at the
+cars' true size. The Toyota Fortuner is the first (`tools/blender/fortuner.py` writes `models/car_fortuner.glb`
+and `assets/drafts/3d/car_fortuner.blend`; about 65,000 triangles). `preview_car.py` renders a car from all sides.
+
+- **Measured, not guessed:** length, width, height and wheelbase from the maker's figures, outlines from photos taken
+  square from the side, front and back. The photos stay out of the repository.
+- **`tools/blender/car_kit.py` is shared by every car.** The body is a function that is negative inside; a net is laid
+  over it, and glass, lamps, chrome and door gaps lie on that same surface as patches a few millimetres up. An opening's
+  crisp edge is a `rim()`; the net itself is too coarse for it.
+- **Five surfaces, by name:** Paint (each car's own colour), Glass, Chrome, Gloss and Trim. `cars.gd` gives them their
+  materials. Paint, glass and lamps shine, unlike the campus's other surfaces; glass keeps its reflection low (0.24), or side
+  windows turn white at the game's flat camera angle.
+- **Door gaps are 2 cm wide**, more than on a real car: thinner ones break up into dots at the game's pixel size.
+- **Number plates are invented** ("HAU 1933"), never one from a photo. Parked cars have their lamps off.
+- **In the game:** `Cars.park()`, nose to -z. `Cars.MODELS` holds each model's half width and length, which parking and
+  `blocked()` use. The `parked_cars_modelled` check covers it.
+- **Speed:** one is too little to measure; one at each of the 42 places before SJH and the chapel adds 3 to 4 ms a frame.
 
 ## Cutscene characters (3D)
 
