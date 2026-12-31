@@ -7,6 +7,9 @@
 After seeing the first version (`2026-12-31-chapel.md`): "polish the chapel more more detail grave details". Taken as: far more
 detail, close up, outside and in.
 
+Then, on seeing that: "why is the inside of the chapel only 2 dimensional? it does not fit well with the game, it must be also in a
+2.5d aspect".
+
 ## What changed
 
 - **Front:** clamps, rails and handles on the glass, PGN across the road mirrored in it by day, the tall panel under its red cloth,
@@ -23,11 +26,17 @@ detail, close up, outside and in.
 - **Hall:** carved pew ends, hymn books, kneelers, the aisle's tiles and polish, a pierced frieze, leaded lamps, two-tone ribs, stars
   in rows, the round tracery from its photo, loudspeakers, gilt angels on the pillars, crossing arches and cane chairs in the side
   rooms.
+- **The view inside is 2.5D now** (`aps.gd`, `chapel_inside.gd`): turned as everywhere, looking down 20° instead of 6.5°, 32 m wide.
+  The roof, vault and front are cut away. The yellow windows stand on the side walls (the wall seen edge on drops its own, with its
+  lamps), the back half of the starred vault over the altar. A light from the high windows casts shadows and follows the hour. The
+  hall's wall is cut away as soon as it would cover the student going into a side room.
 - Kit: `stains` (with a shader), `picture`, `SMALL` letters, `spot_lamp`, a richer `picnic_shed`. World: `by_day`, texture
   `gilded`, `slates` redrawn.
 
 ## Decisions
 
+- **Every inside is 2.5D like the outside** (Sean). It is in the style guide now, under Interiors.
+- **The pair of lamps nearest the altar is not drawn**: it would hang before the side altars.
 - **Statues are built in code, coloured at their corners**, not modelled in Blender: they are 20 to 100 pixels tall.
 - **No Stations of the Cross** in the side rooms: no photo shows any.
 - **Tried and left out:** baking all plain colours into one mesh a square. A quarter fewer draws, but not faster: the graphics
@@ -35,11 +44,12 @@ detail, close up, outside and in.
 
 ## Checked
 
-- All 207 headless checks true, `npm run check` and `npm run build` pass, on the last state.
+- All 210 headless checks true (three new: the altar framed from the platform's foot, the windows swapping sides, no wall before the
+  student in the side rooms' openings), `npm run check` and `npm run build` pass, on the last state.
 - Before and after pictures from the same spots, inside and out, by day, dusk and night (`builds/aps-godot-review/tools/`, not in
   git).
 - Milliseconds a frame on this PC, before this pass (`678cd73`) and after it. At 16:30 the two versions ran in turn (two rounds, their
-  middle); at 21:00 one run each, the new one before the last trim of the statues:
+  middle); at 21:00 one run each. The two rows for the inside are of the new view, one run each hour:
 
   | View | 16:30 before | 16:30 now | 21:00 before | 21:00 now |
   | --- | --- | --- | --- | --- |
@@ -48,7 +58,8 @@ detail, close up, outside and in.
   | Front, 20 m | 12.0 | 13.9 | 11.4 | 13.5 |
   | South walk | 28.8 | 31.2 | 29.9 | 32.8 |
   | North side | 28.8 | 30.6 | 31.1 | 33.6 |
-  | Inside, up the aisle | 23.8 | 26.7 | 24.5 | 28.2 |
+  | Inside, in the aisle | 23.8 | 27.9 | 24.5 | 29.0 |
+  | Inside, at the altar | 23.9 | 28.0 | 24.5 | 29.0 |
   | Main Building front (not changed) | 31.1 | 31.2 | 33.5 | 33.3 |
 
 ## Left unfinished / known problems
