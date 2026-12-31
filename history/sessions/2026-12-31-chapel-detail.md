@@ -1,6 +1,6 @@
 # 2026-12-31: the chapel, much more detail
 
-**Who:** Sean, with Claude Code. On branch `polish-chapel`, not pushed: waiting for Sean's review.
+**Who:** Sean, with Claude Code. Sean approved it from screenshots and had it pushed to `main` the same day.
 
 ## What was asked
 
@@ -73,5 +73,5 @@ Then, on seeing that: "why is the inside of the chapel only 2 dimensional? it do
 
 ## Next session: start here
 
-Sean reviews the chapel. Four questions are still open (see `2026-12-31-chapel.md`, Decisions). Push and merge only on Sean's word;
-then Sean picks the next area.
+The chapel is approved and on `main`. Four questions are still open (see `2026-12-31-chapel.md`, Decisions). Next, Sean wants the parked
+cars replaced by detailed models of cars common in the Philippines, a Toyota Fortuner first.
