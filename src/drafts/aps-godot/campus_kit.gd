@@ -19,6 +19,8 @@ const COVER_GREENS: Array[Color] = [Color("27431d"), Color("3a6227"), Color("527
 const PALM_GREENS: Array[Color] = [Color("1d3420"), Color("2b4d2a"), Color("40693a"), Color("5f8a48"), Color("8fae5e")]
 ## Areca palms' yellow-greens; ti plants' reds; bougainvillea's bracts and its thin leaves.
 const ARECA_GREENS: Array[Color] = [Color("3c5a22"), Color("587c2b"), Color("7a9d35"), Color("a2bd48"), Color("cbd76c")]
+## Foxtail palms gone yellow in the sun (the walk south of the chapel).
+const FOX_GREENS: Array[Color] = [Color("4a5a24"), Color("6c7d2c"), Color("93a03a"), Color("bdbd52"), Color("dcd47c")]
 const TI_REDS: Array[Color] = [Color("2f1420"), Color("4c1c2b"), Color("6f2638"), Color("94364c"), Color("b9606c")]
 const PINKS: Array[Color] = [Color("7a1f4c"), Color("a82a6a"), Color("cf3f88"), Color("e465a4"), Color("f3a0c6")]
 const CONIFERS: Array[Color] = [Color("16281c"), Color("213a26"), Color("305031"), Color("45693d"), Color("668a4e")]
@@ -194,6 +196,175 @@ func form(at: Vector3, rings: Array, made: Material, spin := 0.0, sides := 14) -
 				tool.add_vertex(p)
 	return mesh(w.commit(tool), at, made, Basis(Vector3.UP, spin))
 
+# --- Bent shapes ------------------------------------------------------------------------------
+
+## A smooth line through every one of `points` (x, z), `parts` pieces between two of them: a kerb round a
+## bend, a curved wall. `before` and `after` are where it would come from and go on to.
+static func smooth(points: PackedVector2Array, parts := 5, before := Vector2.INF, after := Vector2.INF) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	var last := points.size() - 1
+	for i in last:
+		var a := points[i - 1] if i > 0 else (points[0] if before == Vector2.INF else before)
+		var d := points[i + 2] if i + 2 <= last else (points[last] if after == Vector2.INF else after)
+		for k in parts:
+			line.append(points[i].cubic_interpolate(points[i + 1], a, d, float(k) / parts))
+	line.append(points[last])
+	return line
+
+## The line moved sideways by `by` metres, to the left of its way when looking down on it (x right, z down):
+## the other edge of a walk.
+static func aside(line: PackedVector2Array, by: float) -> PackedVector2Array:
+	var other := PackedVector2Array()
+	for i in line.size():
+		var way := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+		other.append(line[i] + Vector2(way.y, -way.x) * by)
+	return other
+
+## The outline of a pointed arch (x along, y up) from its left foot over the tip to its right foot: `half` wide
+## either side of `middle`, `rise` high over y `foot`.
+static func gothic(half: float, rise: float, foot: float, middle := 0.0, steps := 12) -> PackedVector2Array:
+	var radius := (half * half + rise * rise) / (2.0 * half)
+	var sweep_by := asin(rise / radius) if rise >= half else PI - asin(rise / radius)
+	var line := PackedVector2Array()
+	for k in steps * 2 + 1:
+		var t := sweep_by * (1.0 - absf(float(k) / steps - 1.0))
+		var in_from := radius - radius * cos(t)
+		line.append(Vector2(middle + (in_from - half if k <= steps else half - in_from), foot + radius * sin(t)))
+	return line
+
+## A bent surface: `at` gives its point for (u, v), both 0 to 1, over `nu` by `nv` pieces; smoothly lit, seen
+## from the side `out` points to at its middle (from either side with `both`). A roof's shell and its soffit,
+## a curved wall, a vault.
+func surface(nu: int, nv: int, at: Callable, out: Vector3, made: Material, both := false) -> MeshInstance3D:
+	var row := nv + 1
+	var points := PackedVector3Array()
+	for i in nu + 1:
+		for j in row:
+			points.append(at.call(float(i) / nu, float(j) / nv))
+	var normals := PackedVector3Array()
+	for i in nu + 1:
+		for j in row:
+			var along := points[mini(i + 1, nu) * row + j] - points[maxi(i - 1, 0) * row + j]
+			var across := points[i * row + mini(j + 1, nv)] - points[i * row + maxi(j - 1, 0)]
+			normals.append(along.cross(across).normalized())
+	for i in points.size(): # (where the surface runs to a point, its neighbour's)
+		if normals[i] == Vector3.ZERO:
+			normals[i] = normals[i + row] if i + row < normals.size() and normals[i + row] != Vector3.ZERO else normals[maxi(i - row, 0)]
+	var faces := normals[(nu / 2) * row + nv / 2].dot(out) >= 0.0
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: bool in ([faces, not faces] if both else [faces]):
+		for i in nu:
+			for j in nv:
+				var a := i * row + j
+				for k: int in ([a, a + row + 1, a + row, a, a + 1, a + row + 1] if side else [a, a + row, a + row + 1, a, a + row + 1, a + 1]):
+					tool.set_normal(normals[k] if side else -normals[k])
+					tool.add_vertex(points[k])
+	return mesh(w.commit(tool), Vector3.ZERO, made)
+
+## A bar `wide` and `thick` along a line of points in space, hanging under it: a kerb or a coping round a bend, a
+## vault's rib, a bent rail. `closed` joins its ends.
+func sweep(line: PackedVector3Array, wide: float, thick: float, made: Material, closed := false) -> MeshInstance3D:
+	var last := line.size() - 1
+	var rings := []
+	var across := Vector3.RIGHT
+	for i in line.size():
+		var before := line[last - 1] if closed and i == 0 else line[maxi(i - 1, 0)]
+		var after := line[1] if closed and i == last else line[mini(i + 1, last)]
+		var way := (after - before).normalized()
+		var side := way.cross(Vector3.UP)
+		if side.length() > 0.05:
+			across = side.normalized()
+		var down := way.cross(across)
+		var half := across * wide / 2.0
+		rings.append([line[i] - half, line[i] + half, line[i] + half + down * thick, line[i] - half + down * thick])
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in last:
+		var a: Array = rings[i]
+		var b: Array = rings[i + 1]
+		var middle: Vector3 = ((a[0] as Vector3) + a[2] + b[0] + b[2]) / 4.0
+		for k in 4:
+			var n := (k + 1) % 4
+			facet(tool, [a[k], b[k], b[n], a[n]], ((a[k] as Vector3) + b[n]) / 2.0 - middle)
+	if not closed:
+		for end in [0, last]:
+			facet(tool, rings[end], line[end] - line[1 if end == 0 else last - 1])
+	return mesh(w.commit(tool), Vector3.ZERO, made)
+
+## A solid standing on an outline on the ground (x, z), from y0 to y1, its top in `made` and its sides in `sides`
+## (the same when not given): a raised floor, a step, a low wall.
+func slab(outline: PackedVector2Array, y0: float, y1: float, made: Material, sides: Material = null) -> void:
+	var top := SurfaceTool.new()
+	top.begin(Mesh.PRIMITIVE_TRIANGLES)
+	top.set_normal(Vector3.UP)
+	var flat := Geometry2D.triangulate_polygon(outline)
+	for i in range(0, flat.size(), 3):
+		var a := outline[flat[i]]
+		var b := outline[flat[i + 1]]
+		var c := outline[flat[i + 2]]
+		for p: Vector2 in ([a, b, c] if (b - a).cross(c - a) > 0.0 else [a, c, b]):
+			top.add_vertex(Vector3(p.x, y1, p.y))
+	mesh(w.commit(top), Vector3.ZERO, made)
+	var wall := SurfaceTool.new()
+	wall.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var turning := -1.0 if Geometry2D.is_polygon_clockwise(outline) else 1.0
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		if a.distance_squared_to(b) < 1e-8:
+			continue
+		facet(wall, [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], Vector3(b.y - a.y, 0, a.x - b.x) * turning)
+	mesh(w.commit(wall), Vector3.ZERO, made if sides == null else sides)
+
+## Glass one sees through, for panes with a room behind them: `strength` is how much of itself it shows. Put it on
+## thin blocks and let it cast no shadow (panes()).
+func clear_glass(tint := Color("c9dcdc"), strength := 0.16) -> StandardMaterial3D:
+	var key := "clear:%s:%s" % [tint.to_html(), strength]
+	if not w._materials.has(key):
+		var made: StandardMaterial3D = w.material("plain", Color(tint, strength)).duplicate()
+		made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		w._materials[key] = made
+	return w._materials[key]
+
+## Panes of see-through glass, each [corner, corner, corner, corner] of a flat pane, in one mesh that casts no
+## shadow and shows from both sides, with a few slanting glints of the sky on them.
+func panes(corners: Array, glass: Material, glint: Material = null, seed_value := 1) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var shine := SurfaceTool.new()
+	shine.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var shone := false
+	for pane: Array in corners:
+		var a: Vector3 = pane[0]
+		var along: Vector3 = pane[1] - a
+		var up: Vector3 = pane[3] - a
+		var out := along.cross(up).normalized()
+		for side: Vector3 in [out, -out]:
+			facet(tool, pane, side)
+		if glint == null:
+			continue
+		var wide := along.length()
+		var tall := up.length()
+		for k in 2:
+			var x := random.randf_range(0.1, 0.72) * wide
+			var band := (0.07 if k else 0.2) * random.randf_range(0.8, 1.25)
+			var y0 := random.randf_range(0.08, 0.3) * tall
+			var y1 := random.randf_range(0.7, 0.95) * tall
+			var lean := (y1 - y0) * 0.3
+			if x + band + lean > wide - 0.05:
+				continue
+			var at := func(px: float, py: float) -> Vector3: return a + along * (px / wide) + up * (py / tall)
+			shone = true
+			for side: Vector3 in [out, -out]:
+				var lift := side * 0.012
+				facet(shine, [at.call(x, y0) + lift, at.call(x + band, y0) + lift, at.call(x + band + lean, y1) + lift, at.call(x + lean, y1) + lift], side)
+	mesh(w.commit(tool), Vector3.ZERO, glass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if glint != null and shone:
+		mesh(w.commit(shine), Vector3.ZERO, glint).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 # --- Ground -----------------------------------------------------------------------------------
 
 ## A flat strip along a line on the ground (x, z), `width` wide, at y.
@@ -221,6 +392,13 @@ func ground(triangles: PackedVector2Array, y: float, made: Material) -> void:
 		var at := frame * Vector3(p.x, 0.0, p.y)
 		placed.append(Vector2(at.x, at.z))
 	w._ground(placed, y, made)
+
+## A flat piece of ground inside an outline (x, z), at y.
+func flat(outline: PackedVector2Array, y: float, made: Material) -> void:
+	var triangles := PackedVector2Array()
+	for k in Geometry2D.triangulate_polygon(outline):
+		triangles.append(outline[k])
+	ground(triangles, y, made)
 
 ## A flat ring on the ground round `middle` from r0 to r1 at y (angles as atan2(z, x)).
 func ground_ring(middle: Vector2, r0: float, r1: float, y: float, made: Material, from := 0.0, to := TAU) -> void:
@@ -413,6 +591,34 @@ func tufts(spots: Array[Vector3], seed_value: int, kind := 0, size := Vector2(0.
 	grass.material_override = w._grass_material(kind)
 	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	w.root.add_child(grass)
+
+const BARE_SHADER := preload("res://shaders/bare_ground.gdshader")
+
+## Ground worn through another in soft ragged patches, each [middle (x, z), size, turn]: earth where many feet and
+## little sun come, drifts of drier grass. `kind` and `tint` as for World.material; all of one call lie at one
+## height `y` (world), at least 5 mm over what they lie on, in one draw.
+func bare_ground(places: Array, y: float, kind := "dirt", tint := Color("ffffff"), strength := 1.0) -> void:
+	var made := ShaderMaterial.new()
+	made.shader = BARE_SHADER
+	made.set_shader_parameter("ground", w._texture(kind))
+	made.set_shader_parameter("metres", w.TILE_METRES[kind])
+	made.set_shader_parameter("tint", tint)
+	made.set_shader_parameter("strength", strength)
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2.ONE
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = sheet
+	multi.instance_count = places.size()
+	for i in places.size():
+		var at: Vector2 = places[i][0]
+		var size: Vector2 = places[i][1]
+		multi.set_instance_transform(i, Transform3D(Basis(Vector3.UP, places[i][2]) * Basis.from_scale(Vector3(size.x, 1.0, size.y)), Vector3(at.x, y, at.y)))
+	var patches := MultiMeshInstance3D.new()
+	patches.multimesh = multi
+	patches.material_override = made
+	patches.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.root.add_child(patches)
 
 # --- Iron -------------------------------------------------------------------------------------
 
@@ -1332,6 +1538,86 @@ func bollard(at: Vector3, height := 0.72) -> void:
 		piece(Vector3(0.02, 0.1, 0.02), at + Vector3(cos(a) * 0.085, height - 0.13, sin(a) * 0.085), black)
 	cylinder(0.105, 0.05, at + Vector3(0, height - 0.055, 0), black, 10, 0.085)
 	cylinder(0.085, 0.03, at + Vector3(0, height - 0.015, 0), black, 10, 0.03)
+
+## A square bollard lamp: a grey post, a pale lens under a flat cap, lit at night.
+func square_bollard(at: Vector3, height := 0.9, body := Color("70777a")) -> void:
+	var grey: Material = w.material("plain", body)
+	piece(Vector3(0.26, 0.05, 0.26), at + Vector3(0, 0.005, 0), w.material("concrete", Color("cfccc2")))
+	piece(Vector3(0.18, height - 0.26, 0.18), at + Vector3(0, (height - 0.26) / 2.0, 0), grey)
+	piece(Vector3(0.155, 0.2, 0.155), at + Vector3(0, height - 0.16, 0), w.glow(Color("f2e2b4"), 0.14, 2.0))
+	for x: float in [-0.08, 0.08]:
+		for z: float in [-0.08, 0.08]:
+			piece(Vector3(0.022, 0.21, 0.022), at + Vector3(x, height - 0.16, z), grey)
+	piece(Vector3(0.21, 0.06, 0.21), at + Vector3(0, height - 0.03, 0), grey)
+
+## A picnic shed with its middle on the ground at `at`: a hipped roof of green ribbed sheet with a deep fascia on four
+## posts, under it a table with a bench along each side.
+func picnic_shed(at: Vector3, half := 1.55, eave := 2.25) -> void:
+	var green: Material = w.material("plain", Color("2f7a55"))
+	var dark: Material = w.material("plain", Color("23593f"))
+	var pale: Material = w.material("plain", Color("4b9a70"))
+	var sheet := covering("ribbed", Color("4d9a72"))
+	var top := at + Vector3(0, eave + 0.78, 0)
+	for k in 4:
+		var a := TAU * k / 4.0
+		var spin := Basis(Vector3.UP, a)
+		roof_face([at + spin * Vector3(-half, eave + 0.06, half), at + spin * Vector3(half, eave + 0.06, half), top], sheet)
+		piece(Vector3(half * 2.0 + 0.04, 0.26, 0.05), at + spin * Vector3(0, eave - 0.04, half), green, a)
+		piece(Vector3(half * 2.0 + 0.1, 0.05, 0.08), at + spin * Vector3(0, eave + 0.1, half), pale, a)
+		var way := top - (at + spin * Vector3(half, eave + 0.1, half))
+		piece(Vector3(0.12, 0.05, way.length()), at + spin * Vector3(half, eave + 0.1, half) + way * 0.5 + Vector3(0, 0.03, 0), dark, atan2(way.x, way.z), -asin(way.normalized().y))
+		piece(Vector3(0.085, eave, 0.085), at + spin * Vector3(half - 0.2, eave / 2.0, half - 0.2), green, a)
+		# A bench along this side, on two legs.
+		piece(Vector3(1.05, 0.05, 0.3), at + spin * Vector3(0, 0.45, 0.82), green, a)
+		for x: float in [-0.4, 0.4]:
+			piece(Vector3(0.06, 0.43, 0.24), at + spin * Vector3(x, 0.215, 0.82), dark, a)
+	piece(Vector3(half * 2.0 - 0.1, 0.03, half * 2.0 - 0.1), at + Vector3(0, eave + 0.03, 0), dark)
+	piece(Vector3(1.0, 0.05, 1.0), at + Vector3(0, 0.76, 0), green)
+	piece(Vector3(0.12, 0.74, 0.12), at + Vector3(0, 0.37, 0), dark)
+	piece(Vector3(0.6, 0.04, 0.6), at + Vector3(0, 0.02, 0), dark)
+
+## A string of bulbs hung from a to b, `sag` deep in the middle: a thin wire, orange sockets about `step` apart, their
+## bulbs lit at night.
+func bulbs(a: Vector3, b: Vector3, sag: float, step := 0.75) -> void:
+	var count := maxi(3, roundi(a.distance_to(b) / step))
+	var socket: Material = w.material("plain", Color("d9742a"))
+	var bulb: Material = w.glow(Color("ffe2a6"), 0.1, 2.6)
+	var before := a
+	for k in range(1, count + 1):
+		var t := float(k) / count
+		var at := a.lerp(b, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		bar(before, at, 0.011, w.material("plain", Color("2c2e2f")))
+		if k < count:
+			piece(Vector3(0.05, 0.08, 0.05), at - Vector3(0, 0.04, 0), socket)
+			piece(Vector3(0.075, 0.09, 0.075), at - Vector3(0, 0.12, 0), bulb)
+		before = at
+
+## A banner hanging from a short bar on its own pole: the pole's foot at `at`, its bar `height` up and along
+## `across`, the cloth `size` (across, down). `picture` is its face turned on its side (its rows run along
+## `across`, its columns down from the bar); the wind plays with it (shaders/flag.gdshader).
+func banner(at: Vector3, height: float, across: Vector3, size: Vector2, picture: Image) -> void:
+	var steel: Material = w.material("plain", Color("c9cccb"))
+	cylinder(0.034, height, at + Vector3(0, height / 2.0, 0), steel, 8)
+	cylinder(0.11, 0.08, at + Vector3(0, 0.04, 0), w.material("concrete", Color("cfccc2")), 10)
+	bar(at + Vector3(0, height, 0) - across * size.x / 2.0, at + Vector3(0, height, 0) + across * size.x / 2.0, 0.02, steel)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.BACK)
+	for i in 14:
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]:
+			var uv := Vector2((i + corner.x) / 14.0, corner.y)
+			tool.set_uv(uv)
+			tool.add_vertex(Vector3(uv.x * size.y, -uv.y * size.x, 0))
+	var made := ShaderMaterial.new()
+	made.shader = FLAG_SHADER
+	made.set_shader_parameter("picture", ImageTexture.create_from_image(picture))
+	made.set_shader_parameter("length_m", size.y)
+	made.set_shader_parameter("hangs", 1.0)
+	var out := Vector3.DOWN.cross(-across)
+	var hung := mesh(w.commit(tool), at + Vector3(0, height - 0.03, 0) - across * size.x / 2.0 + out * 0.06, made, Basis(Vector3.DOWN, -across, out))
+	hung.name = "Flag"
+	hung.extra_cull_margin = 0.5
+	hung.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
 ## A swan-neck lamp at `foot`, its bell hanging out along `out`: a black post on a stout foot with
 ## collars, the neck curling over, a bell-shaped shade with the lamp's pale dish under it, lit at night.
