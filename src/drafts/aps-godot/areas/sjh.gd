@@ -123,6 +123,8 @@ const PARKING := Rect2(-44.0, 97.6, 72.0, 8.6)
 ## as in the photos; its bays are wider apart for it.
 const SLANT := 0.44
 const SLANT_BAY := 2.9
+## The bay (its car's x) kept free where the walk along the chapel comes out (chapel_grounds.gd).
+const WALK_BAY := -25.2
 const FRONT_ROW := Rect2(-48.0, 115.2, 82.0, 5.4)
 ## The gap in the front row at the entrance steps (world x).
 const ENTRANCE_GAP := Vector2(-18.5 + EAST_SHIFT, -4.5 + EAST_SHIFT)
@@ -481,7 +483,9 @@ static func cars() -> Array[Vector3]:
 	var x := PARKING.position.x + 1.4
 	while x < PARKING.end.x - 1.0:
 		if random.randf() < 0.78:
-			_cars.append(Vector3(x, PARKING.position.y + 4.6, random.randi_range(0, 7)))
+			var car := Vector3(x, PARKING.position.y + 2.2, random.randi_range(0, 7))
+			if absf(x - WALK_BAY) > 1.0:
+				_cars.append(car)
 		x += SLANT_BAY
 	x = FRONT_ROW.position.x + 1.4
 	while x < FRONT_ROW.end.x - 1.0:
@@ -1114,7 +1118,7 @@ func _rear_planting() -> void:
 	# The photo's palm arches its fronds up and lets them droop: the chapel palm's near-level
 	# fronds read edge-on from the lane, so add a ring rising and a ring hanging.
 	var crown := Vector3(palm.x, 5.6, palm.y)
-	var fronds: ShaderMaterial = w._leaf_material(801, crown, Chapel.PALM_COLORS, true)
+	var fronds: ShaderMaterial = w._leaf_material(801, crown, w.PALM_COLORS, true)
 	var card: ArrayMesh = w._cards(1.2, 3.0, 0.0, 1)
 	for i in 12:
 		var frond := MeshInstance3D.new()
@@ -1504,7 +1508,7 @@ func _parking() -> void:
 	# The chapel-side row's slanted bay lines, between the cars.
 	var x := PARKING.position.x + 1.4 - SLANT_BAY / 2.0
 	while x <= PARKING.end.x:
-		w.box(Vector3(0.08, 0.012, 5.0), Vector3(x, -0.035, PARKING.position.y + 4.5), paint, SLANT)
+		w.box(Vector3(0.08, 0.012, 5.0), Vector3(x, -0.035, PARKING.position.y + 2.1), paint, SLANT)
 		x += SLANT_BAY
 	# The front row's pad, from the sidewalk to the building.
 	var front := Rect2(FRONT_ROW.position.x, FRONT_ROW.position.y, FRONT_ROW.size.x, EDGE_EAST.y - FRONT_ROW.position.y)
