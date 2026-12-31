@@ -800,7 +800,8 @@ drops their colours), and what a mantle or a niche hides gets no triangles (that
 
 The parked cars are being changed from plain boxes to models of real cars common in the Philippines, at the
 cars' true size. The Toyota Fortuner is the first (`tools/blender/fortuner.py` writes `models/car_fortuner.glb`
-and `assets/drafts/3d/car_fortuner.blend`; about 65,000 triangles). `preview_car.py` renders a car from all sides.
+and `assets/drafts/3d/car_fortuner.blend`; about 65,000 triangles). `preview_car.py` renders a car from all sides;
+magenta there is a face turned inside out, which the game would not draw.
 
 - **Measured, not guessed:** length, width, height and wheelbase from the maker's figures, outlines from photos taken
   square from the side, front and back. The photos stay out of the repository.

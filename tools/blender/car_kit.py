@@ -228,8 +228,8 @@ class Car:
         n = len(line)
         flat = on + up * np.repeat([lift] * (len(across) - 1) + [-0.002], n)[:, None]
         self.add(material, flat, [_facing((k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i), flat, way) for k in range(len(across) - 1) for i in range(n)], colour, up, both=both)
-        down = np.concatenate([flat[:n], flat[:n] - up[:n] * deep])
-        self.add(material, down, [((i + 1) % n, i, n + i, n + (i + 1) % n) if np.dot(np.cross(way[0], (1, 0, 0) if abs(way[0][0]) < 0.5 else (0, 1, 0)), (0, 0, 1)) > 0 else (i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], colour, crease=25.0, both=both)
+        down = np.concatenate([flat[:n], flat[:n] - way[:n] * deep])
+        self.add(material, down, [_facing((i, (i + 1) % n, n + (i + 1) % n, n + i), down, flat[:n].mean(0) - down) for i in range(n)], colour, crease=25.0, both=both)
 
     # --- Things beside the body ---
 
@@ -257,6 +257,11 @@ class Car:
         if caps:
             faces.append(tuple(range(n))[::-1])
             faces.append(tuple(range((len(rings) - 1) * n, len(rings) * n)))
+        if closed and caps:  # (a solid: its faces turn outwards whichever way its rings run)
+            every = np.concatenate([np.asarray(r, float) for r in rings])
+            every = every - every.mean(0)
+            if sum(np.dot(every[p[0]], np.cross(every[p[k]], every[p[k + 1]])) for p in faces for k in range(1, len(p) - 1)) < 0:
+                faces = [tuple(p[::-1]) for p in faces]
         self.add(material, verts, faces, colour, both=both, crease=crease)
 
     def tube(self, material, line, radius, colour=WHITE, sides=8, both=False, flat=1.0, caps=True):
@@ -498,7 +503,7 @@ def tyre(car, s, y, z, radius, wide, rim):
     for x in (0.24 * wide, 0.0, -0.24 * wide):
         tread += [(radius, x + 0.009), (radius - 0.011, x + 0.006), (radius - 0.011, x - 0.006), (radius, x - 0.009)]
     whole = wall + tread + [(radius - 0.004, -half + 0.03), (radius - 0.05, -half), (rim, -half + 0.03)]
-    car.lathe("Trim", whole[::-1], (s, middle, z), RUBBER, parts, both=True, crease=30.0, wave=notch)
+    car.lathe("Trim", whole, (s, middle, z), RUBBER, parts, both=True, crease=30.0, wave=notch)
     # A raised ring and the maker's letters, as a paler line on the wall.
     car.lathe("Trim", [(radius - 0.052, half - 0.001), (radius - 0.052, half + 0.0025), (radius - 0.06, half + 0.0025), (radius - 0.06, half - 0.001)][::-1], (s, middle, z), (0.075, 0.075, 0.08), 48, both=True)
 

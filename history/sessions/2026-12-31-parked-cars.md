@@ -27,8 +27,9 @@
 ## Checked
 
 - All 212 headless checks true, `npm run check` and `npm run build` pass.
+- No face inside out where one can see it: the first tyres, spokes and spoiler were, and looked see-through in the game only.
 - Views in the game by day, at night and in rain, turned both ways, and from all sides.
-- Milliseconds a frame on this PC, second of two rounds:
+- Milliseconds a frame on this PC, second of two rounds (before the inside-out faces were turned, which added 400 triangles):
 
   | View | No Fortuner | One | One at each of the 42 places (forecast) |
   | --- | --- | --- | --- |

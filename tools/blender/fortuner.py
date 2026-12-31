@@ -352,7 +352,8 @@ for s in (0.0, BASE):
     hub = (s, 0.905, WHEEL)
     car.lathe("Trim", [(0.225, -0.2), (0.218, -0.06), (0.222, -0.04)], hub, POCKET, 40, both=True)
     car.lathe("Gloss", [(0.222, -0.04), (0.234, -0.026), (0.24, -0.02), (0.238, -0.036)], hub, ALLOY, 40, both=True)
-    car.lathe("Trim", [(0.001, -0.085), (0.16, -0.085), (0.162, -0.1), (0.224, -0.1)][::-1], hub, (0.05, 0.05, 0.053), 32, both=True)
+    car.lathe("Trim", [(0.001, -0.085), (0.16, -0.085), (0.162, -0.1), (0.224, -0.1)], hub, (0.05, 0.05, 0.053), 32, both=True)
+    car.lathe("Trim", [(0.234, -0.215), (0.12, -0.19), (0.001, -0.19)], hub, DARK, 24, both=True)  # (the wheel seen from under the car)
     car.box("Trim", (s + 0.13, 0.81, WHEEL + 0.04), (0.07, 0.05, 0.15), (0.09, 0.09, 0.1), 0.01, both=True)
     for k in range(6):  # six pairs of spokes: dark sides, a cut bright face
         for lean in (-1, 1):
