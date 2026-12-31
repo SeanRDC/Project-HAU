@@ -14,7 +14,6 @@ extends RefCounted
 ## front edge on the plot. The plot's outline is all straight in this frame (it is
 ## turned 1.4°), so the parts below are its corners, read off campus_plan.gd.
 
-const Chapel := preload("res://areas/chapel.gd")
 const Sjh := preload("res://areas/sjh.gd")
 
 ## The long block's front edge on the plot (plan outline): north and south corners.
@@ -614,14 +613,12 @@ static func walk_turn() -> float:
 
 ## The big shade trees, short palms and shrubs in the garden (world coordinates).
 func _planting() -> void:
-	var palms := Chapel.new()
-	palms.w = w
 	for tree in [Vector3(12.5, 2.0, 13.5), Vector3(-5.0, 1.8, 12.0), Vector3(-15.0, 2.2, 10.5)]:
 		var at := world(tree.x, tree.y)
 		w._tree(Vector3(at.x, 0.3, at.y), tree.z, 1400 + roundi(tree.x))
 	for spot in [Vector2(16.4, 2.6), Vector2(8.0, 1.4), Vector2(-0.8, 2.8), Vector2(-10.5, 1.3)]: # (-0.8, 2.8): beside the walk
 		var at := world(spot.x, spot.y)
-		palms._palm(Vector3(at.x, 0.3, at.y), 4.2 + absf(spot.x) * 0.05, 1420 + roundi(spot.x))
+		w._palm(Vector3(at.x, 0.3, at.y), 4.2 + absf(spot.x) * 0.05, 1420 + roundi(spot.x))
 	for lx in [15.0, 10.0, 5.5, 4.6, -2.0, -8.0, -12.5, -16.5, -20.5, -24.0, -27.5]:
 		var at := world(lx, 2.2 + fmod(absf(lx), 1.5))
 		w._shrub(Vector3(at.x, 0.3, at.y), 1.1, 1440 + roundi(lx))

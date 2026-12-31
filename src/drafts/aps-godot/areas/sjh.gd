@@ -25,7 +25,6 @@ extends RefCounted
 ## Built in its own frame under a pivot ("SJH"): local x along the front (+x is west),
 ## local +z out of the front (north), local z 0 the plot's front edge.
 
-const Chapel := preload("res://areas/chapel.gd")
 const Roads := preload("res://roads.gd")
 
 ## The plot's front edge (plan outline): east end, west end, set back SETBACK metres
@@ -1110,10 +1109,8 @@ func _van(at: Vector3, colour: Color, pickup: bool) -> void:
 func _rear_planting() -> void:
 	w.box(Vector3(ACCESS.size.x, 0.1, ACCESS.size.y), Vector3(ACCESS.get_center().x, -0.095, ACCESS.get_center().y),
 		w.material("concrete", Color("c9c7c0")))
-	var palms := Chapel.new()
-	palms.w = w
 	var palm := world(-44.5, BACK - 1.2)
-	palms._palm(Vector3(palm.x, 0.0, palm.y), 5.6, 801)
+	w._palm(Vector3(palm.x, 0.0, palm.y), 5.6, 801)
 	# The photo's palm arches its fronds up and lets them droop: the chapel palm's near-level
 	# fronds read edge-on from the lane, so add a ring rising and a ring hanging.
 	var crown := Vector3(palm.x, 5.6, palm.y)
@@ -1727,11 +1724,9 @@ func _mary() -> void:
 
 ## Palms, bamboo and red-tipped shrubs along the front, as in the photos.
 func _planting() -> void:
-	var palms := Chapel.new()
-	palms.w = w
 	for lx in [14.6, 27.0, -14.0]:
 		var at := world(lx, 0.95)
-		palms._palm(Vector3(at.x, _sidewalk(lx), at.y), 7.0 + absf(lx) * 0.05, 770 + roundi(lx))
+		w._palm(Vector3(at.x, _sidewalk(lx), at.y), 7.0 + absf(lx) * 0.05, 770 + roundi(lx))
 	for lx in [-36.0, -22.0, -13.5, 17.0, 30.5, 36.0]:
 		var at := world(lx, _green_beside(lx))
 		w._bamboo(Vector3(at.x, _sidewalk(lx), at.y), 0.7, 12, 780 + roundi(lx))
@@ -1740,5 +1735,5 @@ func _planting() -> void:
 		w._shrub(Vector3(at.x, _sidewalk(lx), at.y), 1.2, 790 + roundi(lx))
 	# The lobby's planter box: a palm over trimmed shrubs.
 	var box := world((LOBBY_BOX.x + LOBBY_BOX.y) / 2.0, (TOWER_FRONT + UPPER_END) / 2.0)
-	palms._palm(Vector3(box.x, WALK_Y + 0.08, box.y), 4.2, 777)
+	w._palm(Vector3(box.x, WALK_Y + 0.08, box.y), 4.2, 777)
 	w._shrub(Vector3(box.x, WALK_Y + 0.08, box.y), 1.0, 778, w.HEDGE_COLORS)

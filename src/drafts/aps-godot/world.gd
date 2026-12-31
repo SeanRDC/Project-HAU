@@ -1958,6 +1958,28 @@ func _shrub(at: Vector3, size: float, seed_value: int, colors: Array[Color] = SH
 	var middle := at + Vector3(0, size * 0.5, 0)
 	var leaves := _leaf_material(seed_value, middle, colors)
 	var cluster := _cards(size, size, -size / 2.0, 3, true)
+## Palm fronds: yellow-greens, lighter than the shade trees.
+const PALM_COLORS: Array[Color] = [Color("4f6b33"), Color("66843a"), Color("86a446"), Color("a9c05a"), Color("c8d676")]
+
+## A palm of before the campus standard (MGN's and SJH's, until they are redone): a slender trunk with a slight
+## lean and a crown of drooping fronds, each a long narrow leaf card, lit round the crown like the trees.
+func _palm(at: Vector3, height: float, seed_value: int) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var lean := Vector3(random.randf_range(-0.5, 0.5), 0, random.randf_range(-0.5, 0.5))
+	var crown := at + Vector3(0, height, 0) + lean
+	rod(at, at.lerp(crown, 0.5) + lean * 0.2, 0.14, Color("8f8574"))
+	rod(at.lerp(crown, 0.5) + lean * 0.2, crown, 0.11, Color("9a9080"))
+	var fronds := _leaf_material(seed_value, crown, PALM_COLORS, true)
+	var card := _cards(1.1, 3.4, 0.0, 1)
+	for i in 10:
+		var frond := MeshInstance3D.new()
+		frond.mesh = card
+		frond.material_override = fronds
+		frond.transform = Transform3D(Basis(Vector3.UP, TAU * i / 10.0 + random.randf() * 0.3) * Basis(Vector3.RIGHT, deg_to_rad(random.randf_range(78.0, 118.0))), crown)
+		frond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		root.add_child(frond)
+
 	for i in 6:
 		var spot := Vector3(random.randf_range(-1, 1), random.randf_range(-0.6, 0.8), random.randf_range(-1, 1)).limit_length(1.0)
 		var leaf := _mesh(cluster, middle + spot * Vector3(size * 0.45, size * 0.3, size * 0.45), leaves, random.randf() * PI)
