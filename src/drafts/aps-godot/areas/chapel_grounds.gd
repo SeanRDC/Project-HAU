@@ -91,6 +91,7 @@ const BIN := Vector2(-16.3, 76.7)
 const BOARD := Vector2(-32.6, 60.8)
 const CONES: Array[Vector2] = [Vector2(-32.4, 57.6), Vector2(-32.7, 63.2)]
 const STUMPS: Array[Vector2] = [Vector2(13.6, 85.8), Vector2(15.1, 86.9), Vector2(-28.6, 17.6), Vector2(-33.2, 20.2)] ## of trees taken down
+const STREET_LAMPS: Array[Vector2] = [Vector2(-48.4, 88.2), Vector2(-48.4, 30.6)] ## the grey ones on the grass by the ring's mouths
 const MANHOLE := Vector2(-14.2, 87.7)
 const TRESTLES: Array[Vector2] = [Vector2(-53.1, 51.55), Vector2(-53.1, 67.25)] ## striped, between the banners
 const P_BOARDS: Array[Vector2] = [Vector2(-52.3, 44.6), Vector2(-52.3, 74.2)] ## yellow boards at the ring's mouths
@@ -304,6 +305,8 @@ static func _fill() -> void:
 		_solid(post, post, 0.2)
 	for stump in STUMPS:
 		_solid(stump, stump, 0.24)
+	for lamp in STREET_LAMPS:
+		_solid(lamp, lamp, 0.26)
 	for thing: Array in [[BIN, 0.36], [BOARD, 0.42], [CONES[0], 0.26], [CONES[1], 0.26]]:
 		_solid(thing[0], thing[0], thing[1])
 	for at in TRESTLES:
@@ -463,6 +466,8 @@ func build(world: RefCounted) -> void:
 		_cages()
 		_things()
 		_strewn()
+		_street_lamps()
+		_oil()
 		_lamps()
 		here.stains(marks))
 
@@ -955,6 +960,33 @@ func _strewn() -> void:
 	kit.plastic_chair(Vector3(SHEDS[2].x + 2.1, LAWN_Y + 0.02, SHEDS[2].y + 0.5), -1.1)
 	kit.plastic_chair(Vector3(SHEDS[2].x + 2.7, LAWN_Y + 0.02, SHEDS[2].y - 0.6), 0.5)
 
+## Tall grey street lamps leaning over the ring: a tapering pole on a concrete foot, a long flat head.
+func _street_lamps() -> void:
+	var steel: Material = w.material("plain", Color("a7adae"))
+	var glow: Material = w.glow(Color("fff1cf"), 0.1, 3.2)
+	for lamp in STREET_LAMPS:
+		var foot := Vector3(lamp.x, LAWN_Y, lamp.y)
+		kit.steel_pole(foot, 5.6)
+		var over := Vector3.RIGHT
+		var bend := [Vector3(0, 5.5, 0), Vector3(0, 5.95, 0) + over * 0.22, Vector3(0, 6.16, 0) + over * 0.7, Vector3(0, 6.2, 0) + over * 1.25]
+		for k in 3:
+			kit.rod(foot + bend[k], foot + bend[k + 1], 0.045, Color("a7adae"))
+		var way := atan2(over.x, over.z)
+		kit.piece(Vector3(0.24, 0.11, 0.62), foot + Vector3(0, 6.2, 0) + over * 1.5, steel, way)
+		kit.piece(Vector3(0.2, 0.07, 0.5), foot + Vector3(0, 6.13, 0) + over * 1.52, glow, way)
+		kit.piece(Vector3(0.16, 0.24, 0.02), foot + Vector3(0, 1.7, 0) + over * 0.075, w.material("plain", Color("e0b71f")), way) # its number
+		kit.omni(foot + Vector3(0, 5.6, 0) + over * 2.2, 8.0, 15.0, Color("ffe2b0"))
+
+## Oil spots where cars stood on the parking, and the dark lines tyres left.
+func _oil() -> void:
+	var to := here.frame.affine_inverse()
+	var random := RandomNumberGenerator.new()
+	random.seed = 440
+	for k in 9:
+		var at := Vector3(random.randf_range(-50.5, -39.0), PLAZA_Y + 0.012, 59.4 + (random.randf_range(4.0, 15.0) if k % 2 else random.randf_range(-15.0, -4.0)))
+		var size := random.randf_range(0.5, 1.2)
+		marks.append([PackedVector3Array([to * at, to * (at + Vector3(size * 0.5, 0, 0)), to * (at + Vector3(size, 0, 0))]), to.basis * Vector3(0, 0, size * 0.8), 0.62, Kit.Stain.BLOTCHES])
+
 ## The evacuation sign, the red bin, the folding board and cones at the front steps, trestles and yellow boards at the
 ## road, a panel under a red cloth and potted plants before the glass.
 func _things() -> void:
@@ -1096,5 +1128,7 @@ func _red_panel() -> void:
 
 ## After dark: a glow along the walks where the bollards and the sheds' bulbs stand.
 func _lamps() -> void:
+	for spot: Vector3 in [Vector3(-16.0, 1.3, 89.2), Vector3(4.0, 1.3, 89.0)]:
+		kit.omni(spot, 0.8, 6.0)
 	for spot: Vector3 in [Vector3(26.4, 0.9, 87.2), Vector3(-5.7, 1.9, 17.4), Vector3(5.1, 1.9, 17.6), Vector3(32.3, 1.9, 88.2)]:
 		kit.omni(spot, 0.9, 6.5)
