@@ -8,6 +8,8 @@ const Student := preload("res://student.gd")
 const Sound := preload("res://audio.gd")
 const Chapel := preload("res://areas/chapel.gd")
 const ChapelGrounds := preload("res://areas/chapel_grounds.gd")
+const ChapelInside := preload("res://areas/chapel_inside.gd")
+const Altar := preload("res://areas/chapel_altar.gd")
 const Roads := preload("res://roads.gd")
 const CampusPlan := preload("res://campus_plan.gd")
 const Plots := preload("res://areas/plots.gd")
@@ -51,6 +53,8 @@ const CANTEEN_FACE_X := 33.0
 const CANTEEN_SPOT := Vector2(31.0, 10.3)
 ## Where the chapel framing (key 6) brings the student: the plaza, by the HAU seal.
 const CHAPEL_SPOT := Vector2(-36.0, 59.4)
+## Inside it: on the aisle, past the middle doors.
+const CHAPEL_IN_SPOT := Vector2(-20.2, 59.4)
 ## Where the gym framings bring the student: the apron in front, the lane by the side entrance.
 const GYM_SPOT := Vector2(50.0, 95.8)
 const GYM_SIDE_SPOT := Vector2(79.0, 60.8)
@@ -70,10 +74,11 @@ const ARENA_CAP := 40.0
 ## `tall` metres high: more floor than that and the stands' windows and the roof would be out of it.
 static func arena_floor(tall: float) -> float:
 	return clampf(tall * 0.9, 12.0, 19.0)
-## The camera's layers: outside it draws everything but the gym's inside-only things; inside, only
-## the gym (GymInterior.LAYER) and those, the sky dark like a cutaway's cut (display.gdshader).
-const OUTSIDE_MASK := 0xFFFFF & ~GymInterior.LAYER_ONLY
+## The camera's layers: outside it draws everything but the inside-only things of the gym and the chapel; in either
+## hall, only what is that hall's (LAYER) and those, the sky dark like a cutaway's cut (display.gdshader).
+const OUTSIDE_MASK := 0xFFFFF & ~(GymInterior.LAYER_ONLY | ChapelInside.LAYER_ONLY)
 const INSIDE_MASK := GymInterior.LAYER | GymInterior.LAYER_ONLY
+const CHAPEL_MASK := ChapelInside.LAYER | ChapelInside.LAYER_ONLY
 const CUT_COLOR := Color(0.075, 0.068, 0.062)
 ## What the sky behind the gym's hall is painted, to come out of the grading as CUT_COLOR.
 const DARK_SKY := Color(0.37, 0.355, 0.345)
@@ -146,10 +151,11 @@ var hour := 16.5
 ## with the camera so every view's face gets the light the APS front gets.
 var _sun_offset := Vector3(-55, 44, 60)
 var _sun_turn := INF
-var orbit := 0.12
+const ORBIT_REST := 0.12
+var orbit := ORBIT_REST
 ## Where the player has turned the camera to (Q/E, right-drag); `orbit` eases after it, so
 ## the turn glides rather than stepping with each mouse event.
-var orbit_goal := 0.12
+var orbit_goal := ORBIT_REST
 ## The camera turns ORBIT_MAX either way (Q/E, right-drag): the range every view's cuts
 ## and cutaways were made for. (±45° was tried; turned that far the views broke down.)
 const ORBIT_MAX := 0.25
@@ -166,6 +172,13 @@ var leg := 0.0
 var chapel := 0.0
 ## 0..1: how far it has turned right round to look south at the chapel, from the lawn and the walk along the APS road.
 var chapel_north := 0.0
+## 1 while the student is in the chapel's hall (_cross_chapel), and how far into one of its side rooms.
+var nave := 0.0
+var nave_room := 0.0
+var _zoom_before_nave := -1.0
+var _chapel_lights: Node3D
+## The chapel's glass doors, each [leaf, its doorway's middle (x, z), how far open, which way].
+var _leaves: Array = []
 ## 1 while the APS road's view cuts away the lawn and the chapel behind the camera (_update_aps_cut).
 var aps_cut := 0.0
 ## 1 faces the gym's front (east) from the east road and the apron; gable adds a
@@ -298,7 +311,7 @@ func _ready() -> void:
 	student = Student.new()
 	scene.add_child(student)
 	for part: VisualInstance3D in [student.sprite, student.contact]:
-		part.layers |= GymInterior.LAYER
+		part.layers |= GymInterior.LAYER | ChapelInside.LAYER
 	sound = Sound.new()
 	add_child(sound)
 	student.stepped.connect(_on_step)
@@ -342,7 +355,7 @@ func _ready() -> void:
 	scene.add_child(atmosphere)
 	atmosphere.build()
 	atmosphere.shelter(StudentCenter.roofed())
-	for space in MiddleRoad.roofed() + Djdn.roofed():
+	for space in MiddleRoad.roofed() + Djdn.roofed() + Chapel.roofed():
 		atmosphere.shelter(space)
 	if _args.has("rain"):
 		atmosphere.start_raining() # --rain starts in a shower, for captures
@@ -533,7 +546,8 @@ func _set_zoom(value: float, immediate := false) -> void:
 	# Inside the gym the low view only goes out to ARENA_CAP: wider, its frame's lower
 	# edge would start under the floor.
 	var inside_gym := student != null and arena_for(student.position.x, student.position.z) > 0.5
-	var widest := ARENA_CAP if inside_gym else MAX_WIDTH
+	var in_chapel := student != null and Chapel.inside(student.position.x, student.position.z)
+	var widest := ARENA_CAP if inside_gym else (ChapelInside.CAP if in_chapel else MAX_WIDTH)
 	target_width = clampf(value, MIN_WIDTH, widest)
 	if immediate:
 		width = target_width
@@ -626,6 +640,8 @@ func _snap_follow() -> void:
 	gym = gym_for(student.position.x, student.position.z)
 	gable = gable_for(student.position.x, student.position.z)
 	arena = arena_for(student.position.x, student.position.z)
+	nave = 1.0 if Chapel.inside(student.position.x, student.position.z) else 0.0
+	nave_room = ChapelInside.room_for(student.position.x, student.position.z)
 	face = face_for(student.position.x, student.position.z)
 	perch = perch_for(student.position.x, student.position.z, student.level())
 	hall = Hallway.hall_for(student.position.x, student.position.z)
@@ -661,8 +677,9 @@ func _snap_follow() -> void:
 ## -270° west at MGN from the west road (it takes over from the chapel view; at the
 ## corner it hands a quarter turn on to SJH's), and on the boulevard -180° south at the
 ## Main Building's side or 0° north at PGN's (crossing the median it glides round through east).
+## (In the chapel's hall it rests straight up the aisle; Q and E turn it from there.)
 func _yaw() -> float:
-	return orbit - PI / 2.0 * _turns()
+	return orbit - ORBIT_REST * nave - PI / 2.0 * _turns()
 
 ## The camera's turn in quarter turns (SJH's and the boulevard's south half turns count
 ## two, MGN's three; the boulevard's north view adds none); the controls use it too.
@@ -732,6 +749,7 @@ func _update_camera(delta: float) -> void:
 	gable = lerpf(gable, gable_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	arena = lerpf(arena, arena_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	perch = lerpf(perch, perch_for(student.position.x, student.position.z, student.level()), 1.0 - exp(-delta * 3.0))
+	nave_room = lerpf(nave_room, ChapelInside.room_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	face = lerpf(face, face_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	sjh = lerpf(sjh, Sjh.view_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	mgn = lerpf(mgn, mgn_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
@@ -794,6 +812,10 @@ func _update_camera(delta: float) -> void:
 	var inside_lift := lerpf(ARENA_DISTANCE * tan(deg_to_rad(ARENA_PITCH)), PERCH_DISTANCE * tan(deg_to_rad(PERCH_PITCH)), perch)
 	distance = lerpf(distance, inside_distance, arena)
 	lift = lerpf(lift, inside_lift, arena)
+	# In the chapel's hall too it is a low view on the student, facing the altar.
+	var nave_focus := Vector3(arena_x, student.position.y + 1.0, arena_z)
+	distance = lerpf(distance, ChapelInside.DISTANCE, nave)
+	lift = lerpf(lift, ChapelInside.DISTANCE * tan(deg_to_rad(ChapelInside.PITCH)), nave)
 	# Facing SJH it frames the front (sliding along it); wide, it centres on the building.
 	var along := Sjh.local(follow.x, follow.y).x
 	along = lerpf(lerpf(along, along * 0.4, wide), 0.0, campus)
@@ -834,7 +856,7 @@ func _update_camera(delta: float) -> void:
 	# Facing the chapel's north side it frames the lawn ahead of the student, as facing APS or its south side.
 	var lawn_focus := Vector3(roundf(follow.x / pixel) * pixel, target_y, roundf((follow.y + 5.3) / pixel) * pixel)
 	var focus := Vector3(front, target_y, depth) * (1.0 - leg - chapel - chapel_north - gym - sjh - mgn - middle - middle_north - pgn_east - formation - court - lane_east - lane_west - djdn_front - gate_view - epi_west)
-	focus += Vector3(CANTEEN_FACE_X, target_y, side) * leg + Vector3(reach, target_y, aisle) * chapel + lawn_focus * chapel_north + gym_focus * gym
+	focus += Vector3(CANTEEN_FACE_X, target_y, side) * leg + Vector3(reach, target_y, aisle).lerp(nave_focus, nave) * chapel + lawn_focus * chapel_north + gym_focus * gym
 	focus += sjh_focus * sjh + mgn_focus * mgn + middle_focus * middle + north_focus * middle_north + pgn_focus * pgn_east + formation_focus * formation + court_focus * court
 	focus += sh_focus * lane_east + aps_back_focus * lane_west + djdn_focus * djdn_front
 	# Facing the side gate it frames the student at their own depth on the walk or the circle.
@@ -929,7 +951,12 @@ func _update_camera(delta: float) -> void:
 	# APS_CUT on, the chapel with it, is cut away (not zoomed far out: then the student is seen over the roof).
 	if chapel > 0.0:
 		var west_kerb := (Vector3(ChapelGrounds.FRONT_CUT, 0.0, focus.z) - camera.position).dot(forward)
-		camera.near = maxf(camera.near, west_kerb * smoothstep(0.0, 1.0, chapel))
+		camera.near = maxf(camera.near, west_kerb * smoothstep(0.0, 1.0, chapel) * (1.0 - nave))
+	# In one of the chapel's side rooms the hall stands before it: all up to the room is cut away.
+	if nave_room * nave > 0.0:
+		var room_cut := minf(ChapelInside.ROOM_CUT, student.position.x - Chapel.ORIGIN.x - 0.35) # (never through the student)
+		var room_edge := (Vector3(Chapel.ORIGIN.x + room_cut, Chapel.FLOOR, focus.z) - camera.position).dot(forward)
+		camera.near = maxf(camera.near, room_edge * smoothstep(0.0, 1.0, nave_room * nave))
 	if chapel_north > 0.0:
 		var aps_kerb := (Vector3(focus.x, 0.0, ChapelGrounds.north_cut(follow.x)) - camera.position).dot(forward)
 		camera.near = maxf(camera.near, aps_kerb * smoothstep(0.0, 1.0, chapel_north))
@@ -1057,6 +1084,13 @@ func _update_camera(delta: float) -> void:
 	if in_hall > 0.001:
 		var near_floor := Vector3(follow.x, student.position.y, follow.y) + toward * arena_floor(view_metres.y)
 		onto = lerpf(onto, maxf(onto, (near_floor - camera.position).dot(up) + view_metres.y / 2.0), in_hall)
+	# In the chapel it lies on the terrace before the glass (in a side room on that room's edge), or as far
+	# under the student as FRAME_FEET: so the altar and the vaults over it fill the view.
+	if nave > 0.0:
+		var edge_x := Chapel.ORIGIN.x + lerpf(ChapelInside.FRAME_FROM, ChapelInside.ROOM_CUT, smoothstep(0.0, 1.0, nave_room))
+		var sill := (Vector3(edge_x, Chapel.FLOOR, follow.y) - camera.position).dot(up)
+		var feet := (Vector3(follow.x, student.position.y, follow.y) - camera.position).dot(up) - ChapelInside.FRAME_FEET * view_metres.y
+		onto = lerpf(onto, maxf(sill, feet) + view_metres.y / 2.0, nave)
 	onto = roundf(onto / pixel) * pixel * (1.0 - inside)
 	camera.position += up * onto
 	# Those cuts take the near ground away too; zoomed out, the frame would reach past the
@@ -1114,9 +1148,9 @@ func _update_camera(delta: float) -> void:
 		var top := camera.position.y + up.y * view_metres.y / 2.0
 		far = lerpf(far, minf(far, (-1.5 - top) / forward.y), street)
 	# Inside the gym it ends past the hall's far wall.
-	far = lerpf(far, distance + GymInterior.SPAN, arena if _indoors else 0.0)
+	far = lerpf(far, distance + GymInterior.SPAN, arena if _indoors == "gym" else nave)
 	camera.far = far
-	_shadow_map(far, street > 0.5 or _indoors)
+	_shadow_map(far, street > 0.5 or _indoors != "")
 	edges.set_shader_parameter("haze", Vector2(environment.fog_depth_begin, environment.fog_depth_end) if haze > 0.5 else Vector2(1e5, 2e5))
 	sky_material.set_shader_parameter("horizon_at", horizon_at)
 	_haze_here(snappedf(haze, 0.01))
@@ -1458,6 +1492,8 @@ static func travel_places() -> Array:
 		["Sacred Heart square", Vector2(83.5, 14.0), 40.0],
 		["Sacred Heart walkway", Vector2(62.0, 18.6), 28.0],
 		["Chapel plaza", CHAPEL_SPOT, 32.0],
+		["Chapel, inside", CHAPEL_IN_SPOT, ChapelInside.WIDTH],
+		["Chapel terrace, south side", Vector2(-10.0, 70.6), 22.0],
 		["Chapel south walk", Vector2(-10.5, 89.6), 36.0],
 		["Chapel north lawn", Vector2(-8.0, 28.0), 36.0],
 		["Picnic corner", Vector2(29.0, 88.0), 30.0],
@@ -1717,7 +1753,8 @@ func _process(delta: float) -> void:
 	if npcs.talking_to != null:
 		direction = Vector2.ZERO
 	student.move(right * direction.x - away * direction.y, _held([KEY_SHIFT]), delta, direction.x)
-	sound.indoor = World.floor_height(student.position.x, student.position.z, student.level()) >= 0.45 or hall > 0.5 or walkway > 0.5
+	var out_on_steps := Chapel.walkable(student.position.x, student.position.z) and nave < 0.5 # (as high as a room's floor)
+	sound.indoor = (World.floor_height(student.position.x, student.position.z, student.level()) >= 0.45 and not out_on_steps) or hall > 0.5 or walkway > 0.5
 	_listen()
 	if not _held([KEY_E]):
 		_e_talk = false
@@ -1729,6 +1766,7 @@ func _process(delta: float) -> void:
 	_glide_zoom()
 	_update_camera(delta)
 	_update_cutaways(delta)
+	_swing_doors(delta)
 	npcs.update(delta)
 	critters.hour = hour
 	critters.rain = atmosphere.rain
@@ -1802,7 +1840,8 @@ func _glide_zoom() -> void:
 
 # --- The gym's cutaway ----------------------------------------------------------------
 
-var _indoors := false
+## Which hall the view is inside of: "", "gym" or "chapel".
+var _indoors := ""
 var _melt := 0.0
 
 ## Lets the picture melt over from what it shows now to what it shows next.
@@ -1830,33 +1869,95 @@ func _update_aps_cut() -> void:
 		_melt_over()
 	aps_cut = now
 
-## Puts the gym on its own camera layer too, and what is always there with the student.
+## Puts the gym and the chapel each on its own camera layer too, and what is always there with the student.
 func _layer_gym(gym_node: Node3D) -> void:
-	var stack: Array[Node] = [gym_node]
-	while not stack.is_empty():
-		var node: Node = stack.pop_back()
-		if str(node.name).begins_with(GymInterior.OUTDOORS):
-			continue
-		if node is VisualInstance3D:
-			(node as VisualInstance3D).layers = GymInterior.LAYER_ONLY if str(node.get_parent().name) == GymInterior.ONLY_INSIDE \
-				else (node as VisualInstance3D).layers | GymInterior.LAYER
-		stack.append_array(node.get_children())
+	_layer(gym_node, GymInterior.LAYER, GymInterior.LAYER_ONLY, GymInterior.ONLY_INSIDE, [GymInterior.OUTDOORS])
+	var chapel_node := scene.get_node(Chapel.GROUP)
+	_layer(chapel_node, ChapelInside.LAYER, ChapelInside.LAYER_ONLY, ChapelInside.ONLY, [Chapel.OUTSIDE, Chapel.FRONT_LEAVES])
+	_layer(scene.get_node(ChapelInside.GROUP), ChapelInside.LAYER, ChapelInside.LAYER_ONLY, ChapelInside.ONLY, [])
 	for always: VisualInstance3D in [sun, camera.get_node("PixelEdges")]:
 		always.layers |= GymInterior.LAYER
+	(camera.get_node("PixelEdges") as VisualInstance3D).layers |= ChapelInside.LAYER # (no sun in there: its lamps light it)
 	camera.cull_mask = OUTSIDE_MASK
+	_chapel_lights = scene.get_node(ChapelInside.GROUP).get_node(ChapelInside.LIGHTS)
+	for leaf: Node3D in chapel_node.find_children("ChapelLeaf*", "Node3D", true, false):
+		var closed: float = leaf.get_meta("shut")
+		var middle := leaf.position + Vector3(cos(closed), 0.0, -sin(closed)) * float(leaf.get_meta("wide"))
+		_leaves.append([leaf, Vector2(middle.x, middle.z), 0.0, 1.0])
 
-## Inside the gym only the gym is drawn, against the dark. The change melts over from the last picture.
+## All that is drawn under `top` goes on the layer `shared` as well; what lies in a node named `only_name`, on `only`
+## alone. Nodes whose names begin with one of `leave` stay as they are.
+func _layer(top: Node, shared: int, only: int, only_name: String, leave: Array) -> void:
+	var stack: Array = [[top, false]]
+	while not stack.is_empty():
+		var entry: Array = stack.pop_back()
+		var node: Node = entry[0]
+		if leave.any(func(begin: String) -> bool: return str(node.name).begins_with(begin)):
+			continue
+		var alone: bool = entry[1] or str(node.name) == only_name
+		if node is VisualInstance3D:
+			(node as VisualInstance3D).layers = only if alone else (node as VisualInstance3D).layers | shared
+		for child in node.get_children():
+			stack.append([child, alone])
+
+## Inside the gym or the chapel only that hall is drawn, against the dark. The change melts over from the last picture.
 func _update_indoors(immediate: bool) -> void:
-	var now := Gym.inside(student.position.x, student.position.z) and not free_cam.active
+	var now := ""
+	if not free_cam.active:
+		if Gym.inside(student.position.x, student.position.z):
+			now = "gym"
+		elif Chapel.inside(student.position.x, student.position.z, 0.0 if immediate else (DOOR_SLACK if _indoors == "chapel" else -DOOR_SLACK)):
+			now = "chapel"
 	if now == _indoors:
 		return
+	var turns := _turns()
+	var chapel_too := "chapel" in [now, _indoors]
 	_indoors = now
 	if not immediate:
 		_melt_over()
-	camera.cull_mask = INSIDE_MASK if now else OUTSIDE_MASK
-	environment.background_mode = Environment.BG_COLOR if now else Environment.BG_SKY
+	camera.cull_mask = {"": OUTSIDE_MASK, "gym": INSIDE_MASK, "chapel": CHAPEL_MASK}[now]
+	environment.background_mode = Environment.BG_SKY if now == "" else Environment.BG_COLOR
 	environment.background_color = DARK_SKY
-	edges.set_shader_parameter("open_air", 0.0 if now else 1.0)
+	edges.set_shader_parameter("open_air", 1.0 if now == "" else 0.0)
+	if chapel_too:
+		_cross_chapel(immediate, turns)
+
+## Through one of the chapel's doors: the view in there is another one altogether, so it stands at once and the last
+## picture melts over into it. A key held on the way through keeps its way, whichever side the door is on.
+const DOOR_SLACK := 0.15
+func _cross_chapel(immediate: bool, turns: float) -> void:
+	nave = 1.0 if _indoors == "chapel" else 0.0
+	if immediate or free_cam.active:
+		_zoom_before_nave = -1.0
+		return
+	if nave > 0.0:
+		_zoom_before_nave = target_width if target_width > ChapelInside.WIDTH + 2.0 else -1.0
+		if _zoom_before_nave > 0.0:
+			_set_zoom(ChapelInside.WIDTH, true)
+	elif _zoom_before_nave > 0.0:
+		if is_equal_approx(target_width, ChapelInside.WIDTH):
+			_set_zoom(_zoom_before_nave, true)
+		_zoom_before_nave = -1.0
+	if is_nan(_control_kept):
+		_control_kept = roundf(turns)
+	_snap_follow()
+	_update_camera(0.0)
+
+## The chapel's glass doors swing away from the student who comes up to them, and shut again behind.
+const DOOR_NEAR := 1.7
+const DOOR_OPEN := 1.45
+func _swing_doors(delta: float, at_once := false) -> void:
+	if not at_once and not Chapel.REACH.grow(3.0).has_point(Chapel.to_chapel(student.position.x, student.position.z)):
+		return
+	for door in _leaves:
+		var leaf: Node3D = door[0]
+		var goal := DOOR_OPEN if Vector2(student.position.x, student.position.z).distance_to(door[1]) < DOOR_NEAR else 0.0
+		if goal == door[2]:
+			continue
+		if door[2] == 0.0:
+			door[3] = -1.0 if Chapel.inside(student.position.x, student.position.z) else 1.0
+		door[2] = goal if at_once else move_toward(door[2], goal, delta * (4.5 if goal > 0.0 else 2.2))
+		leaf.rotation.y = float(leaf.get_meta("shut")) + float(leaf.get_meta("opens")) * door[3] * door[2]
 
 func _collect_cutaways() -> void:
 	var gym_node := scene.find_child("IHGym", false, false) as Node3D
@@ -1976,6 +2077,9 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 			instance.transparency = 0.0 if alpha <= 0.0 or alpha >= 1.0 else 1.0 - alpha
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if alpha <= 0.0 else cast
 	_interior_lights.visible = GymInterior.inside(p.x, p.y)
+	# (the free cam flown from in there keeps the lamps, not the windows' light: that would fall on all of the campus)
+	_chapel_lights.visible = _indoors == "chapel" or (free_cam.active and Chapel.inside(student.position.x, student.position.z))
+	(_chapel_lights.get_node("ChapelWindowLight") as Node3D).visible = _indoors == "chapel"
 	_arcade_lights.visible = under_arcade
 	_djdn_lights.visible = Djdn.inside(student.position.x, student.position.z)
 	var closed := djdn_in > 0.5 and not free_cam.active

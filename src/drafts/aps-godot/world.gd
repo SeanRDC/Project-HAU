@@ -88,6 +88,7 @@ const LEAVES_SHADER := preload("res://shaders/leaves.gdshader")
 const Roads := preload("res://roads.gd")
 const Chapel := preload("res://areas/chapel.gd")
 const ChapelGrounds := preload("res://areas/chapel_grounds.gd")
+const ChapelInside := preload("res://areas/chapel_inside.gd")
 const Plots := preload("res://areas/plots.gd")
 const Gym := preload("res://areas/gym.gd")
 const Hallway := preload("res://areas/hallway.gd")
@@ -198,7 +199,7 @@ static func blocked(x: float, z: float, level := NAN) -> bool:
 			return true # the low wall along the open back
 	elif not walkable_ground(x, z) or in_garden(x, z) or Plots.occupied(x, z):
 		return true
-	elif Chapel.blocked(x, z) or ChapelGrounds.blocked(x, z) or Gym.blocked(x, z, level) or Hallway.blocked(x, z) or Sjh.blocked(x, z) or Mgn.blocked(x, z) or MiddleRoad.blocked(x, z) \
+	elif Chapel.blocked(x, z) or ChapelInside.blocked(x, z) or ChapelGrounds.blocked(x, z) or Gym.blocked(x, z, level) or Hallway.blocked(x, z) or Sjh.blocked(x, z) or Mgn.blocked(x, z) or MiddleRoad.blocked(x, z) \
 			or StudentCenter.blocked(x, z) or Pgn.blocked(x, z) or Formation.blocked(x, z) or Aero.blocked(x, z) or CoveredCourt.blocked(x, z) \
 			or BesideAps.blocked(x, z) or SacredHeart.blocked(x, z) or Djdn.blocked(x, z, level) or SideGate.blocked(x, z) or Epiphany.blocked(x, z) or Rotonda.blocked(x, z):
 		return true
@@ -276,6 +277,9 @@ static func floor_height(x: float, z: float, level := NAN) -> float:
 	var hall := Hallway.floor_height(x, z)
 	if not is_nan(hall):
 		return hall
+	var nave := ChapelInside.floor_height(x, z)
+	if not is_nan(nave):
+		return nave
 	var plaza := Chapel.floor_height(x, z)
 	if not is_nan(plaza):
 		return plaza
@@ -300,6 +304,7 @@ func build(parent: Node3D) -> void:
 	_patio()
 	_left_garden()
 	Chapel.new().build(self)
+	ChapelInside.new().build(self)
 	ChapelGrounds.new().build(self)
 	Hallway.new().build(self)
 	Sjh.new().build(self)
