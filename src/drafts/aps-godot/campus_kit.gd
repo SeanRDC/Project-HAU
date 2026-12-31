@@ -43,6 +43,7 @@ const WATER_SHADER := preload("res://shaders/water.gdshader")
 const STREAM_SHADER := preload("res://shaders/stream.gdshader")
 const SPRAY_SHADER := preload("res://shaders/spray.gdshader")
 const FLAG_SHADER := preload("res://shaders/flag.gdshader")
+const STAIN_SHADER := preload("res://shaders/stains.gdshader")
 
 var w: RefCounted
 var frame: Transform3D
@@ -1631,6 +1632,97 @@ func banner(at: Vector3, height: float, across: Vector3, size: Vector2, picture:
 	hung.name = "Flag"
 	hung.extra_cull_margin = 0.5
 	hung.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+
+# --- What the weather leaves, what is written -------------------------------------------------
+
+## The kinds of stains(): black runs down from an edge, damp climbing up from a foot, blotches over a flat top.
+enum Stain {RUNS, DAMP, BLOTCHES}
+
+## Rain's marks on pale walls and roofs, many strips in one draw. Each is [a line of points along the edge, the way down
+## from it (or the lower line, a point to each), its strength 0 to 1, its kind, how far it reaches (m; the strip's own
+## depth when left out)]. The strips lie right on their wall: the shader lifts them (shaders/stains.gdshader).
+func stains(strips: Array) -> void:
+	var made := ShaderMaterial.new()
+	made.shader = STAIN_SHADER
+	made.set_shader_parameter("clouds", _random_values())
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.UP)
+	for strip: Array in strips:
+		var top: PackedVector3Array = strip[0]
+		var low := PackedVector3Array()
+		for i in top.size():
+			low.append(top[i] + strip[1] if strip[1] is Vector3 else strip[1][i])
+		var kind: int = strip[3]
+		var reach: float = strip[4] if strip.size() > 4 else top[0].distance_to(low[0])
+		tool.set_color(Color(strip[2], kind / 2.0, minf(reach / 8.0, 1.0)))
+		var along := fposmod(top[0].x * 7.3 + top[0].z * 3.1 + top[0].y * 5.7, 97.0) # (so that no two begin alike)
+		for i in top.size() - 1:
+			var next := along + top[i].distance_to(top[i + 1])
+			var a := top[i].distance_to(low[i])
+			var b := top[i + 1].distance_to(low[i + 1])
+			var corners := [[top[i], Vector2(along, 0)], [top[i + 1], Vector2(next, 0)], [low[i + 1], Vector2(next, b)], [low[i], Vector2(along, a)]]
+			if kind == Stain.DAMP: # (measured from the foot up)
+				corners = [[top[i], Vector2(along, a)], [top[i + 1], Vector2(next, b)], [low[i + 1], Vector2(next, 0)], [low[i], Vector2(along, 0)]]
+			for k in [0, 1, 2, 0, 2, 3]:
+				tool.set_uv(corners[k][1])
+				tool.add_vertex(corners[k][0])
+			along = next
+	mesh(w.commit(tool), Vector3.ZERO, made).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Small letters for a painted sign, five texels high: one row of the letter to a string.
+const SMALL := {
+	"A": ["010", "101", "111", "101", "101"], "B": ["110", "101", "110", "101", "110"], "C": ["011", "100", "100", "100", "011"],
+	"D": ["110", "101", "101", "101", "110"], "E": ["111", "100", "110", "100", "111"], "F": ["111", "100", "110", "100", "100"],
+	"G": ["0111", "1000", "1011", "1001", "0111"], "H": ["101", "101", "111", "101", "101"], "I": ["1", "1", "1", "1", "1"],
+	"J": ["001", "001", "001", "101", "010"], "K": ["101", "101", "110", "101", "101"], "L": ["100", "100", "100", "100", "111"],
+	"M": ["10001", "11011", "10101", "10001", "10001"], "N": ["1001", "1101", "1011", "1001", "1001"], "O": ["0110", "1001", "1001", "1001", "0110"],
+	"P": ["110", "101", "110", "100", "100"], "R": ["110", "101", "110", "101", "101"], "S": ["011", "100", "010", "001", "110"],
+	"T": ["111", "010", "010", "010", "010"], "U": ["101", "101", "101", "101", "111"], "V": ["101", "101", "101", "101", "010"],
+	"W": ["10001", "10001", "10101", "11011", "10001"], "X": ["101", "101", "010", "101", "101"], "Y": ["101", "101", "010", "010", "010"],
+	"Z": ["111", "001", "010", "100", "111"], "0": ["111", "101", "101", "101", "111"], "1": ["01", "11", "01", "01", "01"],
+	"2": ["110", "001", "010", "100", "111"], "3": ["110", "001", "010", "001", "110"], "4": ["101", "101", "111", "001", "001"],
+	"5": ["111", "100", "110", "001", "110"], "6": ["011", "100", "111", "101", "111"], "7": ["111", "001", "010", "010", "010"],
+	"8": ["111", "101", "111", "101", "111"], "9": ["111", "101", "111", "001", "110"], "!": ["1", "1", "1", "0", "1"], ".": ["0", "0", "0", "0", "1"]}
+
+## Writes `text` into a picture in the SMALL letters, its middle at `middle` (texels), each texel `big` wide.
+static func write(image: Image, text: String, middle: Vector2i, ink: Color, big := 1) -> void:
+	var wide := -1
+	for c in text:
+		wide += 3 if c == " " else (SMALL[c][0] as String).length() + 1
+	var x := middle.x - wide * big / 2
+	for c in text:
+		if c == " ":
+			x += 3 * big
+			continue
+		var rows: Array = SMALL[c]
+		for row in 5:
+			for column in (rows[row] as String).length():
+				if rows[row][column] == "1":
+					image.fill_rect(Rect2i(x + column * big, middle.y + (row * 2 - 5) * big / 2, big, big), ink)
+		x += ((rows[0] as String).length() + 1) * big
+
+## A flat picture on a wall or a board: `size` across and up, its middle at `at`, facing z, turned by `spin` and leaning
+## back by `tilt`. world.gd's SPRITE_TEXELS texels to a metre look right. It shows from in front only.
+func picture(at: Vector3, size: Vector2, image: Image, spin := 0.0, tilt := 0.0) -> MeshInstance3D:
+	image.generate_mipmaps()
+	var made: StandardMaterial3D = w.material("plain").duplicate()
+	made.albedo_texture = ImageTexture.create_from_image(image)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.BACK)
+	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+		tool.set_uv(corner)
+		tool.add_vertex(Vector3((corner.x - 0.5) * size.x, (0.5 - corner.y) * size.y, 0))
+	return mesh(w.commit(tool), at, made, Basis(Vector3.UP, spin) * Basis(Vector3.RIGHT, -tilt))
+
+## A round spot lamp on a short yoke, looking along `aim`: a dark can, its lens lit at night.
+func spot_lamp(at: Vector3, aim: Vector3, body := Color("b9bdbb")) -> void:
+	var way := aim.normalized()
+	var turned_to := Basis(Quaternion(Vector3.UP, way))
+	bar(at + Vector3(0, 0.17, 0), at, 0.018, w.material("plain", Color("5d6365")))
+	cylinder(0.085, 0.13, at, w.material("plain", body), 10, 0.075, turned_to)
+	cylinder(0.075, 0.02, at + way * 0.07, w.glow(Color("fff0cf"), 0.12, 3.0), 10, -1.0, turned_to)
 
 ## A swan-neck lamp at `foot`, its bell hanging out along `out`: a black post on a stout foot with
 ## collars, the neck curling over, a bell-shaped shade with the lamp's pale dish under it, lit at night.
