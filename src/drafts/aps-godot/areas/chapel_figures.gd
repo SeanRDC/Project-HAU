@@ -50,13 +50,13 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3, tone: Co
 		normal = (d - a).cross(c - a)
 	normal = normal.normalized()
 	tool.set_color(tone)
-	if normal.dot(out) < 0.0:
-		tool.set_normal(-normal)
-		for p: Vector3 in [a, c, b, a, d, c]:
+	var back := normal.dot(out) < 0.0
+	tool.set_normal(-normal if back else normal)
+	if a != b and b != c: # (a corner given twice makes a triangle, not a quad)
+		for p: Vector3 in ([a, c, b] if back else [a, b, c]):
 			tool.add_vertex(p)
-	else:
-		tool.set_normal(normal)
-		for p: Vector3 in [a, b, c, a, c, d]:
+	if c != d and d != a:
+		for p: Vector3 in ([a, d, c] if back else [a, c, d]):
 			tool.add_vertex(p)
 
 ## A flat outline (x, y) facing z at `at`, seen from both sides when `thick` is given.
@@ -134,7 +134,8 @@ func limb(a: Vector3, b: Vector3, ra: float, rb: float, tone: Color, end := Colo
 		var p := u * cos(TAU * k / sides) + v * sin(TAU * k / sides)
 		var q := u * cos(TAU * (k + 1) / sides) + v * sin(TAU * (k + 1) / sides)
 		quad(a + p * ra, a + q * ra, b + q * rb, b + p * rb, p + q, tone)
-		quad(b, b + p * rb, b + q * rb, b, way, tone.darkened(0.45) if end.a == 0.0 else end)
+		if end != tone:
+			quad(b, b + p * rb, b + q * rb, b, way, tone.darkened(0.45) if end.a == 0.0 else end)
 
 func ball(at: Vector3, size: Vector3, tone: Callable, sides := 10, rows := 6, turn := Basis.IDENTITY) -> void:
 	for j in rows:
@@ -218,25 +219,25 @@ static func cloak(cloth: Color, thread: Color, edge: float) -> Callable:
 
 # --- The saints ---------------------------------------------------------------------------------------
 
-## A saint of LOOKS `tall` to the crown of the head, facing z at `foot` on a small gilt base.
-func saint(foot: Vector3, tall: float, who: String, base := true) -> void:
+## A saint of LOOKS `tall` to the crown of the head, facing z at `foot` on a small gilt base; in a `niche` without a back.
+func saint(foot: Vector3, tall: float, who: String, niche := true) -> void:
 	var look: Dictionary = LOOKS[who]
 	var at := Transform3D(Basis.IDENTITY, foot)
-	if base:
-		box(foot + Vector3(0, tall * 0.02, 0), Vector3(tall * 0.4, tall * 0.04, tall * 0.3), OLD_GILT)
-		box(foot + Vector3(0, tall * 0.05, 0), Vector3(tall * 0.36, tall * 0.025, tall * 0.27), GILT)
-		at.origin.y += tall * 0.06
-	var t := tall * (0.94 if base else 1.0)
+	box(foot + Vector3(0, tall * 0.02, 0), Vector3(tall * 0.4, tall * 0.04, tall * 0.3), OLD_GILT)
+	box(foot + Vector3(0, tall * 0.05, 0), Vector3(tall * 0.36, tall * 0.025, tall * 0.27), GILT)
+	at.origin.y += tall * 0.06
+	var t := tall * 0.94
 	var robe: Color = look["robe"]
 	var thread: Color = look["thread"]
 	var mantle: Color = look["mantle"]
 	var bell := 1.45 if look.has("bell") else 1.0
 	shell(at, [[0.0, 0.155 * t * bell, 0.12 * t, 0.0], [0.3 * t, 0.13 * t * (1.0 + (bell - 1.0) * 0.7), 0.1 * t, 0.0], [0.56 * t, 0.112 * t, 0.085 * t, 0.0], [0.7 * t, 0.135 * t, 0.085 * t, 0.0], [0.79 * t, 0.115 * t, 0.07 * t, 0.0], [0.835 * t, 0.045 * t, 0.045 * t, 0.0]],
-		habit(robe, look["panel"], thread), 28, 38, 9.0, 0.1)
+		habit(robe, look["panel"], thread), 12, 38 if tall > 0.9 else 20, 9.0, 0.1, -PI * 6.0 / 14.0, PI * 6.0 / 14.0) # (the mantle covers the rest)
 	var edge := 0.3
+	var round_to := 0.72 if niche else 1.0
 	for side: float in [-1.0, 1.0]:
 		shell(at.translated(Vector3(0, 0, -0.012 * t)), [[0.02 * t, 0.2 * t * bell, 0.13 * t, 0.0], [0.4 * t, 0.17 * t * (1.0 + (bell - 1.0) * 0.5), 0.12 * t, 0.0], [0.68 * t, 0.162 * t, 0.1 * t, 0.0], [0.79 * t, 0.135 * t, 0.085 * t, 0.0], [0.845 * t, 0.055 * t, 0.055 * t, 0.0]],
-			cloak(mantle, thread, edge), 11, 30, 10.0, 0.09, side * edge * PI, side * PI)
+			cloak(mantle, thread, edge), 7 if niche else 11, 30 if tall > 0.9 else 16, 10.0, 0.09, side * edge * PI, side * round_to * PI)
 	# What the head wears, and its sun.
 	var face := at.translated(Vector3(0, 0.915 * t, 0.012 * t))
 	var size := 0.155 * t
@@ -491,4 +492,4 @@ func posy(foot: Vector3, size: Vector2, tones: Array, seed_value: int, count := 
 		var p := Vector3(cos(a) * r * size.x, size.y * (0.45 + 0.55 * (1.0 - r * r) * random.randf_range(0.7, 1.0)) + sin(a) * 0.02, size.x * 0.3 + absf(sin(a)) * r * size.x * 0.5)
 		var tone: Color = tones[random.randi_range(0, tones.size() - 1)]
 		var petal := random.randf_range(0.024, 0.036)
-		ball(foot + p, Vector3(petal, petal, petal * 0.7), func(_a: float, up: float) -> Color: return tone if up < 0.3 else tone.lightened(0.18), 6, 4)
+		ball(foot + p, Vector3(petal, petal, petal * 0.7), func(_a: float, up: float) -> Color: return tone if up < 0.3 else tone.lightened(0.18), 5, 3)

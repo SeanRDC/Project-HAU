@@ -400,7 +400,7 @@ func _saints() -> void:
 		at.block(-0.19, 0.19, 0.08, 0.86, -0.19, 0.19, w.material("plain", Color("5a3b2a")))
 		at.block(-0.25, 0.25, 0.86, 0.93, -0.25, 0.25, w.material("plain", Color("6d4a34")))
 		var carver := Figures.new(at)
-		carver.saint(Vector3(0, 0.93, 0), 1.1, ["heart", "abbot", "carpenter", "maiden"][i])
+		carver.saint(Vector3(0, 0.93, 0), 1.1, ["heart", "abbot", "carpenter", "maiden"][i], false)
 		carver.done()
 
 # --- What only the view inside shows ------------------------------------------------------------
