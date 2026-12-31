@@ -1,5 +1,7 @@
 # Project Context
 
+**Graphics polish, step 8: the chapel, outside and in, 2026-12-31.** Rebuilt from Sean's photos and a measured drawing he approved first: `areas/chapel.gd` (outside), `chapel_inside.gd` and `chapel_altar.gd` (one can walk in now), `chapel_grounds.gd` (parking, both walks, lawns all the way round; it replaces `chapel_south.gd`). A view for each side; inside, a view up the aisle under a stage-set ceiling. What covers the student on the lawns fades. **On branch `polish-chapel`, not pushed, waiting for Sean's review.** See `sessions/2026-12-31-chapel.md`.
+
 **Graphics polish, step 7: the gymnasium, outside and in, 2026-12-31.** `areas/gym.gd` and `areas/gym_interior.gd` rebuilt from their photos to the campus standard; both are off `BEFORE_STANDARD`. The side entrance is a ramp. Inside, only the gym is drawn (camera layers: anything new that must show in there needs `GymInterior.LAYER`), framed up to the roof structure, the view melting over at the doors; a held key keeps its direction while the camera swings round. On `main` (Sean, 2026-12-31). The next area is Sean's to choose; PGN and MGN still have their old look. See `sessions/2026-12-31-gymnasium.md`.
 
 **Graphics polish, step 6: the Main Building's inside, 2026-12-31.** The lobby, arcade, courtyard, stage, theatre front, galleries and stairs of `areas/djdn.gd` rebuilt from their photos to the campus standard; `djdn` is off `BEFORE_STANDARD`. Four stairs now, two mirrored in the lobby and one either side of the stage, and six trees in the courtyard; the galleries joining the mezzanine to the upper corridor behind the lobby's stairs are a guess. The courtyard is as before the construction works. Rain stays out. On `main` (Sean, 2026-12-31). The gymnasium followed in step 7. See `sessions/2026-12-31-main-building-inside.md`.
@@ -175,7 +177,7 @@ dusk and night (`PRESETS` in `aps.gd`); windows and lamps light at dusk and dawn
 through the weather (clear, overcast, rain, thunderstorm with lightning and thunder, windy), which also changes on its own. Golden-hour shafts and dust. See
 `sessions/2026-10-21-atmosphere.md`.
 
-**Chapel parking from the road, 2026-10-21.** The lawn between the west road and the chapel's
+**Chapel parking from the road, 2026-10-21** (replaced by step 8, 2026-12-31)**.** The lawn between the west road and the chapel's
 oval parking is walkable (`Chapel.roadside`, z 42..78), so the parking can be reached from the
 road anywhere along it, not only by the drive. The planted island stays solid.
 
@@ -234,7 +236,7 @@ Every framing now follows the student across the screen, wide ones too, and wide
 are raised over the outdoor cuts so no empty band shows under SJH, MGN or the boulevard. See
 `sessions/2026-10-20-camera-right-drag.md`.
 
-**The chapel's south walk, 2026-10-20.** `areas/chapel_south.gd`: a black path with
+**The chapel's south walk, 2026-10-20** (replaced by step 8, 2026-12-31)**.** `areas/chapel_south.gd`: a black path with
 white kerbs from the plaza's south end along the chapel to the east road, dirt under
 thin trees and bamboo on the chapel side, a grass strip and the parked cars (now nosed
 in to it at a slant, and walkable through to the path) on the other, bollards on the
