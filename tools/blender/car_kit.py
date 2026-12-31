@@ -61,7 +61,7 @@ def smin(a, b, k):
 
 
 def step(a, b, x):
-    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    t = np.minimum(np.maximum((x - a) / (b - a), 0.0), 1.0)
     return t * t * (3 - 2 * t)
 
 
@@ -102,11 +102,12 @@ def hit(f, origin, way, far=1.6, steps=70):
     lo, hi = np.zeros(len(origin)), np.full(len(origin), far)
     open_ = np.ones(len(origin), bool)
     for t in np.linspace(0, far, steps)[1:]:
-        out = open_ & (f(origin + way * t) > 0)
-        hi[out], lo[out] = t, t - far / (steps - 1)
-        open_ &= ~out
-        if not open_.any():
+        left = np.flatnonzero(open_)  # (only the rays still inside)
+        if not len(left):
             break
+        out = left[f(origin[left] + way[left] * t) > 0]
+        hi[out], lo[out] = t, t - far / (steps - 1)
+        open_[out] = False
     for _ in range(18):
         mid = (lo + hi) / 2
         out = f(origin + way * mid[:, None]) > 0
@@ -329,6 +330,9 @@ class Car:
         out = np.stack([a[:, 1] + b[:, 1], -a[:, 0] - b[:, 0]], 1)
         out /= np.maximum((out ** 2).sum(1) / 2.0, 0.5)[:, None]  # (mitred at the corners)
         across = (0.0, 0.25, 0.5, 0.75, 1.0)
+        if callable(wide):  # (its own width at each point of the outline)
+            origin, way = view(*(line / scale).T)
+            wide = wide(hit(f, origin, np.broadcast_to(way, origin.shape)))[:, None]
         whole = np.concatenate([line + out * wide * t for t in across]) / scale
         origin, way = view(whole[:, 0], whole[:, 1])
         way = np.broadcast_to(way, origin.shape)
@@ -634,6 +638,8 @@ def tyre(car, s, y, z, radius, wide, rim, words=""):
         row = 0 if abs(out) > 0.36 * wide else 1 if abs(out) > 0.13 * wide else 2
         return np.where(((i + row) % 3 == 0) & (r > radius - 0.021), 0.007, 0.0)
     wall = [(rim, half - 0.035), (rim + 0.01, half - 0.013), (rim + 0.022, half - 0.006), (rim + 0.05, half - 0.001), (radius - 0.075, half), (radius - 0.05, half - 0.004), (radius - 0.02, half - 0.014), (radius - 0.004, half - 0.03)]
+    if radius - 0.075 < rim + 0.052:  # (a low wall: the same rings closer together)
+        wall[2:6] = [(rim + (radius - rim) * k, half - o) for k, o in ((0.17, 0.006), (0.38, 0.001), (0.55, 0.0), (0.74, 0.003))]
     tread = []
     for x in (0.25 * wide, 0.0, -0.25 * wide):
         tread += [(radius, x + 0.009), (radius - 0.01, x + 0.006), (radius - 0.01, x - 0.006), (radius, x - 0.009)]

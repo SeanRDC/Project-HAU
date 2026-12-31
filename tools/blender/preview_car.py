@@ -9,8 +9,9 @@ paint = args[args.index("--paint") + 1] if "--paint" in args else None
 names = [a for a in args[1:] if a not in ("--paint", paint, "--backs")]
 VIEWS = {"front34": (38, 16, 5.6, (0, 0.3, 0.8)), "rear34": (142, 16, 5.6, (0, -0.3, 0.8)), "side": (90, 3, 5.3, (0, 0, 0.9)), "left": (-90, 3, 5.3, (0, 0, 0.9)),
          "front": (0, 4, 2.7, (0, 0, 0.9)), "rear": (180, 4, 2.7, (0, 0, 0.9)), "top": (20, 60, 5.6, (0, 0, 0.8)),
-         "face": (24, 10, 1.9, (0.3, 2.2, 0.85)), "lamp": (150, 10, 1.9, (0.3, -2.2, 0.95)), "tail": (150, 12, 0.75, (0.55, -2.4, 1.13)), "nose": (30, 12, 0.9, (0.6, 2.3, 0.75)), "wheel": (80, 5, 1.4, (0.9, 1.45, 0.5)),
-         "tyre": (35, 12, 1.5, (0.8, 1.45, 0.5)), "mirror": (160, 15, 1.2, (0.9, 0.75, 1.2)), "under": (40, -25, 5.6, (0, 0, 0.6))}
+         "face": (24, 10, 1.9, (0.3, 2.2, 0.85)), "lamp": (150, 10, 1.9, (0.3, -2.2, 0.95)), "tail": (150, 12, 0.75, (0.55, -2.4, 1.13)), "nose": (30, 12, 0.9, (0.6, 2.3, 0.75)), "in": (15, 30, 2.0, (0, 0.6, 1.25)), "door": (75, 20, 2.0, (0.8, 0.0, 1.0)), "wheel": (80, 5, 1.4, (0.9, 1.45, 0.5)),
+         "arch": (110, 8, 1.3, (0.9, -1.35, 0.55)), "tyre": (35, 12, 1.5, (0.8, 1.45, 0.5)), "mirror": (160, 15, 1.2, (0.9, 0.75, 1.2)), "under": (40, -25, 5.6, (0, 0, 0.6))}
+FIRST = (2.196, 4.79, 1.814)  # (the Fortuner's size, for which the views are given: they fit themselves to the car)
 scene = bpy.context.scene
 scene.render.engine = "BLENDER_EEVEE"
 scene.eevee.taa_render_samples = 24
@@ -64,8 +65,11 @@ scene.collection.objects.link(cam)
 scene.camera = cam
 os.makedirs(args[0], exist_ok=True)
 deps = bpy.context.evaluated_depsgraph_get()
+size = max((o for o in scene.objects if o.type == "MESH" and o != floor), key=lambda o: o.dimensions.y).dimensions
+fit = Vector((size.x / FIRST[0], size.y / FIRST[1], size.z / FIRST[2]))
 for name in names or VIEWS:
     turn, up, wide, target = VIEWS[name]
+    wide, target = wide * fit.y, [t * k for t, k in zip(target, fit)]
     a, b = math.radians(turn), math.radians(up)
     away = Vector((math.sin(a) * math.cos(b), math.cos(a) * math.cos(b), math.sin(b)))
     cam.data.ortho_scale = wide
