@@ -1994,7 +1994,9 @@ func _collect_cutaways() -> void:
 	for group in [MiddleRoad.NORTH_GROUP, MiddleRoad.SOUTH_GROUP, StudentCenter.ROOF_GROUP, StudentCenter.FRONT_GROUP, CoveredCourt.ROOF_GROUP, SacredHeart.WALK_ROOF,
 			Pgn.GROUP] + Djdn.FADES + Epiphany.FADES + SideGate.FADES + StudentCenter.FADES + ChapelInside.FADES:
 		var items := []
-		var stack: Array[Node] = [scene.find_child(group, group.begins_with("Djdn") or group in Epiphany.FADES or group in SideGate.FADES or group in ChapelInside.FADES, false)]
+		var stack: Array[Node] = [scene.find_child(group, group.begins_with("Djdn") or group in Epiphany.FADES or group in SideGate.FADES, false)]
+		if group in ChapelInside.FADES: # (a wall's last bay lies in four places)
+			stack = scene.find_children(group, "Node3D", true, false)
 		while not stack.is_empty():
 			var node: Node = stack.pop_back()
 			if node is GeometryInstance3D:
@@ -2073,7 +2075,7 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 		elif cut["name"] in SideGate.FADES:
 			hidden = SideGate.roof_hidden(cut["name"], student.position.x, student.position.z, djdn_front > 0.5)
 		elif cut["name"] in ChapelInside.FADES:
-			hidden = ChapelInside.hidden(cut["name"], orbit)
+			hidden = ChapelInside.hidden(cut["name"], orbit, student.position.x - Chapel.ORIGIN.x if _indoors == "chapel" else -INF)
 		elif cut["name"] in Djdn.FADES:
 			hidden = Djdn.hidden(cut["name"], student.position.x, student.position.z, student.level())
 		else:
@@ -2384,7 +2386,27 @@ func _chapel_inside_checks(checks: Dictionary) -> void:
 								open = false
 	orbit = rest_turn
 	checks.chapel_openings_clear = open
+	# From halfway up the aisle on, however the view is turned, no side wall stands before a side altar; outside they are whole.
+	var altars_clear := true
+	for turn: float in [-ORBIT_MAX, -rest_turn, rest_turn, ORBIT_MAX]:
+		orbit = turn
+		for x: float in [12.5, 18.0, 22.5]:
+			stand.call(x, 0.0, ChapelInside.WIDTH)
+			var back := camera.global_basis.z
+			for across: float in [3.7, 5.04, 6.4]:
+				for side: float in [-1.0, 1.0]:
+					for up: float in [0.2, 1.0, 2.5, 4.0]: # (its plinth's outer corner may touch a pillar's top)
+						var from := Vector3(Chapel.ORIGIN.x + 31.45, Chapel.FLOOR + up, Chapel.ORIGIN.y + across * side)
+						for i in range(1, 80):
+							var at := from + back * i * 0.2
+							var q := Chapel.to_chapel(at.x, at.z)
+							var by := Chapel.by_wall(q)
+							var stands := _cut_alpha(Chapel.END_SOUTH if q.y > 0.0 else Chapel.END_NORTH) > 0.0
+							if at.y < Chapel.FLOOR + 4.82 and by.y > -0.5 and by.y < 0.3 and by.x > 0.0 and by.x < (Chapel.BAY * Chapel.BAYS + 0.1 if stands else ChapelInside.END_AT):
+								altars_clear = false
+	orbit = rest_turn
 	stand.call(-14.0, 0.0, 56.0)
+	checks.chapel_side_altars_clear = altars_clear and _cut_alpha(Chapel.END_SOUTH) == 1.0 and _cut_alpha(Chapel.END_NORTH) == 1.0
 
 ## The gym inside: built, entered by its doorways and side entrance, its storeys,
 ## stairs, bleacher rows, stage and backstage reachable, the cutaway and the hall view.

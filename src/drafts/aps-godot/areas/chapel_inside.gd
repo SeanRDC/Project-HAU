@@ -25,7 +25,12 @@ const WINDOW_LIGHT := "ChapelWindowLight"
 ## what stands high on that one hangs before the altar: those fade (hidden).
 const NORTH := "ChapelHighNorth"
 const SOUTH := "ChapelHighSouth"
-const FADES: Array[String] = [NORTH, SOUTH]
+## That wall's last bay (Chapel.END_NORTH, END_SOUTH) would hide the side altar behind it: from OPEN_FROM (x, halfway up the
+## aisle) it fades too, and only its foot is left on the floor.
+const FOOT_NORTH := "ChapelFootNorth"
+const FOOT_SOUTH := "ChapelFootSouth"
+const OPEN_FROM := 12.0
+const FADES: Array[String] = [NORTH, SOUTH, Chapel.END_NORTH, Chapel.END_SOUTH, FOOT_NORTH, FOOT_SOUTH]
 ## The camera's layers in here (aps.gd): LAYER for what the view inside shares with the one outside, LAYER_ONLY for
 ## what it alone shows.
 const LAYER := 8
@@ -42,6 +47,8 @@ const FRAME_FROM := -2.6
 const FRAME_FEET := 0.25
 ## and never less than this, though the floor ends before it.
 const FRAME_LEAST := 0.13
+## Along a side wall, where its last bay begins: past the pillars before it.
+const END_AT := Chapel.BAY * (Chapel.BAYS - 1) + 0.62
 ## In a side room everything before this line (x, on its floor) is cut away: the hall's own side wall would stand in front.
 const ROOM_CUT := 24.4
 
@@ -126,9 +133,14 @@ static func room_for(x: float, z: float, orbit: float) -> float:
 	var from := 5.35 - maxf(0.0, tan(orbit * signf(p.y)) * (p.x - 23.7))
 	return smoothstep(from, from + 0.4, absf(p.y))
 
-## Whether the view, turned `orbit` from straight up the aisle, sees that side's wall edge on.
-static func hidden(group: String, orbit: float) -> bool:
-	return orbit > 0.0 if group == SOUTH else orbit <= 0.0
+## Whether that part of a side wall is left out: the view, turned `orbit` from straight up the aisle, sees that wall edge on,
+## the student at `x` along the hall (-INF outside it, where the walls stand whole).
+static func hidden(group: String, orbit: float, x: float) -> bool:
+	var edge_on := orbit > 0.0 if group in [SOUTH, Chapel.END_SOUTH, FOOT_SOUTH] else orbit <= 0.0
+	if group == NORTH or group == SOUTH:
+		return edge_on
+	var open := edge_on and x > OPEN_FROM
+	return not open if group == FOOT_NORTH or group == FOOT_SOUTH else open
 
 # --- Building it ------------------------------------------------------------------------------
 
@@ -150,15 +162,20 @@ func build(world: RefCounted) -> void:
 		_floor()
 		_pews()
 		for side: float in [-1.0, 1.0]:
-			_side(side)
+			_side(side, 0, Chapel.BAYS - 1)
+			kit.grouped(Chapel.END_SOUTH if side > 0.0 else Chapel.END_NORTH, func() -> void:
+				_side(side, Chapel.BAYS - 1, Chapel.BAYS)
+				_television(side))
 		Altar.new().build(kit, ALTAR_CROWN, SPRING - 0.05, STAR["far"])
 		_saints()
 		kit.grouped(ONLY, func() -> void:
 			_threshold()
 			_sheen()
 			for side: float in [-1.0, 1.0]:
-				_daylight(side)
+				_daylight(side, 1.6, END_AT)
 				_room(side)
+				kit.grouped(Chapel.END_SOUTH if side > 0.0 else Chapel.END_NORTH, func() -> void: _daylight(side, END_AT, Chapel.BAY * Chapel.BAYS - 0.9))
+				kit.grouped(FOOT_SOUTH if side > 0.0 else FOOT_NORTH, func() -> void: _foot(side))
 			_stars()
 			_medallion()
 			for side: float in [-1.0, 1.0]:
@@ -293,23 +310,24 @@ func _pews() -> void:
 	small.done()
 
 ## A side wall's inner face: the pierced frieze between mouldings on the beam, a white air conditioner under it in every
-## bay, on the pillars a small gilt angel and a black loudspeaker; the television at the end.
-func _side(side: float) -> void:
+## bay, on the pillars a small gilt angel and a black loudspeaker. Its bays `first` to before `last`.
+func _side(side: float, first: int, last: int) -> void:
 	var here := _facing(kit, side)
 	var small := Figures.new(here)
-	var length := Chapel.BAY * Chapel.BAYS
+	var from := END_AT if first else 0.5
+	var to := Chapel.BAY * Chapel.BAYS + 0.1 if last == Chapel.BAYS else END_AT
 	var span := func(a: float, b: float, y0: float, y1: float, z0: float, z1: float, made: Material) -> void:
 		here.block(side * a, side * b, y0, y1, z0, z1, made)
-	span.call(0.5, length + 0.1, 3.6, 3.68, -0.4, -0.3, trim)
-	span.call(0.5, length + 0.1, 3.68, 3.76, -0.36, -0.3, trim)
-	span.call(0.5, length + 0.1, 4.5, 4.58, -0.38, -0.3, trim)
-	span.call(0.5, length + 0.1, 4.58, 4.7, -0.46, -0.3, trim)
-	span.call(0.5, length + 0.1, 4.7, 4.82, -0.56, -0.3, trim)
+	span.call(from, to, 3.6, 3.68, -0.4, -0.3, trim)
+	span.call(from, to, 3.68, 3.76, -0.36, -0.3, trim)
+	span.call(from, to, 4.5, 4.58, -0.38, -0.3, trim)
+	span.call(from, to, 4.58, 4.7, -0.46, -0.3, trim)
+	span.call(from, to, 4.7, 4.82, -0.56, -0.3, trim)
 	var body: Material = w.material("plain", Color("f1f3f1"))
 	var frieze := SurfaceTool.new()
 	frieze.begin(Mesh.PRIMITIVE_TRIANGLES)
 	frieze.set_normal(Vector3.FORWARD)
-	for k in Chapel.BAYS:
+	for k in range(first, last):
 		var a := k * Chapel.BAY + 0.62
 		var b := (k + 1) * Chapel.BAY - 0.62
 		var corners: Array[Vector2] = [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]
@@ -347,7 +365,9 @@ func _side(side: float) -> void:
 	var paper: StandardMaterial3D = w.material("plain").duplicate()
 	paper.albedo_texture = _frieze()
 	here.mesh(w.commit(frieze), Vector3.ZERO, paper).name = "ChapelFrieze"
-	# The television: the slide shown at mass.
+
+## The television on its arm: the slide shown at mass.
+func _television(side: float) -> void:
 	kit.block(TV[0], TV[0] + 0.05, TV[3], TV[4], side * TV[1], side * TV[2], dark)
 	var screen := Image.create(40, 24, true, Image.FORMAT_RGBA8)
 	for y in 24:
@@ -556,14 +576,20 @@ func _threshold() -> void:
 		lines._cross(Vector3(side * 11.45, 2.6, 0.03), 0.62)
 		lines.done()
 
-## The daylight outside a side's glass: pale sky over the lawn's green.
-func _daylight(side: float) -> void:
+## What is left of a side wall's last bay where it is cut away: its foot, open at the door.
+func _foot(side: float) -> void:
+	var here := _facing(kit, side)
+	var door := Chapel.side_door(Chapel.BAYS - 1)
+	for part: Array in [[END_AT, door.x], [door.y, Chapel.BAY * Chapel.BAYS + 0.1]]:
+		here.block(side * part[0], side * part[1], 0.0, 0.24, -0.3, 0.0, trim)
+
+## The daylight outside a side's glass, from a to b along it: pale sky over the lawn's green.
+func _daylight(side: float, a: float, b: float) -> void:
 	var here := _facing(kit, side)
 	var sky := _shining(Color("2f3d46"), Color("eaf3f1"), 0.92, 0.03)
 	var green := _shining(Color("252b22"), Color("b4c39a"), 0.6, 0.02)
-	var length := Chapel.BAY * Chapel.BAYS
 	for band: Array in [[1.0, 3.7, sky], [-0.1, 1.0, green]]: # (nothing of them shows from behind)
-		here.surface(1, 1, func(u: float, v: float) -> Vector3: return Vector3(side * lerpf(1.6, length - 0.9, u), lerpf(band[0], band[1], v), 0.35), Vector3.FORWARD, band[2])
+		here.surface(1, 1, func(u: float, v: float) -> Vector3: return Vector3(side * lerpf(a, b, u), lerpf(band[0], band[1], v), 0.35), Vector3.FORWARD, band[2])
 
 ## What stands on a side wall where the vault is cut away: over every bay a yellow window in its pointed arch, pale plaster
 ## round it and a gold rib within, leaded in squares; between them the feet of the vault's ribs, cut off flat.

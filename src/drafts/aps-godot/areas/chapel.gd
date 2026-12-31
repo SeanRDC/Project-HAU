@@ -93,6 +93,10 @@ const SIDES := "ChapelSides"
 const DOORS := "ChapelDoors"
 const FRONT_LEAVES := "ChapelFrontLeaves"
 const SIDE_LEAVES := "ChapelSideLeaves"
+## Each side wall's last bay, in SIDES, among the SIDE_LEAVES and in chapel_inside.gd: seen edge on from inside it would hide
+## a side altar, so all that is in a group of this name fades there.
+const END_NORTH := "ChapelEndNorth"
+const END_SOUTH := "ChapelEndSouth"
 
 # --- Its shape --------------------------------------------------------------------------------
 
@@ -331,7 +335,8 @@ func build(world: RefCounted) -> void:
 			kit.stains(marks))
 		kit.grouped(SIDES, func() -> void:
 			for side: float in [-1.0, 1.0]:
-				_side(side))
+				_side(side, 0, BAYS - 1)
+				kit.grouped(END_SOUTH if side > 0.0 else END_NORTH, func() -> void: _side(side, BAYS - 1, BAYS)))
 		kit.grouped(DOORS, _doors))
 
 ## A frame along a side wall: x along it, z out of it.
@@ -757,15 +762,16 @@ func _roof() -> void:
 		var c := v * 2.0 - 1.0
 		return Vector3(BACK, lerpf(shell.call(n, c), rims[n] - ROOF_THICK, u), edge[n].y * c), Vector3.RIGHT, trim)
 
-## A side wall's storey of glass: four bays between paired pilasters, a beam over them.
-func _side(side: float) -> void:
+## A side wall's storey of glass, its bays `first` to before `last` of four, between paired pilasters, a beam over them.
+func _side(side: float, first: int, last: int) -> void:
 	var here := _facing(side)
 	var joint: Material = w.material("plain", Color("dfe9e4"))
-	var length := BAY * BAYS
+	var from := first * BAY + (0.62 if first else 0.6)
+	var to := last * BAY + (0.1 if last == BAYS else 0.62)
 	var span := func(a: float, b: float, y0: float, y1: float, z0: float, z1: float, made: Material) -> void:
 		here.block(side * a, side * b, y0, y1, z0, z1, made)
 	var panes := []
-	for k in BAYS:
+	for k in range(first, last):
 		var a := k * BAY + (0.62 if k else 0.75)
 		var b := (k + 1) * BAY - 0.62
 		var door := side_door(k)
@@ -781,8 +787,8 @@ func _side(side: float) -> void:
 		span.call(a, b, -0.01, 0.03, -0.15, -0.09, steel)
 		span.call(a - 0.02, b + 0.02, GLASS_TOP - 0.09, GLASS_TOP, -0.17, -0.07, trim)
 		_pair(here, side, (k + 1) * BAY, k == BAYS - 1)
-	here.panes(panes, here.clear_glass(), here.clear_glass(Color("f3f8f7"), 0.2), 21 + int(side))
-	_beam(here, minf(side * 0.6, side * (length + 0.1)), maxf(side * 0.6, side * (length + 0.1)), 0.06, -0.3)
+	here.panes(panes, here.clear_glass(), here.clear_glass(Color("f3f8f7"), 0.2), 21 + int(side) + first)
+	_beam(here, minf(side * from, side * to), maxf(side * from, side * to), 0.06, -0.3)
 
 ## What a side's glass gives back by day: the trees before it and the sky between them, drawn faintly, a bay at a time.
 func _mirrored_trees(side: float) -> void:
@@ -1152,13 +1158,16 @@ func _doors() -> void:
 	kit.grouped(SIDE_LEAVES, func() -> void:
 		for side: float in [-1.0, 1.0]:
 			var here := _facing(side)
-			for k in BAYS:
+			var pair := func(k: int) -> void:
 				var door := side_door(k)
 				var half := (door.y - door.x) / 2.0 - 0.012
 				for end: float in [-1.0, 1.0]:
 					var hinge := here.frame * Vector3(side * (door.x if end < 0.0 else door.y), 0.0, -0.12)
 					var along := here.frame.basis * Vector3(-end * side, 0, 0)
-					_leaf(hinge, half, SIDE_DOOR_TOP - 0.02, atan2(-along.z, along.x), -end * side))
+					_leaf(hinge, half, SIDE_DOOR_TOP - 0.02, atan2(-along.z, along.x), -end * side)
+			for k in BAYS - 1:
+				pair.call(k)
+			kit.grouped(END_SOUTH if side > 0.0 else END_NORTH, pair.bind(BAYS - 1)))
 
 ## One leaf from its hinge along its own x: the frameless pane, steel shoes at its corners, a lock at its foot, a long pull
 ## either side of it. A front one carries its piece of the mirrored building (from `mirror_z` on).

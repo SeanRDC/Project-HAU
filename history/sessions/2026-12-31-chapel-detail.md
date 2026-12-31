@@ -30,6 +30,8 @@ Then, on seeing that: "why is the inside of the chapel only 2 dimensional? it do
   The roof, vault and front are cut away. The yellow windows stand on the side walls (the wall seen edge on drops its own, with its
   lamps), the back half of the starred vault over the altar. A light from the high windows casts shadows and follows the hour. The
   hall's wall is cut away as soon as it would cover the student going into a side room.
+- **The last bay of the side wall seen edge on fades** from halfway up the aisle: it hid part of a side altar (Sean, from
+  screenshots: "Yes do thise fixes"). Its glass, doors, beam, television and daylight are one group a side.
 - Kit: `stains` (with a shader), `picture`, `SMALL` letters, `spot_lamp`, a richer `picnic_shed`. World: `by_day`, texture
   `gilded`, `slates` redrawn.
 
@@ -44,8 +46,8 @@ Then, on seeing that: "why is the inside of the chapel only 2 dimensional? it do
 
 ## Checked
 
-- All 210 headless checks true (three new: the altar framed from the platform's foot, the windows swapping sides, no wall before the
-  student in the side rooms' openings), `npm run check` and `npm run build` pass, on the last state.
+- All 211 headless checks true (four new: the altar framed from the platform's foot, the windows swapping sides, no wall before the
+  student in the side rooms' openings, none before the side altars), `npm run check` and `npm run build` pass, on the last state.
 - Before and after pictures from the same spots, inside and out, by day, dusk and night (`builds/aps-godot-review/tools/`, not in
   git).
 - Milliseconds a frame on this PC, before this pass (`678cd73`) and after it. At 16:30 the two versions ran in turn (two rounds, their

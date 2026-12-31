@@ -1375,7 +1375,8 @@ Build an interior the same way:
   pitch) so that its underside shows. All that is in `ChapelOnlyInside`, which only this view draws; what stands at its true
   height (`ChapelInside`) is drawn from outside too, through the clear glass, and in the free cam.
   **The wall seen edge on loses its windows and lamps** (`ChapelInside.FADES`, `hidden`): they would hang before the altar. Q and E
-  past the middle swap the two sides.
+  past the middle swap the two sides. From halfway up the aisle (`OPEN_FROM`) that wall's last bay goes too (`Chapel.END_NORTH`,
+  `END_SOUTH`), down to its foot, so that both side altars stand whole.
   **One light casts the shadows** (`ChapelWindowLight`, `by_hour`), slanting in from the high windows on the north side; the sun
   itself does not reach in there.
   In a side room (`nave_room`) the hall before it is cut away through the foot of its last pillar (`ROOM_CUT`), never through the
