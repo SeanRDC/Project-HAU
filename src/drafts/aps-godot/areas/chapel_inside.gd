@@ -16,6 +16,7 @@ extends RefCounted
 const Kit := preload("res://campus_kit.gd")
 const Chapel := preload("res://areas/chapel.gd")
 const Altar := preload("res://areas/chapel_altar.gd")
+const Figures := preload("res://areas/chapel_figures.gd")
 
 const GROUP := "ChapelInside"
 const ONLY := "ChapelOnlyInside"
@@ -247,29 +248,17 @@ func _side(side: float) -> void:
 		var c := (k + 1) * Chapel.BAY + (-0.31 if k == Chapel.BAYS - 1 else 0.0)
 		span.call(c - 0.09, c + 0.09, 1.95, 2.24, -0.5, -0.36, dark)
 		var angel := here.frame * Vector3(side * c, 2.86, -0.4)
-		_gilt_angel(Kit.new(w, here.turn + PI, angel))
+		var carver := Figures.new(Kit.new(w, here.turn + PI, angel))
+		carver.gilt_angel(Vector3.ZERO, 0.52)
+		carver.done()
 	var screen := _shining(Color("1c2740"), Color("3f78d8"), 0.7, 0.8)
 	kit.block(TV[0], TV[0] + 0.05, TV[3], TV[4], side * TV[1], side * TV[2], dark)
 	kit.block(TV[0] - 0.008, TV[0], TV[3] + 0.03, TV[4] - 0.03, side * (TV[1] + 0.03), side * (TV[2] - 0.03), screen)
 	kit.block(TV[0] - 0.012, TV[0] - 0.008, TV[3] + 0.03, TV[3] + 0.2, side * (TV[1] + 0.03), side * (TV[2] - 0.03), _shining(Color("3a5a86"), Color("bcd6f4"), 0.6, 0.7))
 	kit.bar(Vector3(TV[0] + 0.05, (TV[3] + TV[4]) / 2.0, side * (TV[2] - 0.3)), Vector3(23.65, (TV[3] + TV[4]) / 2.0, side * 6.7), 0.03, dark)
 
-## A small gilt angel on a wall: robe, head, two wings.
-func _gilt_angel(at: Kit) -> void:
-	at.form(Vector3.ZERO, [[0.0, 0.07, 0.04, 0.0], [0.16, 0.05, 0.04, 0.0], [0.32, 0.075, 0.045, 0.0], [0.38, 0.03, 0.03, 0.0]], gold, 0.0, 8)
-	var head := SphereMesh.new()
-	head.radius = 0.045
-	head.height = 0.09
-	head.radial_segments = 8
-	head.rings = 4
-	at.mesh(head, Vector3(0, 0.43, 0.01), gold)
-	for way: float in [-1.0, 1.0]:
-		at.prism(PackedVector2Array([Vector2(way * 0.03, 0.2), Vector2(way * 0.2, 0.36), Vector2(way * 0.17, 0.5), Vector2(way * 0.04, 0.34)]), 0.02, Vector3(0, 0, -0.03), gold)
-
 ## Saints as tall as a child on wooden stands before the pillars, turned to the pews and the doors.
 func _saints() -> void:
-	var looks := [[Color("efe6d6"), Color("a8322c"), Color("d9b65a"), "book", false], [Color("e9dcc0"), Color("8a6a42"), Color("c9a24a"), "cross", false],
-		[Color("eae3d2"), Color("7d5a38"), Color("b98a3c"), "child", false], [Color("f1ece0"), Color("3c5f9c"), Color("e0d3ae"), "cross", true]]
 	for i in SAINTS.size():
 		var side: float = SAINTS[i][1]
 		var p := Chapel.beside(SAINTS[i][0], -0.95, side)
@@ -277,9 +266,9 @@ func _saints() -> void:
 		at.block(-0.24, 0.24, 0.0, 0.08, -0.24, 0.24, dark)
 		at.block(-0.19, 0.19, 0.08, 0.86, -0.19, 0.19, w.material("plain", Color("5a3b2a")))
 		at.block(-0.25, 0.25, 0.86, 0.93, -0.25, 0.25, w.material("plain", Color("6d4a34")))
-		var carver := Altar.new()
-		carver.prepare(kit, at)
-		carver.saint(Vector3(0, 0.93, 0), 1.05, looks[i][0], looks[i][1], looks[i][2], looks[i][3], looks[i][4])
+		var carver := Figures.new(at)
+		carver.saint(Vector3(0, 0.93, 0), 1.1, ["heart", "abbot", "carpenter", "maiden"][i])
+		carver.done()
 
 # --- What only the view inside shows ------------------------------------------------------------
 
@@ -345,13 +334,13 @@ func _room(side: float) -> void:
 					kit.block(x + leg[0] - 0.015, x + leg[0] + 0.015, 0.0, leg[2], side * (z + leg[1] - 0.015), side * (z + leg[1] + 0.015), frame)
 			x -= 0.58
 	if side > 0.0:
-		var carver := Altar.new()
 		var stand := Kit.new(w, -PI / 2.0, kit.frame * Vector3(ANGEL.x, 0.0, ANGEL.y))
 		stand.block(-0.42, 0.42, 0.0, 0.08, -0.3, 0.3, dark)
 		stand.block(-0.36, 0.36, 0.08, 0.72, -0.25, 0.25, w.material("plain", Color("6b4530")))
 		stand.block(-0.44, 0.44, 0.72, 0.8, -0.32, 0.32, w.material("plain", Color("85583c")))
-		carver.prepare(kit, stand)
+		var carver := Figures.new(stand)
 		carver.guardian(Vector3(0, 0.8, 0))
+		carver.done()
 
 ## The terrace's edge before the glass, where the hall is cut open towards the camera, and its two corner piers.
 func _threshold() -> void:
