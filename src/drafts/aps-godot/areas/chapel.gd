@@ -304,6 +304,7 @@ var under: Material
 var steel: Material
 var bright: Material
 var mirrored: StandardMaterial3D ## the glass front's reflection (_mirrored_hall)
+var greenery: StandardMaterial3D ## the side glass's (_mirrored_trees)
 var marks := [] ## the rain's marks, laid all together at the end (campus_kit.gd stains)
 var leaves := 0
 
@@ -333,8 +334,34 @@ func build(world: RefCounted) -> void:
 				_side(side))
 		kit.grouped(DOORS, _doors))
 
+## A frame along a side wall: x along it, z out of it.
 func _facing(side: float) -> Kit:
 	return Kit.new(w, TILT if side > 0.0 else PI - TILT, kit.frame * Vector3(SIDE.x, 0.0, side * SIDE.y))
+
+## One of the rain's marks (campus_kit.gd stains), its line given in the frame of `here`.
+func _mark(here: Kit, line: Array, down: Vector3, strength: float, kind: int, reach := -1.0) -> void:
+	var to := kit.frame.affine_inverse() * here.frame
+	var there := PackedVector3Array()
+	for p: Vector3 in line:
+		there.append(to * p)
+	marks.append([there, to.basis * down, strength, kind, reach if reach > 0.0 else down.length()])
+
+## The wall between two bays: a pair of half-round pilasters on one foot, their brackets, the pointed relief between.
+## `alone`: only the first of the two, where the wing's wall begins.
+func _pair(here: Kit, side: float, c: float, alone: bool) -> void:
+	var a := minf(side * (c - 0.62), side * (c + (0.12 if alone else 0.62)))
+	var b := maxf(side * (c - 0.62), side * (c + (0.12 if alone else 0.62)))
+	here.block(a, b, 0.0, GLASS_TOP, -0.3, 0.02, white)
+	_foot(here, a + 0.12, b - 0.12, -0.3, 0.2)
+	for y: Array in [[GLASS_TOP - 0.34, GLASS_TOP - 0.28, 0.03], [GLASS_TOP - 0.2, GLASS_TOP - 0.1, 0.06], [GLASS_TOP - 0.1, GLASS_TOP, 0.1]]: # its head on the hall's side
+		here.block(a + 0.1 - y[2], b - 0.1 + y[2], y[0], y[1], -0.3 - y[2], -0.2, trim)
+	here.block(a, b, GLASS_TOP + 0.02, GLASS_TOP + 0.09, 0.0, 0.07, trim)
+	for by: float in ([-0.33] if alone else [-0.33, 0.33]):
+		_order(here, side * (c + by), 0.03 + 0.09)
+	if not alone:
+		_peak(here, side * c, 0.115)
+		for by: float in [-0.12, 0.09]: # the sunk strip between them
+			here.block(side * c + by, side * c + by + 0.03, 0.44, GLASS_TOP - 0.03, 0.02, 0.045, trim)
 
 static func _at(p: Vector2, y: float) -> Vector3:
 	return Vector3(p.x, y, p.y)
@@ -345,8 +372,8 @@ func _base() -> void:
 	var face: Material = w.material("concrete", Color("d8d5cb"))
 	kit.slab(floor_outline(), LAWN - 0.15, 0.0, tiles, face)
 	var tread: Material = w.worn("washed", Color("d8bd9b"))
-	var nose: Material = w.material("washed", Color("d59a66"))
-	var riser: Material = w.material("washed", Color("6d543e"))
+	var nose: Material = w.material("washed", Color("c99a6c"))
+	var riser: Material = w.material("washed", Color("78604a"))
 	var gap: Material = w.material("plain", Color("6a4c33"))
 	# A course of darker slabs along the floor's edge, before the first step.
 	kit.surface(28, 1, func(u: float, v: float) -> Vector3:
@@ -390,14 +417,6 @@ func _base() -> void:
 		kit.sweep(line, 0.35, 1.45, clad)
 		kit.sweep(top, 0.42, 0.07, coping)
 		marks.append([PackedVector3Array(Array(top).map(func(p: Vector3) -> Vector3: return p + Vector3(-0.2, 0.0, 0))), Vector3(0.4, 0, 0), 0.6, Kit.Stain.BLOTCHES])
-
-## A pillar with mouldings, standing on y 0 in a frame: from x0 to x1 and z0 to z1 its shaft, up to `top`; a sunk
-## panel up its two seen faces (z1, and x1 with `side_too`).
-func _pillar(here: Kit, x0: float, x1: float, z0: float, z1: float, top: float, back := true) -> void:
-	var behind := func(out: float) -> float: return z0 - out if back else z0
-	for row: Array in [[0.0, 0.3, 0.1], [0.3, 0.37, 0.07], [0.37, 0.43, 0.035], [top - 0.34, top - 0.28, 0.035], [top - 0.2, top - 0.1, 0.06], [top - 0.1, top, 0.1]]:
-		here.block(x0 - row[2], x1 + row[2], row[0], row[1], behind.call(row[2]), z1 + row[2], white if row[2] < 0.1 else trim)
-	here.block(x0, x1, 0.43, top - 0.2, z0, z1, white)
 
 ## A half-round pilaster with its middle at (x, z), as the front's corners and the sides have them: a neck and a square
 ## slab where the glass ends, over that a bracket that spreads to the cornice.
@@ -738,7 +757,7 @@ func _roof() -> void:
 		var c := v * 2.0 - 1.0
 		return Vector3(BACK, lerpf(shell.call(n, c), rims[n] - ROOF_THICK, u), edge[n].y * c), Vector3.RIGHT, trim)
 
-## A side wall's storey of glass: four bays between double pillars, a beam over them.
+## A side wall's storey of glass: four bays between paired pilasters, a beam over them.
 func _side(side: float) -> void:
 	var here := _facing(side)
 	var joint: Material = w.material("plain", Color("dfe9e4"))
@@ -749,35 +768,69 @@ func _side(side: float) -> void:
 	for k in BAYS:
 		var a := k * BAY + (0.62 if k else 0.75)
 		var b := (k + 1) * BAY - 0.62
-		var c := (k + 1) * BAY
 		var door := side_door(k)
 		# The bay's glass: a pane either side of the doors, one over them.
 		for part: Array in [[a, door.x, 0.02, GLASS_TOP], [door.y, b, 0.02, GLASS_TOP], [door.x, door.y, SIDE_DOOR_TOP + 0.08, GLASS_TOP]]:
 			panes.append([Vector3(side * part[0], part[2], -0.12), Vector3(side * part[1], part[2], -0.12), Vector3(side * part[1], part[3], -0.12), Vector3(side * part[0], part[3], -0.12)])
 		for x: float in [door.x, door.y]:
-			span.call(x - 0.03, x + 0.03, 0.0, GLASS_TOP, -0.17, -0.07, joint)
-		span.call(door.x, door.y, SIDE_DOOR_TOP, SIDE_DOOR_TOP + 0.08, -0.17, -0.07, steel)
+			span.call(x - 0.025, x + 0.025, 0.0, GLASS_TOP, -0.16, -0.08, joint)
+			span.call(x - 0.012, x + 0.012, 0.0, GLASS_TOP, -0.36, -0.16, joint)
+		span.call(door.x, door.y, SIDE_DOOR_TOP + 0.01, SIDE_DOOR_TOP + 0.06, -0.15, -0.09, steel)
+		for x: float in [door.x + 0.12, door.y - 0.12]:
+			span.call(x - 0.1, x + 0.1, SIDE_DOOR_TOP - 0.06, SIDE_DOOR_TOP + 0.13, -0.175, -0.065, bright)
 		span.call(a, b, -0.01, 0.03, -0.15, -0.09, steel)
-		# The pillars between two bays, in pairs.
-		for by: float in [-0.31, 0.31]:
-			if k == BAYS - 1 and by > 0.0:
-				continue
-			_pillar(here, side * (c + by) - 0.2, side * (c + by) + 0.2, -0.3, 0.26, GLASS_TOP - 0.02)
-			span.call(c + by - 0.24, c + by + 0.24, GLASS_TOP + 0.2, BEAM_TOP - 0.2, -0.2, 0.3, white)
-			span.call(c + by - 0.3, c + by + 0.3, BEAM_TOP - 0.34, BEAM_TOP - 0.2, -0.2, 0.36, trim)
+		span.call(a - 0.02, b + 0.02, GLASS_TOP - 0.09, GLASS_TOP, -0.17, -0.07, trim)
+		_pair(here, side, (k + 1) * BAY, k == BAYS - 1)
 	here.panes(panes, here.clear_glass(), here.clear_glass(Color("f3f8f7"), 0.2), 21 + int(side))
-	span.call(0.6, length + 0.1, GLASS_TOP - 0.02, BEAM_TOP - 0.2, -0.3, 0.14, white)
-	span.call(0.6, length + 0.1, GLASS_TOP - 0.02, GLASS_TOP + 0.1, -0.3, 0.24, trim)
-	span.call(0.6, length + 0.1, GLASS_TOP + 0.1, GLASS_TOP + 0.2, -0.3, 0.19, trim)
-	span.call(0.6, length + 0.1, BEAM_TOP - 0.2, BEAM_TOP - 0.08, -0.3, 0.28, trim)
-	span.call(0.6, length + 0.1, BEAM_TOP - 0.08, BEAM_TOP, -0.3, 0.38, trim)
+	_beam(here, minf(side * 0.6, side * (length + 0.1)), maxf(side * 0.6, side * (length + 0.1)), 0.06, -0.3)
 
-## The white wall over a side's beam, a bay at a time, a gold panel in a pointed arch in each.
+## What a side's glass gives back by day: the trees before it and the sky between them, drawn faintly, a bay at a time.
+func _mirrored_trees(side: float) -> void:
+	if greenery == null:
+		var random := RandomNumberGenerator.new()
+		random.seed = 90377
+		var image := Image.create(256, 160, false, Image.FORMAT_RGBA8)
+		image.fill(Color(0.55, 0.74, 0.84, 0.17))
+		for i in 9: # stems
+			var x := random.randi_range(0, 250)
+			for y in range(40, 160):
+				image.fill_rect(Rect2i(x + roundi(3.0 * sin(y * 0.05 + i)), y, random.randi_range(2, 5) if i % 3 else 2, 1), Color(0.12, 0.13, 0.1, 0.34))
+		for i in 700: # leaves, in clouds
+			var cloud := Vector2((i % 7) * 40.0 + 10.0, 52.0 + 26.0 * sin((i % 7) * 2.1))
+			var p := cloud + Vector2(random.randfn(0.0, 20.0), random.randfn(0.0, 17.0))
+			var tone: Color = [Color(0.16, 0.3, 0.12, 0.25), Color(0.28, 0.45, 0.17, 0.24), Color(0.5, 0.66, 0.26, 0.2)][i % 3]
+			image.fill_rect(Rect2i(posmod(roundi(p.x), 252), clampi(roundi(p.y), 0, 156), random.randi_range(2, 5), random.randi_range(1, 4)), tone)
+		image.fill_rect(Rect2i(0, 139, 256, 21), Color(0.3, 0.36, 0.17, 0.28)) # the lawn
+		image.generate_mipmaps()
+		greenery = w.material("plain").duplicate()
+		greenery.albedo_texture = ImageTexture.create_from_image(image)
+		greenery.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var here := _facing(side)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.BACK)
+	for k in BAYS:
+		var door := side_door(k)
+		for part: Array in [[k * BAY + (0.62 if k else 0.75), door.x, 0.03], [door.y, (k + 1) * BAY - 0.62, 0.03], [door.x, door.y, SIDE_DOOR_TOP + 0.08]]:
+			var a := minf(side * part[0], side * part[1])
+			var b := maxf(side * part[0], side * part[1])
+			for corner: Vector2 in [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(0, 0)]:
+				var at := Vector3(lerpf(a, b, corner.x), lerpf(part[2], GLASS_TOP - 0.09, corner.y), -0.1)
+				tool.set_uv(Vector2(at.x / 5.5 + k * 0.23, 1.0 - at.y / 3.45))
+				tool.add_vertex(at)
+	var picture := here.mesh(w.commit(tool), Vector3.ZERO, greenery)
+	picture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.by_day.append(picture)
+
+## The white wall over a side's beam, a bay at a time, in each a panel gilt long ago in a pointed arch: two mouldings round
+## it one in the other, two pale mullions over it.
 func _upper_side(side: float) -> void:
 	var here := _facing(side)
-	var gold: Material = w.material("stucco", Color("f0bc55"))
-	var gilt: Material = w.material("plain", Color("e9e2cf"))
+	var gold: Material = w.material("gilded", Color("ffffff"))
+	var gilt: Material = w.material("plain", Color("f0eadb"))
+	var shade: Material = w.material("plain", Color("b6b5aa"))
 	var tops := [9.45, 9.4, 9.6, 10.0, 10.8]
+	_mirrored_trees(side)
 	for k in BAYS:
 		var a := k * BAY if k else 0.6
 		var b := (k + 1) * BAY + (0.1 if k == BAYS - 1 else 0.0)
@@ -787,13 +840,14 @@ func _upper_side(side: float) -> void:
 		shape.append_array(arch)
 		shape.append_array([Vector2(middle + ARCH.x, BEAM_TOP), Vector2(b, BEAM_TOP), Vector2(b, tops[k + 1]), Vector2(a, tops[k])])
 		here.prism(_mirrored(shape, side), 0.3, Vector3(0, 0, -0.15), white)
-		# Its moulded frame, proud of the wall.
-		var ring := Kit.gothic(ARCH.x + 0.2, ARCH.y + 0.27, BEAM_TOP, middle)
-		var inner := arch.duplicate()
-		inner.reverse()
-		ring.append_array(inner)
-		here.prism(_mirrored(ring, side), 0.09, Vector3(0, 0, 0.045), trim)
-		# The panel, set back: weathered gold, two pale mullions curving up to the opposite side of the arch.
+		# Its mouldings: [how far out from the arch it begins and ends, how proud of the wall, of what].
+		for row: Array in [[0.0, 0.1, 0.05, trim], [0.1, 0.13, 0.02, shade], [0.13, 0.26, 0.1, trim], [0.26, 0.285, 0.015, shade]]:
+			var ring := Kit.gothic(ARCH.x + row[1], ARCH.y + row[1] * 1.35, BEAM_TOP, middle)
+			var inner := Kit.gothic(ARCH.x + row[0], ARCH.y + row[0] * 1.35, BEAM_TOP, middle) if row[0] > 0.0 else arch.duplicate()
+			inner.reverse()
+			ring.append_array(inner)
+			here.prism(_mirrored(ring, side), row[2], Vector3(0, 0, row[2] / 2.0), row[3])
+		# The panel, set back.
 		var panel := PackedVector2Array([Vector2(middle - ARCH.x, BEAM_TOP - 0.02), Vector2(middle + ARCH.x, BEAM_TOP - 0.02)])
 		var over := arch.duplicate()
 		over.reverse()
@@ -801,15 +855,21 @@ func _upper_side(side: float) -> void:
 		here.prism(_mirrored(panel, side), 0.06, Vector3(0, 0, -0.24), gold)
 		var radius := (ARCH.x * ARCH.x + ARCH.y * ARCH.y) / (2.0 * ARCH.x)
 		for way: float in [-1.0, 1.0]:
-			for off: float in [0.0, 0.16]:
+			for off: Array in [[0.0, 0.07, gilt], [0.055, 0.03, shade], [0.17, 0.07, gilt], [0.225, 0.03, shade]]:
 				var line := PackedVector3Array()
 				for q in 13:
 					var t := q / 12.0 * 0.92
-					var p := Vector2(middle + way * (radius - radius * cos(t) + off - 0.08), BEAM_TOP + 0.02 + radius * sin(t))
+					var p := Vector2(middle + way * (radius - radius * cos(t) + off[0] - 0.08), BEAM_TOP + 0.02 + radius * sin(t))
 					if absf(p.x - middle) < ARCH.x - 0.3 and _under_arch(p - Vector2(middle, BEAM_TOP + 0.1)):
 						line.append(Vector3(side * p.x, p.y, -0.185))
 				if line.size() > 1:
-					_ribbon(here, line, 0.055, gilt)
+					_ribbon(here, line, off[1], off[2])
+		# What the rain leaves: runs from under the roof and off the arch's crown, grime along the panel's sill.
+		_mark(here, [Vector3(side * a, tops[k], 0.0), Vector3(side * b, tops[k + 1], 0.0)], Vector3(0, -3.4, 0), 0.62, Kit.Stain.RUNS, 3.2)
+		_mark(here, [Vector3(side * (middle - ARCH.x), BEAM_TOP, -0.2), Vector3(side * (middle + ARCH.x), BEAM_TOP, -0.2)], Vector3(0, 0.55, 0), 0.5, Kit.Stain.BLOTCHES)
+	var length := BAY * BAYS
+	_mark(here, [Vector3(side * 0.6, BEAM_TOP - 0.05, 0.13), Vector3(side * length, BEAM_TOP - 0.05, 0.13)], Vector3(0, -0.6, 0), 0.4, Kit.Stain.RUNS, 0.55)
+	_mark(here, [Vector3(side * 0.6, BEAM_TOP + 0.002, 0.2), Vector3(side * length, BEAM_TOP + 0.002, 0.2)], Vector3(0, 0, -0.2), 0.7, Kit.Stain.BLOTCHES)
 
 static func _under_arch(p: Vector2) -> bool:
 	var radius := (ARCH.x * ARCH.x + ARCH.y * ARCH.y) / (2.0 * ARCH.x)
@@ -832,14 +892,16 @@ func _ribbon(here: Kit, line: PackedVector3Array, wide: float, made: Material) -
 		bar.size = Vector3(way.length() + 0.012, wide, 0.03)
 		here.mesh(bar, (line[i] + line[i + 1]) / 2.0, made, flat)
 
-## The boxes for the air conditioners' outdoor units: white walls, a sloping lid of glass in a white frame, the
-## units inside with their fans to a slatted opening low in the outer wall. The stairs between the boxes.
+## The boxes for the air conditioners' outdoor units: white walls streaked by the rain, a sloping lid of glass in a white
+## frame, the units' fans behind an opening low in the outer wall. The stairs between the boxes.
 func _boxes(side: float) -> void:
 	var here := _facing(side)
 	var wall: Material = w.material("stucco", Color("f7f5ec"))
-	var dark: Material = w.material("plain", Color("24282a"))
+	var dark: Material = w.material("plain", Color("1c2022"))
 	var grey: Material = w.material("plain", Color("dfe3e1"))
 	var fan: Material = w.material("plain", Color("33393c"))
+	var wire: Material = w.material("plain", Color("9ba3a4"))
+	var flat_on := Basis(Vector3.RIGHT, PI / 2.0)
 	var lids := []
 	for n in BOXES.size():
 		var box: Array = BOXES[n]
@@ -854,39 +916,80 @@ func _boxes(side: float) -> void:
 		for bar: Array in [[0.0, 0.0, 1.0, 0.0, 0.2], [0.0, 1.0, 1.0, 1.0, 0.2], [0.0, 0.0, 0.0, 1.0, 0.2], [1.0, 0.0, 1.0, 1.0, 0.2], [0.5, 0.0, 0.5, 1.0, 0.07],
 				[0.0, 0.33, 1.0, 0.33, 0.05], [0.0, 0.66, 1.0, 0.66, 0.05]]:
 			here.sweep(PackedVector3Array([spot.call(bar[0], bar[1], 0.055), spot.call(bar[2], bar[3], 0.055)]), bar[4], 0.05, trim)
-		# The units, side by side, their fans outwards.
+		# The units under the glass, side by side, with their pipes back to the wall.
 		var count := 2 if n else 3
 		for q in count:
 			var middle: Vector3 = spot.call((q + 0.5) / count, 0.6)
 			here.block(middle.x - 0.42, middle.x + 0.42, LAWN + 0.05, LAWN + 1.22, middle.z - 0.18, middle.z + 0.18, grey)
-			here.cylinder(0.3, 0.03, Vector3(middle.x - 0.08, LAWN + 0.66, middle.z + 0.19), fan, 14, -1.0, Basis(Vector3.RIGHT, PI / 2.0))
-			here.cylinder(0.07, 0.03, Vector3(middle.x - 0.08, LAWN + 0.66, middle.z + 0.205), grey, 8, -1.0, Basis(Vector3.RIGHT, PI / 2.0))
-		# The slatted opening.
+			here.bar(Vector3(middle.x + 0.3, LAWN + 0.9, middle.z - 0.18), Vector3(middle.x + 0.3, LAWN + 0.9, TERRACE + 0.1), 0.03, w.material("plain", Color("4b5052")))
+		# The opening: dark, a white frame round it, in it the units' grey fronts and round fans behind their wires.
 		var a: Vector3 = spot.call(0.17, 1.0)
 		var b: Vector3 = spot.call(0.83, 1.0)
-		here.block(a.x, b.x, LAWN + 0.16, -0.3, BOX_OUT + 0.08, BOX_OUT + 0.1, dark)
-		var y := LAWN + 0.24
-		while y < -0.34:
-			here.block(a.x, b.x, y, y + 0.045, BOX_OUT + 0.09, BOX_OUT + 0.13, wall)
-			y += 0.13
-		for x: float in [a.x, b.x]:
-			here.block(x - 0.04, x + 0.04, LAWN + 0.12, -0.26, BOX_OUT + 0.08, BOX_OUT + 0.14, trim)
+		var from := minf(a.x, b.x)
+		var to := maxf(a.x, b.x)
+		var foot := LAWN + 0.14
+		var head := -0.28
+		here.block(from, to, foot, head, BOX_OUT + 0.08, BOX_OUT + 0.1, dark)
+		var each := (to - from) / count
+		for q in count:
+			var x := from + (q + 0.5) * each
+			var half := minf(0.41, each / 2.0 - 0.04)
+			here.block(x - half, x + half, foot + 0.03, head - 0.05, BOX_OUT + 0.1, BOX_OUT + 0.112, grey)
+			var hub := Vector3(x - half * 0.16, (foot + head) / 2.0, BOX_OUT + 0.118)
+			here.cylinder(half * 0.76, 0.014, hub, fan, 18, -1.0, flat_on)
+			here.cylinder(half * 0.2, 0.026, hub, wire, 10, -1.0, flat_on)
+			for k in 4:
+				var y := hub.y + (k - 1.5) * half * 0.38
+				var reach := sqrt(maxf(0.0, pow(half * 0.76, 2.0) - pow(y - hub.y, 2.0)))
+				here.block(hub.x - reach, hub.x + reach, y - 0.007, y + 0.007, hub.z + 0.006, hub.z + 0.016, wire)
+			here.block(hub.x - 0.007, hub.x + 0.007, hub.y - half * 0.76, hub.y + half * 0.76, hub.z + 0.006, hub.z + 0.016, wire)
+			for k in 3: # the slots at its side
+				here.block(x + half * 0.74, x + half * 0.92, foot + 0.2 + k * 0.12, foot + 0.24 + k * 0.12, BOX_OUT + 0.112, BOX_OUT + 0.118, fan)
+		for x: float in [from, to]:
+			here.block(x - 0.05, x + 0.05, foot - 0.06, head + 0.06, BOX_OUT + 0.08, BOX_OUT + 0.16, trim)
+		here.block(from - 0.05, to + 0.05, head, head + 0.07, BOX_OUT + 0.08, BOX_OUT + 0.16, trim)
+		here.block(from - 0.09, to + 0.09, head + 0.07, head + 0.1, BOX_OUT + 0.08, BOX_OUT + 0.19, trim)
+		# The rain's marks on its walls, damp at their foot.
+		var outer_a: Vector3 = spot.call(0.0, 1.0)
+		var outer_b: Vector3 = spot.call(1.0, 1.0)
+		_mark(here, [outer_a + Vector3(0, 0, 0.09), outer_b + Vector3(0, 0, 0.09)], Vector3(0, -1.3, 0), 0.62, Kit.Stain.RUNS, 1.1)
+		_mark(here, [Vector3(outer_a.x, LAWN + 0.6, BOX_OUT + 0.095), Vector3(outer_b.x, LAWN + 0.6, BOX_OUT + 0.095)], Vector3(0, -0.6, 0), 0.75, Kit.Stain.DAMP, 0.45)
+		for e: float in [0.0, 1.0]:
+			var low: Vector3 = spot.call(e, 1.0)
+			var high: Vector3 = spot.call(e, 0.0)
+			var out := Vector3(side * (0.095 if e > 0.5 else -0.095), 0, 0)
+			_mark(here, [high + out, low + out], Vector3(0, -1.35, 0), 0.5, Kit.Stain.RUNS, 0.9)
+		for t: float in [0.0, 0.33, 0.66]:
+			_mark(here, [spot.call(0.0, t, 0.06), spot.call(1.0, t, 0.06)], (spot.call(0.0, t + 0.33, 0.06) as Vector3) - spot.call(0.0, t, 0.06), 0.4, Kit.Stain.BLOTCHES)
 	here.panes(lids, here.clear_glass(Color("a9c4cc"), 0.34), here.clear_glass(Color("f3f8f7"), 0.3), 31 + int(side))
+	# A grey switch box on the second one's flank, its pipe up to the terrace.
+	var flank: float = side * (float(BOXES[1][0]) - 0.16)
+	here.piece(Vector3(0.14, 0.62, 0.46), Vector3(flank, LAWN + 0.62, 5.9), w.material("plain", Color("b9beb2")))
+	here.piece(Vector3(0.15, 0.04, 0.5), Vector3(flank, LAWN + 0.95, 5.9), w.material("plain", Color("989e94")))
+	here.bar(Vector3(flank, LAWN + 0.95, 5.8), Vector3(flank, 0.2, 5.8), 0.02, w.material("plain", Color("8b908c")))
 	# The stairs down to the lawn: seven risers, each tread's edge over a darker one, as at the front.
-	var tread: Material = w.worn("washed", Color("e2bd92"))
-	var riser: Material = w.material("washed", Color("7c6249"))
+	var tread: Material = w.worn("washed", Color("d8bd9b"))
+	var nose: Material = w.material("washed", Color("c99a6c"))
+	var riser: Material = w.material("washed", Color("78604a"))
+	var gap: Material = w.material("plain", Color("6a4c33"))
 	for stair: Array in STAIRS:
 		var a: float = stair[0] + 0.1
 		var b: float = stair[1] - 0.1
-		here.block(side * a, side * b, -0.05, 0.004, TERRACE - 0.3, TERRACE + 0.03, tread)
-		here.block(side * a, side * b, LAWN - 0.1, -0.05, TERRACE - 0.3, TERRACE, riser)
-		for k in range(1, 7):
+		for k in range(0, 7):
 			var y := -STAIR_RISE * k
 			var z := TERRACE + STAIR_GOING * k
-			here.block(side * a, side * b, y - 0.05, y, z - STAIR_GOING - 0.02, z + 0.03, tread)
-			here.block(side * a, side * b, LAWN - 0.1, y - 0.05, z - STAIR_GOING - 0.02, z, riser)
+			var back := z - STAIR_GOING - 0.02 if k else TERRACE - 0.3
+			here.block(side * a, side * b, y - 0.012, y + (0.004 if k == 0 else 0.0), back, z + 0.028, tread)
+			here.block(side * a, side * b, y - 0.08, y - 0.012, back, z + 0.03, nose)
+			here.block(side * a, side * b, LAWN - 0.1, y - 0.08, back, z + (-0.015 if k else 0.008), riser)
+			for x: float in ([0.34, 0.67] if k % 2 else [0.2, 0.52, 0.85]):
+				var there := lerpf(a, b, x)
+				here.block(side * there - 0.008, side * there + 0.008, y - 0.08, y + 0.005, z - 0.3, z + 0.034, gap)
+			_mark(here, [Vector3(side * a, y + 0.004, back + 0.02), Vector3(side * b, y + 0.004, back + 0.02)], Vector3(0, 0, z - back), 0.5, Kit.Stain.BLOTCHES)
+			_mark(here, [Vector3(side * a, y, z + 0.032), Vector3(side * b, y, z + 0.032)], Vector3(0, -0.08, 0), 0.6, Kit.Stain.BLOTCHES)
 
-## A wing: the curved white wall, its narrow bronze windows, the ledge round its foot, the wall across the back.
+## A wing: the curved white wall in tall panels, its narrow bronze windows, the ledge round its foot black with rain, the
+## wall across the back.
 func _wing_wall(side: float) -> void:
 	var line := wing()
 	var n := line.size() - 1
@@ -900,23 +1003,55 @@ func _wing_wall(side: float) -> void:
 	# Where the wall starts at the waist, its end closed.
 	var first := line[0]
 	kit.block(first.x, first.x + WING_THICK, LAWN, top.call(first), side * (first.y - 0.25), side * (first.y + 0.02), white)
-	# The windows: bronze strips from low over the ledge to under the roof, in a thin sunk frame.
-	var bronze: Material = w.material("plain", Color("7a5a2d"))
-	var frame: Material = w.material("plain", Color("a27a3e"))
-	for away: float in WINDOWS:
+	# The joints between its panels: three round it, one between every two windows.
+	var joint: Material = w.material("plain", Color("c2c4c0"))
+	for y: float in [2.75, 5.5, 8.6]:
+		var round_it := PackedVector3Array()
+		for p in line:
+			round_it.append(Vector3(p.x - 0.004, y, p.y * side))
+		kit.sweep(round_it, 0.02, 0.022, joint)
+	for away: float in [10.1, 12.15, 14.0, 15.75, 17.35, 18.95]:
+		var at: Array = wing_at(away)
+		kit.block(at[0] - 0.012, at[0] + 0.03, LEDGE, float(top.call(Vector2(at[0], away))), away * side - 0.011, away * side + 0.011, joint)
+	var crest := PackedVector3Array()
+	var sole := PackedVector3Array()
+	for p in line:
+		crest.append(Vector3(p.x - 0.01, top.call(p), p.y * side))
+		if p.y > 9.2:
+			sole.append(Vector3(p.x - 0.01, LEDGE + 1.0, p.y * side))
+	marks.append([crest, Vector3(0, -4.4, 0), 0.6, Kit.Stain.RUNS, 4.2])
+	marks.append([sole, Vector3(0, -1.0, 0), 0.6, Kit.Stain.DAMP, 0.75])
+	# The windows: bronze strips from low over the ledge to under the roof, in a white moulding, five panes high; the glass
+	# brown, here and there a paler pane.
+	var bronze: Material = w.material("plain", Color("6a4d27"))
+	var pale: Material = w.material("plain", Color("8c6b3c"))
+	var frame: Material = w.material("plain", Color("b08544"))
+	var deep: Material = w.material("plain", Color("4a3318"))
+	for i in WINDOWS.size():
+		var away := WINDOWS[i]
 		var at: Array = wing_at(away)
 		var way: Vector2 = at[1]
 		# (a frame with z out of the wall)
 		var out := Vector2(-way.y, way.x)
 		var here := Kit.new(w, atan2(out.x, out.y * side), kit.frame * Vector3(at[0], 0.0, away * side))
 		here.block(-0.36, 0.36, WINDOW_Y.x, WINDOW_Y.y, -0.06, 0.03, bronze)
+		for x: float in [-0.47, 0.47]:
+			here.block(x - 0.05, x + 0.05, WINDOW_Y.x - 0.05, WINDOW_Y.y + 0.12, -0.06, 0.09, trim)
+		here.block(-0.56, 0.56, WINDOW_Y.y + 0.07, WINDOW_Y.y + 0.17, -0.06, 0.13, trim)
 		for x: float in [-0.38, 0.0, 0.38]:
-			here.block(x - 0.035, x + 0.035, WINDOW_Y.x - 0.03, WINDOW_Y.y + 0.03, -0.06, 0.07, frame)
-		var y := WINDOW_Y.x
-		while y <= WINDOW_Y.y + 0.01:
-			here.block(-0.38, 0.38, y - 0.03, y + 0.03, -0.06, 0.06, frame)
-			y += (WINDOW_Y.y - WINDOW_Y.x) / 5.0
-		here.block(-0.5, 0.5, WINDOW_Y.x - 0.12, WINDOW_Y.x - 0.03, -0.06, 0.12, trim)
+			here.block(x - 0.03, x + 0.03, WINDOW_Y.x - 0.03, WINDOW_Y.y + 0.03, -0.06, 0.07, frame)
+			here.block(x + 0.03, x + 0.045, WINDOW_Y.x, WINDOW_Y.y, 0.03, 0.045, deep)
+		var step := (WINDOW_Y.y - WINDOW_Y.x) / 6.0
+		for k in 7:
+			var y := WINDOW_Y.x + step * k
+			here.block(-0.38, 0.38, y - 0.025, y + 0.025, -0.06, 0.06, frame)
+			here.block(-0.36, 0.36, y - 0.045, y - 0.025, 0.03, 0.045, deep)
+			for half: float in [-1.0, 1.0]:
+				if k < 6 and (k * 5 + i * 3 + int(half)) % 4 == 0:
+					here.block(minf(half * 0.05, half * 0.34), maxf(half * 0.05, half * 0.34), y + 0.04, y + step - 0.06, 0.03, 0.034, pale)
+		here.block(-0.6, 0.6, WINDOW_Y.x - 0.14, WINDOW_Y.x - 0.04, -0.06, 0.16, trim)
+		here.block(-0.55, 0.55, WINDOW_Y.x - 0.17, WINDOW_Y.x - 0.14, -0.06, 0.1, joint)
+		_mark(here, [Vector3(-0.56, WINDOW_Y.y + 0.07, 0.1), Vector3(0.56, WINDOW_Y.y + 0.07, 0.1)], Vector3(0, -1.5, 0), 0.4, Kit.Stain.RUNS, 1.4)
 	# The ledge.
 	var foot := PackedVector2Array()
 	for p in line:
@@ -928,11 +1063,28 @@ func _wing_wall(side: float) -> void:
 		shape.append(Vector2(p.x + 0.1, p.y * side))
 	for i in outer.size():
 		shape.append(Vector2(outer[outer.size() - 1 - i].x, outer[outer.size() - 1 - i].y * side))
-	kit.slab(shape, LAWN - 0.1, LEDGE - 0.1, white, w.material("concrete", Color("d5d2c4")))
+	kit.slab(shape, LAWN - 0.1, LEDGE - 0.1, white, w.material("stucco", Color("e9e6da")))
 	var lip := PackedVector3Array()
-	for p in outer:
+	var under_lip := PackedVector3Array()
+	var on_it := PackedVector3Array()
+	var by_wall_line := PackedVector3Array()
+	for i in outer.size():
+		var p := outer[i]
 		lip.append(Vector3(p.x, LEDGE, p.y * side))
+		under_lip.append(Vector3(p.x - 0.01, LEDGE - 0.14, p.y * side))
+		on_it.append(Vector3(p.x, LEDGE + 0.004, p.y * side))
+		by_wall_line.append(Vector3(foot[i].x, LEDGE - 0.09, foot[i].y * side))
 	kit.sweep(lip, 0.34, 0.14, trim)
+	marks.append([lip, Vector3(0, -0.14, 0), 0.7, Kit.Stain.RUNS, 0.3])
+	marks.append([under_lip, Vector3(0, LAWN - LEDGE + 0.14, 0), 0.95, Kit.Stain.RUNS, 1.5])
+	marks.append([under_lip, Vector3(0, LAWN - LEDGE + 0.14, 0), 0.9, Kit.Stain.DAMP, 0.6])
+	marks.append([on_it, by_wall_line, 0.6, Kit.Stain.BLOTCHES])
+	# Stubs of pipe let the water off it.
+	for i in range(3, outer.size() - 2, 6):
+		var p := outer[i]
+		var way := (outer[i + 1] - outer[i - 1]).normalized()
+		var spout := Vector3(p.x, -0.12, p.y * side)
+		kit.bar(spout, spout + Vector3(-absf(way.y), -0.02, absf(way.x) * side) * 0.2, 0.035, w.material("plain", Color("8f948f")))
 	# The back, on the Formation Center.
 	kit.block(BACK, BACK + 0.25, LAWN - 0.1, 11.75, side * 7.4, side * 19.7, white)
 	kit.block(BACK + 0.2, BACK + 1.35, LAWN - 0.1, 11.55, side * 7.4, side * 7.5, white)
@@ -996,7 +1148,7 @@ func _doors() -> void:
 			for way: float in [-1.0, 1.0]:
 				var hinge := kit.frame * Vector3(GLASS_X, 0.0, door[0] if way < 0.0 else door[1])
 				# (closed, a leaf runs along z towards the middle; it opens in, to the hall)
-				_leaf(hinge, half, 2.84, PI / 2.0 * way, -way))
+				_leaf(hinge, half, 2.84, PI / 2.0 * way, -way, door[0] if way < 0.0 else door[1] - half))
 	kit.grouped(SIDE_LEAVES, func() -> void:
 		for side: float in [-1.0, 1.0]:
 			var here := _facing(side)
@@ -1008,8 +1160,9 @@ func _doors() -> void:
 					var along := here.frame.basis * Vector3(-end * side, 0, 0)
 					_leaf(hinge, half, SIDE_DOOR_TOP - 0.02, atan2(-along.z, along.x), -end * side))
 
-## One leaf from its hinge along its own x: the pane, steel at its foot and head, a long pull either side of it.
-func _leaf(hinge: Vector3, wide: float, tall: float, shut: float, opens: float) -> void:
+## One leaf from its hinge along its own x: the frameless pane, steel shoes at its corners, a lock at its foot, a long pull
+## either side of it. A front one carries its piece of the mirrored building (from `mirror_z` on).
+func _leaf(hinge: Vector3, wide: float, tall: float, shut: float, opens: float, mirror_z := NAN) -> void:
 	w._flush()
 	var saved: Node3D = w.root
 	var pivot := Node3D.new()
@@ -1024,11 +1177,24 @@ func _leaf(hinge: Vector3, wide: float, tall: float, shut: float, opens: float) 
 	w.root = pivot
 	var plain := Kit.new(w)
 	plain.panes([[Vector3(0.01, 0.05, 0), Vector3(wide, 0.05, 0), Vector3(wide, tall, 0), Vector3(0.01, tall, 0)]], plain.clear_glass(Color("c9dcdc"), 0.2), plain.clear_glass(Color("f3f8f7"), 0.2), 40 + leaves)
-	plain.block(0.0, wide, 0.03, 0.1, -0.022, 0.022, steel)
-	plain.block(0.0, wide, tall - 0.06, tall, -0.022, 0.022, steel)
+	var rim: Material = w.material("plain", Color("dfe9e4"))
+	for x: float in [0.012, wide - 0.008]: # the panes' green edges
+		plain.block(x - 0.008, x + 0.008, 0.05, tall, -0.008, 0.008, rim)
+	plain.block(0.0, 0.2, tall - 0.1, tall, -0.03, 0.03, bright)
+	plain.block(0.0, 0.2, 0.02, 0.12, -0.03, 0.03, bright)
+	plain.block(wide - 0.17, wide, 0.02, 0.12, -0.03, 0.03, bright)
+	plain.block(wide - 0.1, wide - 0.07, 0.055, 0.085, -0.036, 0.036, w.material("plain", Color("4a4f52")))
 	for z: float in [-0.07, 0.07]:
-		plain.block(wide - 0.14, wide - 0.1, 0.55, 1.95, z - 0.018, z + 0.018, w.material("plain", Color("e3e6e6")))
-		for y: float in [0.7, 1.8]:
+		plain.block(wide - 0.14, wide - 0.1, 0.5, 2.05, z - 0.018, z + 0.018, bright)
+		for y: float in [0.68, 1.86]:
 			plain.block(wide - 0.135, wide - 0.105, y - 0.015, y + 0.015, minf(z, 0.0), maxf(z, 0.0), steel)
+	if not is_nan(mirror_z):
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var turned := shut > 0.0 # (its own z then points into the hall: the picture goes on its other face)
+		_mirror(tool, Vector3(-wide if turned else 0.0, 0.05, 0.02), Vector3(0.0 if turned else wide, tall, 0.02), Vector2(mirror_z, mirror_z + wide))
+		var picture := plain.mesh(w.commit(tool), Vector3.ZERO, mirrored, Basis(Vector3.UP, PI if turned else 0.0))
+		picture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w.by_day.append(picture)
 	w._flush()
 	w.root = saved

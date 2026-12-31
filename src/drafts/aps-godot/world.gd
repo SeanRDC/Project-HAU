@@ -113,7 +113,7 @@ const TILE_METRES := {"stucco": 4.0, "stone": 1.1, "road": 5.0, "tile": 3.2,
 	"brick": 2.0, "wood": 1.5, "metal": 2.0, "grass": 3.0, "dirt": 2.5, "pavers": 2.4,
 	"concrete": 4.0, "slate": 2.4, "solar": 1.0, "ribbed": 1.6, "sheet": 2.0, "clay": 2.0, "floor": 2.4, "ledge": 1.2,
 	"octagon": 2.4, "turfstone": 2.4, "setts": 2.4, "paint": 2.4, "whitesheet": 2.0, "octagon_grey": 2.4, "washed": 2.8, "broomed": 2.8, "bark": 1.4, "slab": 2.4, "circles": 2.6, "lawn": 4.0, "diamond": 2.4, "herringbone": 1.6, "travertine": 2.4, "cotto": 3.2, "marble": 1.6,
-	"ashlar": 3.2, "cladding": 4.0, "epoxy": 4.0, "chipped": 2.8, "slates": 3.2, "stamped": 2.4}
+	"ashlar": 3.2, "cladding": 4.0, "epoxy": 4.0, "chipped": 2.8, "slates": 3.2, "stamped": 2.4, "gilded": 4.0}
 ## Wall kinds that weather: drawn a second time with shaders/weathering.gdshader, a
 ## grime band at their foot and faint paint patches over them.
 const WEATHERED := ["stucco", "concrete", "brick", "stone", "ledge", "ashlar"]
@@ -127,7 +127,7 @@ const PALETTE := {"stucco": "d7d6cb", "stone": "b6a385", "road": "899093", "tile
 	"concrete": "a3a49c", "slate": "605e5c", "solar": "26364f", "ribbed": "a9aeae", "sheet": "8d6152", "clay": "925f49",
 	"octagon": "946352", "paint": "f4f4f2", "whitesheet": "d0cdc1", "octagon_grey": "55524e", "washed": "c3b8ac", "broomed": "a39f95", "bark": "77685a", "slab": "ddd2bf", "circles": "a4523b", "lawn": "6f8a4b",
 	"diamond": "ebe3d3", "herringbone": "5f5c55", "turfstone": "5f6150", "setts": "565b60", "travertine": "cdb99c", "cotto": "c4674a", "marble": "efede7",
-	"ashlar": "4a4c52", "cladding": "e6e8ea", "epoxy": "5b6469", "chipped": "e4e6e3", "slates": "8a8074", "stamped": "85755a"}
+	"ashlar": "4a4c52", "cladding": "e6e8ea", "epoxy": "5b6469", "chipped": "e4e6e3", "slates": "8a8074", "stamped": "85755a", "gilded": "c99d54"}
 
 var root: Node3D
 var lamps: Array[Light3D] = []
@@ -1047,6 +1047,18 @@ func _texture(kind: String) -> Texture2D:
 								shade = tone.darkened(0.1)
 							image.set_pixel(posmod(x + dx, 128), row * 8 + dy, shade)
 					x += long
+		"gilded":
+			# The chapel's arch panels: ochre gold gone cloudy, brown where the damp got in, a few pale flakes gone.
+			for i in 900:
+				var cloud := Vector2(20.0 + (i % 6) * 19.0, 24.0 + (i % 5) * 21.0)
+				var tone: Color = [Color(0.6, 0.45, 0.24, 0.13), Color(0.93, 0.79, 0.5, 0.13), Color(0.52, 0.39, 0.22, 0.1)][i % 3]
+				_rect(image, posmod(roundi(cloud.x + random.randfn(0.0, 11.0)), 126), posmod(roundi(cloud.y + random.randfn(0.0, 10.0)), 126), random.randi_range(1, 4), random.randi_range(1, 3), tone)
+			for i in 20:
+				_rect(image, random.randi_range(0, 126), random.randi_range(-20, 110), 1, random.randi_range(8, 30), Color(0.42, 0.31, 0.17, 0.2))
+			for i in 7:
+				var at := Vector2i(random.randi_range(0, 120), random.randi_range(0, 120))
+				for k in 4:
+					_rect(image, at.x + random.randi_range(-2, 3), at.y + random.randi_range(-1, 2), random.randi_range(1, 3), random.randi_range(1, 2), Color("dccba6") if k % 4 else Color("94733f"))
 		"dirt":
 			for i in 260:
 				var tone: Color = [Color("7d6a50"), Color("b19d7c"), Color("8a785c"), Color("c2b294")][i % 4]
