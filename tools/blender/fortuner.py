@@ -41,11 +41,21 @@ TAIL_ROUND = curve((0.0, 0.0), (0.4, 0.015), (0.6, 0.05), (0.72, 0.1), (0.8, 0.1
 CABIN = curve((1.12, 0.853), (1.24, 0.82), (1.32, 0.792), (1.5, 0.724), (1.65, 0.658), (1.72, 0.618), (1.8, 0.57))
 SCREEN = curve((1.12, 0.2), (1.29, 0.45), (1.474, 0.727), (1.65, 1.01), (1.717, 1.17), (1.77, 1.42))
 ROOF = curve((0.9, 1.68), (1.24, 1.735), (1.6, 1.765), (2.1, 1.777), (2.8, 1.766), (3.3, 1.737), (3.6, 1.712))
-BACK = curve((1.12, 3.68), (1.25, 3.676), (1.35, 3.66), (1.55, 3.55), (1.7, 3.44), (1.78, 3.37))
+BACK = curve((1.12, 3.6), (1.25, 3.61), (1.35, 3.655), (1.55, 3.55), (1.7, 3.44), (1.78, 3.37))
+
+
+GRILLE = [(-0.54, 1.03), (0.54, 1.03), (0.455, 0.8), (-0.455, 0.8)]
+INTAKE = [(-0.53, 0.69), (0.53, 0.69), (0.43, 0.572), (-0.43, 0.572)]
+# The two sharp lines along the side: the shoulder from the headlamp's tip back to the rear lamp, and the one low on the
+# doors, under which they draw in.
+SHOULDER = curve((-0.4, 1.07), (0.1, 1.108), (0.5, 1.128), (1.5, 1.168), (2.4, 1.212), (3.1, 1.262), (3.6, 1.27))
+LOW = curve((0.4, 0.6), (1.4, 0.625), (2.3, 0.69))
 
 
 def nose(y, z):
-    return NOSE_AT(z) + BUMPER(y) + (LAMPS(y) - BUMPER(y)) * step(0.72, 1.0, z)
+    # (the bumper's facets slant in to the air intake)
+    facet = 0.034 * np.clip(1 - np.maximum(convex(INTAKE, y, z), 0) / 0.11, 0, 1) * step(0.7, 0.683, z)
+    return NOSE_AT(z) + BUMPER(y) + (LAMPS(y) - BUMPER(y)) * step(0.72, 1.0, z) + facet
 
 
 def lower(p):
@@ -54,33 +64,65 @@ def lower(p):
     belt = BELT(s)
     swell = 0.017 * bump(s, 0.0, 0.5) * bump(z, 0.85, 0.24) + 0.02 * bump(s, BASE, 0.55) * bump(z, 0.88, 0.26)
     flank = y - (WIDE(s) + FALL(z - belt) + swell - 0.022 * step(2.3, 2.6, s) * step(-0.12, 0.0, z - belt))
+    flank += 0.011 * step(-0.004, 0.016, z - SHOULDER(s)) * step(-0.35, 0.2, s)
+    flank += 0.013 * step(0.018, -0.032, z - LOW(s)) * step(0.47, 0.57, z) * step(0.5, 0.85, s) * step(2.34, 1.75, s)
+    flank += 0.014 * step(0.755, 0.72, z) * step(3.62, 3.3, s) * step(3.1, 3.3, s) - 0.012 * step(0.76, 0.725, z) * step(3.2, 3.45, s)
     edge = 0.47 + 0.11 * step(-0.85, 0.45, s)
-    ridge = 0.017 * step(edge - 0.035, edge + 0.035, y) * (1 - step(edge + 0.07, edge + 0.24, y))
+    ridge = 0.018 * step(edge - 0.018, edge + 0.018, y) * (1 - step(edge + 0.07, edge + 0.24, y))
     lid = z - (HOOD(s) + (belt + 0.012 - HOOD(s)) * np.maximum(CROSS(y), step(0.7, 0.95, s)) + ridge * step(0.8, 0.6, s))
     lean = (nose(y + 0.01, z) - nose(y - 0.01, z)) / 0.02
     ahead = (nose(y, z) - s) / np.sqrt(1 + lean ** 2)
     lean = (TAIL_ROUND(y + 0.01) - TAIL_ROUND(y - 0.01)) / 0.02
-    behind = (s - TAIL_AT(z) + TAIL_ROUND(y) + 0.032 * step(0.0, 0.05, -convex(HOLLOW, y, z))) / np.sqrt(1 + lean ** 2)
+    behind = (s - TAIL_AT(z) + TAIL_ROUND(y)) / np.sqrt(1 + lean ** 2)
     f = smax(flank, lid, 0.035)
     f = smax(f, ahead, 0.045)
     f = smax(f, behind, 0.05)
-    return smax(f, (0.455 + 0.05 * step(-0.3, -0.9, s) + 0.045 * step(3.1, 3.8, s)) - z, 0.03)
+    return smax(f, (0.455 + 0.03 * step(-0.3, -0.9, s) + 0.045 * step(3.1, 3.8, s)) - z, 0.03)
 
 
 def cabin(p):
     s, y, z = p[:, 0], np.abs(p[:, 1]), p[:, 2]
     flank = (y - CABIN(z) + 0.05 * step(1.4, 0.3, s) + 0.055 * step(2.5, 3.6, s)) * 0.93
+    flank += 0.09 * step(1.33, 1.24, z) * step(3.1, 3.4, s)  # (clear of the rear lamps' pockets)
     f = smax(flank, z - ROOF(s) + 0.02 * (y / 0.55) ** 2, 0.07)
     f = smax(f, (SCREEN(z) + 0.17 * (y / 0.65) ** 2 - s) * 0.55, 0.04)
     f = smax(f, (s - BACK(z) + 0.085 * (y / 0.65) ** 2) * 0.8, 0.06)
     return smax(f, 1.12 - z, 0.02)
 
 
-GRILLE = [(-0.54, 1.03), (0.54, 1.03), (0.455, 0.8), (-0.455, 0.8)]
-INTAKE = [(-0.53, 0.69), (0.53, 0.69), (0.43, 0.572), (-0.43, 0.572)]
-FOG = [(0.68, 0.752), (0.835, 0.775), (0.842, 0.57), (0.795, 0.515), (0.755, 0.53)]
+# The lamps' outlines, on the corners they wrap round; the fog lamps' pockets from the front.
+eye, back = corner(-0.15, 0.25, 55), corner(3.1, 0.2, 135)
+HEAD_TOP = [(-0.8, 0.592, 1.048), (-0.66, 0.705, 1.075), (-0.45, 0.8, 1.098), (-0.2, 0.868, 1.118)]
+HEAD = eye.spread(HEAD_TOP + [(-0.27, 0.86, 1.075), (-0.36, 0.843, 1.012), (-0.45, 0.818, 0.962), (-0.53, 0.788, 0.934), (-0.63, 0.735, 0.928), (-0.655, 0.72, 0.945), (-0.70, 0.685, 0.965), (-0.82, 0.575, 0.968)])
+TAIL_ARC = [(3.49, 0.862, 1.096), (3.56, 0.843, 1.122), (3.64, 0.785, 1.138), (3.70, 0.70, 1.14)]
+REAR = back.spread([(3.757, 0.334, 1.19), (3.75, 0.40, 1.212), (3.745, 0.55, 1.226), (3.71, 0.7, 1.245), (3.62, 0.8, 1.258), (3.4, 0.865, 1.27), (3.17, 0.893, 1.272), (3.14, 0.893, 1.262),
+                    (3.26, 0.885, 1.205), (3.4, 0.875, 1.135), (3.5, 0.86, 1.086), (3.6, 0.82, 1.06), (3.69, 0.73, 1.056), (3.705, 0.7, 1.062), (3.718, 0.66, 1.102), (3.745, 0.5, 1.147)])
+FOG = [(0.655, 0.745), (0.75, 0.765), (0.832, 0.772), (0.849, 0.745), (0.851, 0.61), (0.838, 0.55), (0.797, 0.518), (0.752, 0.535), (0.7, 0.605), (0.668, 0.69)]
+face = lambda a, b: (np.stack([0 * a, a, b], 1), np.array([-1.0, 0.0, 0.0]))
+
+
+def on(f, view, a, b, lift=0.0):
+    """The point of the body under (a, b) of a view, and which way it faces there."""
+    o, d = view(np.array([a], float), np.array([b], float))
+    p = hit(f, o, np.broadcast_to(d, o.shape))
+    n = normals(f, p)[0]
+    return p[0] + n * lift, n
+
+
+# (they sit where the bumper turns: drawn from the front, laid from a corner)
+cheek = corner(-0.35, 0.45, 40)
+turn = lambda points: cheek.spread([on(lower, face, a, b)[0] for a, b in points])
+FOG = turn(FOG)
 ROOM = 0.022  # (the net's openings are cut this much wider, with its coarse edge; rim() draws the true one)
 wells = lambda s, z: np.minimum(np.hypot(s, z - WHEEL), np.hypot(s - BASE, z - WHEEL)) - ARCH
+
+# The windows: the side ones seen from the side, the windscreen and the back window from the front.
+PANES = [[(0.86, 1.215), (0.91, 1.36), (1.06, 1.52), (1.17, 1.605), (1.3, 1.643), (1.475, 1.654), (1.445, 1.24)],
+         [(1.645, 1.258), (1.665, 1.665), (2.215, 1.668), (2.215, 1.288)],
+         [(2.265, 1.3), (2.265, 1.63), (2.475, 1.372), (2.4, 1.332)],
+         [(2.62, 1.4), (2.345, 1.672), (2.9, 1.655), (3.215, 1.63), (3.385, 1.378), (3.0, 1.393)]]
+FRONT_PANE = [(-0.655, 1.348), (-0.4, 1.328), (0, 1.322), (0.4, 1.328), (0.655, 1.348), (0.608, 1.46), (0.54, 1.625), (0.51, 1.675), (0.3, 1.69), (0, 1.694), (-0.3, 1.69), (-0.51, 1.675), (-0.54, 1.625), (-0.608, 1.46)]
+BACK_PANE = [(-0.665, 1.375), (0.665, 1.375), (0.575, 1.672), (-0.575, 1.672)]
 
 
 def openings(p):
@@ -92,6 +134,16 @@ def openings(p):
     return np.minimum(well, holes)
 
 
+def cut_out(p, less=0.0):
+    """Where the body's net is left open: under the cabin, over the lamps' pockets and the number plate's hollow."""
+    s, y, z = p[:, 0], np.abs(p[:, 1]), p[:, 2]
+    gap = np.where(s < -0.4, cheek.gap(FOG, p), 1e9)
+    gap = np.minimum(gap, np.where(s < 0.0, eye.gap(HEAD, p), 1e9))
+    gap = np.minimum(gap, np.where(s > 3.0, back.gap(REAR, p), 1e9))
+    gap = np.minimum(gap, np.where(s > 3.5, convex(HOLLOW, y, z), 1e9))
+    return ((cabin(p) < -0.012 - less) & (z > 1.05)) | (gap < 0.016 - less)
+
+
 def body(p):
     return np.maximum(lower(p), -openings(p))
 
@@ -101,85 +153,148 @@ def zones(p):
     return [("Trim",) + BLACK if d or q[2] < 0.468 else ("Paint",) + WHITE for d, q in zip(dark, p)]
 
 
-print(car.shell(body, (-0.55, 3.3, 0.5, 0.62, 0.86), 0.022, zones, lambda p: openings(p) < 0.03, 8500))
-print(car.shell(cabin, (1.35, 2.9, 0.32, 1.3, 1.52), 0.03, lambda p: [("Paint",) + WHITE] * len(p), lambda p: np.zeros(len(p), bool), 2400))
+def windows(p):
+    """How far from the nearest pane, negative on it."""
+    s, y, z = p[:, 0], np.abs(p[:, 1]), p[:, 2]
+    gap = np.where(s < 1.5, gap_to(FRONT_PANE, p[:, 1], z), np.where(s > 3.2, gap_to(BACK_PANE, p[:, 1], z), 1e9))
+    for pane in PANES:
+        gap = np.minimum(gap, np.where(y > 0.56, gap_to(pane, s, z), 1e9))
+    return gap
+
+
+def shade(p):
+    """The paint is not one flat white: dust from the road low down, darker round the wheels."""
+    s, y, z = p[:, 0], np.abs(p[:, 1]), p[:, 2]
+    dust = 0.42 * step(0.86, 0.46, z) ** 1.5
+    round_ = 0.3 * np.exp(-np.maximum(wells(s, z), 0.0) / 0.05) * (y > 0.6)
+    return (1 - dust[:, None] * (1 - np.array([0.74, 0.63, 0.5]))) * (1 - round_)[:, None]
+
+
+car.tint = shade
+LINING = (0.36, 0.34, 0.31)
+print(car.shell(body, (-0.55, 3.3, 0.5, 0.62, 0.86), 0.02, zones, lambda p: openings(p) < 0.03, 12500, cut_out, fan=32))
+print(car.shell(cabin, (1.35, 2.9, 0.32, 1.3, 1.52), 0.021, lambda p: [("Paint",) + WHITE] * len(p), lambda p: np.zeros(len(p), bool), 3600, lambda p, less: (lower(p) < -0.012 - less) | (windows(p) < 0.012 - less), (0.022, LINING), 36))
 
 inside = lambda s0: (lambda a, b: (np.stack([0 * a + s0, a, b], 1), np.array([-1.0, 0.0, 0.0])))
 screen = inside(1.7)
-for hole in (GRILLE, INTAKE):
-    car.rim("Paint", lower, front, hole, 0.075, deep=0.06, both=False)
 roof = lambda a, b: (np.stack([a, b, 0 * a + 1.4], 1), np.array([0.0, 0.0, 1.0]))
 left = lambda a, b: (np.stack([a, 0 * a, b], 1), np.array([0.0, -1.0, 0.0]))
-
-
-def on(f, view, a, b, lift=0.0):
-    """The point of the body under (a, b) of a view, and which way it faces there."""
-    o, d = view(np.array([a], float), np.array([b], float))
-    p = hit(f, o, np.broadcast_to(d, o.shape))
-    n = normals(f, p)[0]
-    return p[0] + n * lift, n
+for hole, wide in ((GRILLE, 0.065), (INTAKE, 0.075)):
+    car.rim("Paint", lower, front, hole, wide, deep=0.06, both=False, inside=("Trim", BLACK))
+car.rim("Paint", lower, cheek, FOG, 0.045, deep=0.071, inside=("Gloss", (0.03, 0.03, 0.033)), pocket=True)
+car.rim("Paint", lower, eye, HEAD, 0.055, deep=0.058, inside=("Gloss", (0.05, 0.052, 0.056)), pocket=True)
+car.rim("Paint", lower, back, REAR, 0.055, deep=0.039, inside=("Gloss", (0.04, 0.012, 0.014)), pocket=True)
 
 
 # --- Glass -----------------------------------------------------------------------------------------------------------
 # Black frames first (pillars and the painted edges of the glass), then the panes on them, all tinted dark as most are.
 FRAME = (0.018, 0.018, 0.02)
-car.patch("Gloss", cabin, screen, [(-0.69, 1.32), (-0.4, 1.297), (0, 1.29), (0.4, 1.297), (0.69, 1.32), (0.635, 1.45), (0.565, 1.63), (0.535, 1.688), (0.3, 1.706), (0, 1.71), (-0.3, 1.706), (-0.535, 1.688), (-0.565, 1.63), (-0.635, 1.45)], 0.004, colour=FRAME, both=False)
-car.patch("Glass", cabin, screen, [(-0.655, 1.348), (-0.4, 1.328), (0, 1.322), (0.4, 1.328), (0.655, 1.348), (0.608, 1.46), (0.54, 1.625), (0.51, 1.675), (0.3, 1.69), (0, 1.694), (-0.3, 1.69), (-0.51, 1.675), (-0.54, 1.625), (-0.608, 1.46)], 0.008, both=False)
-car.patch("Gloss", cabin, side, [(0.74, 1.19), (0.865, 1.36), (1.02, 1.53), (1.14, 1.62), (1.3, 1.668), (1.6, 1.688), (2.25, 1.692), (2.9, 1.672), (3.32, 1.64), (3.475, 1.365), (3.0, 1.375), (2.62, 1.38), (2.42, 1.32), (2.24, 1.275), (1.55, 1.23)], 0.004, colour=FRAME)
-PANES = [[(0.86, 1.215), (0.91, 1.36), (1.06, 1.52), (1.17, 1.605), (1.3, 1.643), (1.475, 1.654), (1.445, 1.24)],
-         [(1.645, 1.258), (1.665, 1.665), (2.215, 1.668), (2.215, 1.288)],
-         [(2.265, 1.3), (2.265, 1.63), (2.475, 1.372), (2.4, 1.332)],
-         [(2.62, 1.4), (2.345, 1.672), (2.9, 1.655), (3.215, 1.63), (3.385, 1.378), (3.0, 1.393)]]
-for pane in PANES:
-    car.patch("Glass", cabin, side, pane, 0.008)
-car.patch("Gloss", cabin, rear, [(-0.74, 1.35), (0.74, 1.35), (0.635, 1.68), (-0.635, 1.68)], 0.004, colour=FRAME, both=False)
-car.patch("Glass", cabin, rear, [(-0.665, 1.375), (0.665, 1.375), (0.575, 1.672), (-0.575, 1.672)], 0.008, both=False)
+car.patch("Gloss", cabin, screen, [(-0.69, 1.32), (-0.4, 1.297), (0, 1.29), (0.4, 1.297), (0.69, 1.32), (0.635, 1.45), (0.565, 1.63), (0.535, 1.7), (0.3, 1.717), (0, 1.721), (-0.3, 1.717), (-0.535, 1.7), (-0.565, 1.63), (-0.635, 1.45)], 0.006, 0.032, colour=FRAME, both=False, holes=[FRONT_PANE], behind=True)
+car.patch("Gloss", cabin, side, [(0.74, 1.19), (0.865, 1.36), (1.02, 1.53), (1.14, 1.62), (1.3, 1.668), (1.6, 1.688), (2.25, 1.692), (2.9, 1.672), (3.32, 1.64), (3.475, 1.365), (3.0, 1.375), (2.62, 1.38), (2.42, 1.32), (2.24, 1.275), (1.55, 1.23)], 0.006, 0.032, colour=FRAME, holes=PANES, behind=True)
+car.patch("Gloss", cabin, rear, [(-0.74, 1.35), (0.74, 1.35), (0.63, 1.695), (-0.63, 1.695)], 0.006, 0.032, colour=FRAME, both=False, holes=[BACK_PANE], behind=True)
+TINTED = (0.012, 0.018, 0.02)
+car.patch("Glass", cabin, screen, FRONT_PANE, 0.008, 0.0, TINTED + (0.42,), both=False)
+car.patch("Glass", cabin, screen, [(-0.52, 1.655), (0.52, 1.655), (0.505, 1.677), (0.3, 1.689), (0, 1.693), (-0.3, 1.689), (-0.505, 1.677)], 0.0085, 0.0, (0.01, 0.02, 0.05, 0.6), both=False)  # (the darker band along its top)
+for pane, solid in zip(PANES, (0.55, 0.62, 0.62, 0.74)):
+    car.patch("Glass", cabin, side, pane, 0.008, 0.0, TINTED + (solid,))
+car.patch("Glass", cabin, rear, BACK_PANE, 0.008, 0.0, TINTED + (0.7,), both=False)
 # (the pillar between the last side window and the back one is black too)
 car.patch("Gloss", cabin, corner(3.0, 0.3, 135), [(100, 1.372), (120, 1.364), (145, 1.358), (168, 1.356), (168, 1.655), (145, 1.65), (120, 1.645), (102, 1.64)], 0.005, colour=FRAME, grid=0.035)
 # The smoked rain visors over the doors' windows, fitted to most cars there.
-car.patch("Gloss", cabin, side, [(0.85, 1.35), (1.0, 1.52), (1.13, 1.622), (1.3, 1.666), (1.5, 1.676), (1.5, 1.613), (1.31, 1.598), (1.18, 1.548), (1.03, 1.44)], 0.024, 0.02, (0.03, 0.03, 0.034))
-car.patch("Gloss", cabin, side, [(1.62, 1.68), (2.24, 1.683), (2.27, 1.63), (1.62, 1.62)], 0.024, 0.02, (0.03, 0.03, 0.034))
+car.patch("Gloss", cabin, side, [(0.85, 1.35), (1.0, 1.52), (1.13, 1.622), (1.3, 1.666), (1.5, 1.676), (1.5, 1.613), (1.31, 1.598), (1.18, 1.548), (1.03, 1.44)], 0.024, 0.012, (0.02, 0.022, 0.026), behind=True)
+car.patch("Gloss", cabin, side, [(1.62, 1.68), (2.24, 1.683), (2.27, 1.63), (1.62, 1.62)], 0.024, 0.012, (0.02, 0.022, 0.026), behind=True)
 # Heating wires across the back window, a sticker inside the windscreen, the mirror's foot.
 for z in (1.43, 1.47, 1.51, 1.55, 1.59, 1.63):
     half = 0.66 - (z - 1.375) * 0.3
     car.ribbon("Gloss", cabin, rear, [(-half, z), (0, z), (half, z)], 0.004, 0.0095, (0.09, 0.06, 0.05), both=False)
-car.patch("Trim", cabin, screen, [(-0.6, 1.365), (-0.52, 1.36), (-0.51, 1.395), (-0.59, 1.4)], 0.0095, 0.0, (0.75, 0.76, 0.7), both=False)
-# Dark seats and the wheel, seen faintly through the windscreen.
-for y in (-0.36, 0.36):
-    car.patch("Glass", cabin, screen, [(y - 0.17, 1.36), (y - 0.15, 1.5), (y - 0.08, 1.54), (y - 0.08, 1.6), (y + 0.08, 1.6), (y + 0.08, 1.54), (y + 0.15, 1.5), (y + 0.17, 1.36)], 0.0088, 0.0, both=False)
+car.patch("Trim", cabin, screen, [(-0.6, 1.365), (-0.52, 1.36), (-0.51, 1.395), (-0.59, 1.4)], 0.0095, 0.0, (0.3, 0.02, 0.045), both=False)  # (the campus pass: maroon and gold)
+car.patch("Trim", cabin, screen, [(-0.587, 1.375), (-0.525, 1.371), (-0.521, 1.385), (-0.583, 1.389)], 0.0105, 0.0, (0.8, 0.55, 0.12), both=False)
+
+# --- Inside, seen through the glass ----------------------------------------------------------------------------------
+LEATHER, SEAM, PANEL = (0.23, 0.115, 0.06), (0.045, 0.038, 0.034), (0.04, 0.041, 0.044)
+SILLS = np.array([(0.7, 1.16), (0.95, 1.2), (1.55, 1.235), (2.24, 1.275), (2.44, 1.33), (2.62, 1.38), (3.1, 1.37), (3.5, 1.345)])
+sill = lambda inset, up, on_: [(s_ + on_ * (s_ > 3.4), float(CABIN(z_)) - inset - (0.06 if up == 0 else 0.03) * float(step(2.5, 3.6, s_)), z_ + up) for s_, z_ in SILLS]
+tub(car, sill(0.045, 0, 0), 0.86, (0.03, 0.029, 0.028), (0.07, 0.062, 0.055), sill(0.012, 0.012, 0.11))
+section = [(0.6, 1.19), (0.78, 1.232), (0.95, 1.215), (1.03, 1.15), (1.02, 1.02), (0.96, 0.9), (0.6, 0.9)]
+car.loft("Trim", [np.array([(a, y, b) for a, b in section]) for y in (-0.79, 0.79)], PANEL, crease=50.0)
+# (the shelf from it to the foot of the windscreen)
+foot = lambda y: float(SCREEN(1.27)) + 0.17 * (y / 0.65) ** 2 + 0.012
+car.loft("Trim", [np.array([(foot(y), y, 1.272), (0.8, y, 1.23), (0.8, y, 1.16), (foot(y), y, 1.16)]) for y in np.linspace(-0.7, 0.7, 11)], PANEL, crease=50.0)
+car.box("Trim", (0.985, 0, 1.045), (0.09, 1.5, 0.045), LEATHER, 0.012)  # (a leather band across it)
+cushion(car, (0.93, -0.37, 1.225), (0.26, 0.42, 0.13), PANEL)
+slab(car, "Trim", (1.022, 0, 1.16), (0.012, 0, 0.0), (0, 0.138, 0), (0, 0, 0.087), PANEL)
+slab(car, "Gloss", (1.045, 0, 1.16), (0.012, 0, 0.0), (0, 0.125, 0), (0, 0, 0.075), (0.02, 0.022, 0.028))
+slab(car, "Chrome", (1.04, 0, 1.16), (0.008, 0, 0.0), (0, 0.134, 0), (0, 0, 0.083))
+for y in (-0.68, -0.19, 0.19, 0.68):
+    slab(car, "Gloss", (1.035, y, 1.108), (0.012, 0, 0), (0, 0.035, 0), (0, 0, 0.034), (0.3, 0.31, 0.32))
+    slab(car, "Trim", (1.04, y, 1.108), (0.012, 0, 0), (0, 0.027, 0), (0, 0, 0.026), DARK)
+steering(car, (1.2, -0.37, 1.13), 0.185, 24.0, (0.035, 0.034, 0.034))
+car.box("Trim", (1.5, 0, 0.82), (0.95, 0.24, 0.36), PANEL, 0.03)
+cushion(car, (1.78, 0, 1.02), (0.36, 0.22, 0.1), LEATHER)
+car.tube("Gloss", [(1.3, 0, 0.98), (1.32, 0, 1.12)], [0.012, 0.024], (0.1, 0.1, 0.1), 8)
+for y in (-0.38, 0.38):
+    seat(car, 1.93, y, 0.86, 0.5, LEATHER, SEAM)
+seat(car, 2.78, 0, 0.9, 1.3, LEATHER, SEAM, 0.52, (-0.4, 0.0, 0.4), 22.0, 3)
+seat(car, 3.36, 0, 0.98, 1.1, LEATHER, SEAM, 0.36, (-0.25, 0.25), 14.0, 2)
+for y in (-0.79, 0.79):  # (armrests on the doors)
+    for s0 in (1.2, 2.1):
+        cushion(car, (s0, y * 0.95, 1.06), (0.5, 0.09, 0.07), LEATHER)
+# The mirror under the roof, and what hangs from many there: a rosary.
+slab(car, "Trim", (0.99, 0, 1.6), (0.012, 0, 0.004), (0, 0.125, 0), (-0.01, 0, 0.035), PANEL)
+slab(car, "Chrome", (1.004, 0, 1.6), (0.002, 0, 0.0), (0, 0.115, 0), (-0.01, 0, 0.028))
+beads = [(1.0, 0.045 * math.sin(t) * (1.0 if t < 3.2 else 1.0), 1.5 + 0.075 * math.cos(t)) for t in np.linspace(0.3, 2 * math.pi - 0.3, 13)]
+car.tube("Trim", beads, 0.006, (0.3, 0.11, 0.04), 5)
+slab(car, "Trim", (1.0, 0, 1.392), (0.004, 0, 0), (0, 0.006, 0), (0, 0, 0.03), (0.3, 0.11, 0.04))
+slab(car, "Trim", (1.0, 0, 1.402), (0.004, 0, 0), (0, 0.018, 0), (0, 0, 0.006), (0.3, 0.11, 0.04))
 
 # --- Chrome along the windows, the doors' gaps -----------------------------------------------------------------------
 BELT_LINE = [(0.8, 1.196), (1.2, 1.216), (1.55, 1.236), (2.0, 1.262), (2.24, 1.28), (2.36, 1.308), (2.5, 1.358), (2.62, 1.385), (2.8, 1.387), (3.1, 1.377), (3.44, 1.352)]
 car.ribbon("Chrome", smooth_both := (lambda p: smin(lower(p), cabin(p), 0.02)), side, BELT_LINE, 0.019, 0.012, WHITE)
 car.ribbon("Chrome", smooth_both, rear, [(-0.735, 1.352), (0, 1.36), (0.735, 1.352)], 0.02, 0.01, WHITE, both=False)
-GAP = 0.02  # (wider than on the real car: thinner ones break up into dots at the game's pixel size)
-car.ribbon("Trim", lower, side, [(0.475, 1.185), (0.468, 1.0), (0.478, 0.75), (0.52, 0.55), (0.6, 0.49)], GAP)
-car.ribbon("Trim", lower, side, [(1.545, 1.232), (1.545, 0.9), (1.56, 0.6), (1.57, 0.49)], GAP)
-car.ribbon("Trim", lower, side, [(2.645, 1.38), (2.655, 1.15), (2.65, 0.895)], GAP, round_=0)
-car.ribbon("Trim", lower, side, [(0.6, 0.49), (1.4, 0.487), (2.2, 0.49)], GAP, round_=0)
-car.ribbon("Trim", lower, left, [(2.93, 1.215), (3.1, 1.215), (3.12, 1.19), (3.12, 1.06), (3.1, 1.035), (2.95, 1.035), (2.92, 1.06), (2.91, 1.19)], 0.015, closed=True, both=False)
+car.groove(lower, side, [(0.475, 1.185), (0.468, 1.0), (0.478, 0.75), (0.52, 0.55), (0.6, 0.49)])
+car.groove(lower, side, [(1.545, 1.232), (1.545, 0.9), (1.56, 0.6), (1.57, 0.49)])
+car.groove(lower, side, [(2.645, 1.38), (2.655, 1.15), (2.65, 0.895)], round_=0)
+car.groove(lower, side, [(0.6, 0.49), (1.4, 0.487), (2.2, 0.49)], round_=0)
+car.groove(lower, left, [(2.93, 1.215), (3.1, 1.215), (3.12, 1.19), (3.12, 1.06), (3.1, 1.035), (2.95, 1.035), (2.92, 1.06), (2.91, 1.19)], 0.006, 0.009, closed=True, both=False)
 # The bonnet's edge from the grille over the lamps to the windscreen's corner.
-car.ribbon("Trim", lower, top, [(-0.78, 0.6), (-0.58, 0.72), (-0.3, 0.795), (0.1, 0.8), (0.42, 0.775), (0.58, 0.735)], GAP)
+car.groove(lower, top, [(-0.81, 0.535), (-0.67, 0.65), (-0.47, 0.75), (-0.25, 0.795), (0.1, 0.8), (0.42, 0.775), (0.58, 0.735)])
 # The bumpers' joints with the wings: from the lamps to the arches.
-car.ribbon("Trim", lower, side, [(-0.56, 0.945), (-0.47, 0.86), (-0.4, 0.76)], 0.016)
-car.ribbon("Trim", lower, side, [(3.6, 1.05), (3.45, 0.95), (3.33, 0.87), (3.24, 0.72)], 0.016)
+car.groove(lower, side, [(-0.56, 0.93), (-0.47, 0.86), (-0.4, 0.76)], 0.006, 0.009)
+car.groove(lower, side, [(3.6, 1.05), (3.45, 0.95), (3.33, 0.87), (3.24, 0.72)], 0.006, 0.009)
 # The tailgate.
-car.ribbon("Trim", lower, rear, [(0.715, 1.345), (0.725, 1.2), (0.72, 1.04), (0.69, 0.9), (0.62, 0.79), (0.54, 0.757)], GAP)
-car.ribbon("Trim", lower, rear, [(-0.54, 0.757), (0, 0.748), (0.54, 0.757)], GAP, both=False)
+car.groove(lower, rear, [(0.715, 1.335), (0.725, 1.27), (0.727, 1.245)], lift=0.009, round_=0)
+car.groove(lower, rear, [(0.72, 1.052), (0.712, 0.92), (0.675, 0.845), (0.605, 0.772)], lift=0.007, round_=3)
+car.groove(lower, rear, [(-0.6, 0.768), (0, 0.757), (0.6, 0.768)], both=False)
 
 # --- The front -------------------------------------------------------------------------------------------------------
-face = inside(0.0)
 half_at = lambda z: 0.41 + (z - 0.69) * 0.33
 for z in np.arange(0.835, 1.03, 0.024):  # fine black slats behind the bars
     car.patch("Trim", lower, face, [(-half_at(z), z - 0.004), (half_at(z), z - 0.004), (half_at(z), z + 0.004), (-half_at(z), z + 0.004)], -0.03, 0.03, (0.05, 0.05, 0.055), grid=0.12, both=False)
 for z in (0.592, 0.612, 0.632, 0.652, 0.672):
     half = 0.44 + (z - 0.58) * 0.8
     car.patch("Trim", lower, face, [(-half, z - 0.005), (half, z - 0.005), (half, z + 0.005), (-half, z + 0.005)], -0.02, 0.04, (0.06, 0.06, 0.065), grid=0.12, both=False)
-for z, thick, hump in ((0.985, 0.012, 0.012), (0.908, 0.014, 0.014), (0.822, 0.019, 0.01)):  # the three chrome bars, swelling towards their ends
-    h = half_at(z) + 0.02
-    car.patch("Chrome", lower, face, [(h, z + thick), (0.14, z + thick * 0.75), (0.14, z - thick * 0.4), (0.22, z - thick * 0.6), (0.3, z - thick - hump), (h - 0.01, z - thick - hump * 0.4)], 0.006, 0.05, grid=0.05)
-car.patch("Chrome", lower, face, [(-0.16, 0.838), (0.16, 0.838), (0.16, 0.808), (-0.16, 0.808)], 0.006, 0.05, grid=0.05, both=False)
-car.patch("Chrome", lower, face, [(0.515, 1.036), (0.612, 1.045), (0.58, 0.95), (0.508, 0.712), (0.425, 0.712), (0.455, 0.82)], 0.022, 0.05, grid=0.04)
+
+
+def bar(low, thin, thick, y0, y1, both, bow=0.01):
+    """A chrome bar of the grille from y0 out to y1: level below, its top stepping up to a wing towards the chrome leg."""
+    rings = []
+    for y in np.linspace(y0, y1, 15 if both else 25):
+        e = abs(y) / max(abs(y0), y1)
+        z0 = low + bow * (e - 0.5)
+        tall = thin + (thick - thin) * step(0.52, 0.72, e)
+        ring = []
+        for back_, h in ((0.05, 0.0), (0.0, 0.0), (-0.008, 0.35), (-0.004, 0.75), (0.012, 1.0), (0.05, 1.0)):
+            z = z0 + tall * h
+            ring.append((float(nose(np.array(abs(y)), np.array(z))) + back_ - 0.002, y, z))
+        rings.append(np.array(ring))
+    car.loft("Chrome", rings, both=both, crease=28.0)
+
+
+bar(0.958, 0.017, 0.04, 0.1, half_at(0.97) + 0.03, True)
+bar(0.877, 0.018, 0.042, 0.1, half_at(0.89) + 0.03, True)
+bar(0.806, 0.02, 0.044, -half_at(0.82) - 0.03, half_at(0.82) + 0.03, False, 0.006)
+car.ribbon("Trim", lower, face, [(-0.47, 0.8), (0, 0.798), (0.47, 0.8)], 0.006, 0.006, BLACK, both=False)
+car.strip("Chrome", lower, face, [(0.515, 1.036), (0.485, 0.93), (0.455, 0.82), (0.425, 0.708)], [(0.612, 1.045), (0.58, 0.95), (0.545, 0.83), (0.508, 0.708)], 0.014, 0.012, 0.05)
 
 
 def badge(at, out, across, wide):
@@ -199,40 +314,49 @@ badge(at + np.array([-0.006, 0, 0]), (-0.985, 0, 0.17), (0, -1, 0), 0.26)
 at, _ = on(lower, face, 0.0, 0.545, 0.004)
 plate(car, at, (-1, 0, 0), (0, -1, 0), "HAU 1933")
 
-# The headlamps, wrapped round the corner: dark inside, a chrome lid along the top, a row of small lights, the projector.
-eye = corner(-0.15, 0.25, 55)
-car.patch("Gloss", lower, eye, eye.spread([(-0.8, 0.592, 1.048), (-0.66, 0.705, 1.075), (-0.45, 0.8, 1.098), (-0.2, 0.868, 1.118), (-0.33, 0.85, 1.04), (-0.46, 0.815, 0.962), (-0.56, 0.775, 0.93), (-0.66, 0.72, 0.932), (-0.71, 0.68, 0.962), (-0.82, 0.575, 0.966)]), 0.006, 0.02, (0.07, 0.075, 0.08), grid=0.035)
-car.patch("Chrome", lower, eye, eye.spread([(-0.8, 0.59, 1.052), (-0.66, 0.705, 1.08), (-0.45, 0.8, 1.103), (-0.2, 0.868, 1.121), (-0.3, 0.85, 1.088), (-0.46, 0.8, 1.074), (-0.66, 0.705, 1.052), (-0.8, 0.59, 1.028)]), 0.011, 0.01, grid=0.03)
-for k in range(6):
-    t = k / 5.0
-    a = eye.spread([(-0.795 + 0.17 * t, 0.605 + 0.125 * t, 1.012 + 0.014 * t)])[0]
-    car.patch("Gloss", lower, eye, [(a[0] - 1.35, a[1] - 0.013), (a[0] + 1.0, a[1] - 0.013), (a[0] + 1.35, a[1] + 0.013), (a[0] - 1.0, a[1] + 0.013)], 0.013, 0.008, (0.86, 0.9, 0.95), grid=0.03)
-car.patch("Gloss", lower, eye, eye.spread([(-0.8, 0.6, 0.99), (-0.7, 0.69, 0.995), (-0.69, 0.69, 0.977), (-0.8, 0.6, 0.973)]), 0.011, 0.006, (0.7, 0.72, 0.74), grid=0.03)
-for a, z, r, lens in ((0.0, 1.005, 0.047, 0.036), (-12.5, 1.0, 0.026, 0.018)):
-    a += eye.spread([(-0.57, 0.77, 1.0)])[0][0]
-    p, n = on(lower, eye, a, z, 0.008)
+# The headlamps: a pocket under a clear cover. In it a chrome reflector towards the tip, the projector and a smaller lens in
+# chrome rings, a row of five round lights over a ribbed strip with the indicator, all over a dark floor.
+car.patch("Gloss", lower, eye, HEAD, -0.055, 0.0, (0.022, 0.023, 0.026), grid=0.035)
+car.patch("Chrome", lower, eye, eye.spread([(-0.64, 0.72, 1.066), (-0.45, 0.8, 1.09), (-0.23, 0.862, 1.109), (-0.3, 0.855, 1.07), (-0.38, 0.838, 1.02), (-0.46, 0.815, 0.985), (-0.49, 0.803, 1.04), (-0.56, 0.772, 1.057)]), -0.03, 0.02, (0.8, 0.82, 0.84), grid=0.03, bulge=(0.012, 0.03))
+car.ribbon("Gloss", lower, eye, eye.spread([(-0.44, 0.812, 1.066), (-0.35, 0.843, 1.06), (-0.29, 0.856, 1.082)]), 0.008, -0.012, (0.3, 0.31, 0.33))
+car.patch("Chrome", lower, eye, eye.spread([(-0.81, 0.585, 1.0), (-0.72, 0.665, 1.004), (-0.645, 0.725, 1.002), (-0.64, 0.728, 0.982), (-0.72, 0.665, 0.974), (-0.815, 0.58, 0.974)]), -0.022, 0.02, (0.75, 0.77, 0.8), grid=0.03)
+for t in np.linspace(0.04, 0.96, 12):  # (the strip's ribs)
+    a, z = eye.spread([(-0.81 + 0.165 * t, 0.585 + 0.14 * t, 0.987)])[0]
+    car.patch("Gloss", lower, eye, [(a - 0.28, z - 0.011), (a + 0.28, z - 0.011), (a + 0.28, z + 0.011), (a - 0.28, z + 0.011)], -0.017, 0.006, (0.5, 0.2, 0.035) if 0.55 < t < 0.75 else (0.1, 0.105, 0.11), grid=0.03)
+BOTH = (np.array([1.0, 1.0, 1.0]), np.array([1.0, -1.0, 1.0]))
+
+
+def lens(view, a, z, lift, r, ring, bulge, glass, parts=24, aim=None):
+    """A round lens in a chrome ring, on both sides."""
+    p, n = on(lower, view, a, z, lift)
+    n = n if aim is None else np.array(aim) / np.linalg.norm(aim)
     across = np.cross((0, 0, 1), n)
     across /= np.linalg.norm(across)
     up = np.cross(n, across)
-    for flip in (np.array([1.0, 1.0, 1.0]), np.array([1.0, -1.0, 1.0])):
-        oval_ring(car, "Chrome", p * flip, n * flip, across * flip, up * flip, r * 2, r * 2, 0.014, 0.012, parts=20)
-        oval(car, "Gloss", p * flip, n * flip, across * flip, up * flip, lens * 2, lens * 2, 0.014, (0.3, 0.36, 0.42), parts=16)
-car.patch("Gloss", lower, eye, eye.spread([(-0.46, 0.812, 1.056), (-0.32, 0.853, 1.076), (-0.36, 0.845, 1.045), (-0.46, 0.812, 1.01)]), 0.011, 0.006, (0.42, 0.43, 0.45), grid=0.03)
-car.patch("Gloss", lower, eye, eye.spread([(-0.44, 0.82, 0.998), (-0.38, 0.838, 1.026), (-0.41, 0.83, 0.985)]), 0.011, 0.006, (0.5, 0.2, 0.04), grid=0.03)
+    for flip in BOTH:
+        car.lathe_on("Chrome", p * flip, n * flip, across * flip, up * flip, [(r + ring, -0.03), (r + ring, 0.004), (r + ring * 0.6, 0.009), (r, 0.004), (r, -0.02)], parts)
+        oval(car, "Gloss", p * flip, n * flip, across * flip, up * flip, r * 2, r * 2, bulge, glass, parts)
+        oval(car, "Gloss", p * flip + (n * (bulge * 0.72 + 0.001) + across * r * 0.3 + up * r * 0.34) * flip, n * flip, across * flip, up * flip, r * 0.42, r * 0.3, 0.002, (0.75, 0.82, 0.9), 10)
 
-# The fog lamps in their dark corners, the chrome hooks round them.
-hook = [(0.684, 0.684), (0.728, 0.678), (0.752, 0.62), (0.79, 0.57), (0.824, 0.58), (0.836, 0.62), (0.85, 0.585), (0.836, 0.53), (0.797, 0.497), (0.752, 0.51), (0.712, 0.58)]
-car.patch("Gloss", lower, face, FOG, 0.004, 0.02, (0.02, 0.02, 0.022), grid=0.04)
-car.patch("Chrome", lower, face, hook, 0.012, 0.05, grid=0.03)
-car.ribbon("Chrome", lower, face, [(0.672, 0.752), (0.75, 0.772), (0.825, 0.784), (0.846, 0.75), (0.848, 0.62)], 0.012, 0.01, WHITE)
-p, n = on(lower, face, 0.775, 0.69, 0.022)
-for flip in (np.array([1.0, 1.0, 1.0]), np.array([1.0, -1.0, 1.0])):
-    aim = np.array([-0.9, 0.42, 0.0]) * flip
-    across = np.array([-0.42, -0.9, 0.0]) * flip
-    oval_ring(car, "Chrome", p * flip, aim, across, (0, 0, 1), 0.085, 0.085, 0.014, 0.014, parts=18)
-    oval(car, "Gloss", p * flip, aim, across, (0, 0, 1), 0.08, 0.08, 0.012, (0.55, 0.6, 0.64), parts=16)
+
+ahead_ = (-0.8, 0.6, 0.06)
+lens(eye, eye.spread([(-0.565, 0.772, 1.0)])[0][0], 1.004, -0.024, 0.039, 0.012, 0.02, (0.05, 0.07, 0.1), 28, ahead_)
+lens(eye, eye.spread([(-0.655, 0.716, 1.0)])[0][0], 0.997, -0.024, 0.017, 0.007, 0.012, (0.1, 0.13, 0.16), 18, ahead_)
+for t in np.linspace(0, 1, 5):
+    a, z = eye.spread([(-0.69 - 0.1 * t, 0.695 - 0.092 * t, 1.031 - 0.007 * t)])[0]
+    lens(eye, a, z, -0.018, 0.0105, 0.004, 0.007, (0.62, 0.68, 0.75), 12, ahead_)
+car.patch("Glass", lower, eye, HEAD, 0.0035, 0.0, (0.7, 0.78, 0.85, 0.12), grid=0.035)
+# The chrome line along their top, from the grille's leg to the tip.
+car.patch("Chrome", lower, eye, eye.spread([(s_, y_, z_ + 0.006) for s_, y_, z_ in [(-0.85, 0.53, 1.03)] + HEAD_TOP] + [(s_, y_, z_ + 0.006 + h) for (s_, y_, z_), h in zip(HEAD_TOP[::-1] + [(-0.85, 0.53, 1.03)], (0.002, 0.017, 0.02, 0.014, 0.006))]), 0.008, 0.01, grid=0.03)
+
+# The fog lamps deep in their pockets, a chrome line round them, the big chrome hook swelling round the lower inner side.
+car.patch("Gloss", lower, cheek, FOG, -0.068, 0.0, (0.016, 0.016, 0.018), grid=0.04)
+car.ribbon("Chrome", lower, cheek, FOG, 0.011, 0.0065, WHITE, round_=3, closed=True)
+car.strip("Chrome", lower, cheek, turn([(0.85, 0.65), (0.847, 0.59), (0.832, 0.548), (0.797, 0.523), (0.753, 0.54), (0.704, 0.607), (0.675, 0.69), (0.668, 0.735)]),
+          turn([(0.846, 0.655), (0.832, 0.625), (0.812, 0.604), (0.786, 0.6), (0.76, 0.62), (0.737, 0.655), (0.718, 0.705), (0.705, 0.74)]), 0.0, 0.017, 0.055, parts=26, across=8)
+lens(cheek, *turn([(0.785, 0.692)])[0], -0.03, 0.036, 0.009, 0.014, (0.5, 0.55, 0.58), 20, (-0.92, 0.38, 0.0))
 # The black lip under the bumper.
-car.patch("Trim", lower, face, [(-0.7, 0.51), (0.7, 0.51), (0.66, 0.478), (-0.66, 0.478)], 0.006, 0.03, BLACK, grid=0.1, both=False)
+car.patch("Trim", lower, face, [(-0.76, 0.496), (-0.6, 0.511), (0.6, 0.511), (0.76, 0.496), (0.6, 0.488), (-0.6, 0.488)], 0.006, 0.03, BLACK, grid=0.1, both=False)
 
 # --- Along the side --------------------------------------------------------------------------------------------------
 for middle in (0.0, BASE):  # the black arches over the wheels
@@ -260,8 +384,8 @@ RINGS = [(0.868, 0.675, 1.262, 0.03, 0.035), (0.885, 0.672, 1.266, 0.066, 0.064)
 car.loft("Paint", [shell_ring(*r)[::-1] for r in RINGS], both=True, crease=60.0)
 car.loft("Gloss", [shell_ring(y, s + 0.004, z - dz * 0.62, ds * 1.02, dz * 0.42)[::-1] for y, s, z, ds, dz in RINGS], (0.03, 0.03, 0.033), both=True, crease=60.0)
 car.loft("Trim", [shell_ring(0.79, 0.7, 1.205, 0.075, 0.022)[::-1], shell_ring(0.87, 0.685, 1.212, 0.065, 0.024)[::-1], shell_ring(0.93, 0.675, 1.222, 0.045, 0.02)[::-1]], BLACK, both=True, crease=60.0)
-car.box("Gloss", (0.588, 0.99, 1.258), (0.012, 0.13, 0.014), (0.75, 0.42, 0.12), 0.004, both=True)
-car.loft("Glass", [np.stack([np.full(16, s), 0.98 + 0.088 * k * np.cos(np.linspace(0, 2 * math.pi, 16, endpoint=False)), 1.275 + 0.066 * k * np.sin(np.linspace(0, 2 * math.pi, 16, endpoint=False))], 1) for s, k in ((0.745, 1.0), (0.766, 0.97))], both=True)
+car.tube("Gloss", [(0.592, 0.9, 1.254), (0.583, 0.93, 1.256), (0.577, 0.98, 1.258), (0.582, 1.02, 1.259), (0.598, 1.055, 1.259)], 0.007, (0.75, 0.42, 0.12), 6, both=True)
+car.loft("Gloss", [np.stack([np.full(16, s), 0.98 + 0.088 * k * np.cos(np.linspace(0, 2 * math.pi, 16, endpoint=False)), 1.275 + 0.066 * k * np.sin(np.linspace(0, 2 * math.pi, 16, endpoint=False))], 1) for s, k in ((0.745, 1.0), (0.766, 0.97))], (0.16, 0.19, 0.22), both=True)
 
 # The side steps: silver with a black tread in ribs, on brackets.
 def step_ring(s, y0, y1, z0, z1):
@@ -290,13 +414,20 @@ for s, low in ((0.452, 0.27), (BASE + 0.462, 0.25)):
 # --- The back --------------------------------------------------------------------------------------------------------
 back = corner(3.1, 0.2, 135)
 RED, DEEP = (0.42, 0.008, 0.012), (0.2, 0.004, 0.008)
-car.patch("Gloss", lower, back, back.spread([(3.757, 0.334, 1.19), (3.745, 0.55, 1.222), (3.71, 0.7, 1.243), (3.62, 0.8, 1.258), (3.4, 0.865, 1.27), (3.14, 0.893, 1.268), (3.26, 0.885, 1.205), (3.4, 0.875, 1.135), (3.5, 0.86, 1.09), (3.6, 0.82, 1.062), (3.69, 0.73, 1.058), (3.73, 0.62, 1.108), (3.75, 0.46, 1.158)]), 0.011, 0.03, DEEP, grid=0.035)
-car.patch("Gloss", lower, back, back.spread([(3.755, 0.37, 1.194), (3.745, 0.55, 1.214), (3.71, 0.7, 1.234), (3.62, 0.8, 1.249), (3.4, 0.865, 1.26), (3.18, 0.893, 1.261), (3.3, 0.882, 1.226), (3.5, 0.86, 1.205), (3.63, 0.79, 1.195), (3.72, 0.68, 1.19), (3.75, 0.5, 1.186)]), 0.015, 0.008, RED, grid=0.035)
-car.patch("Gloss", lower, back, back.spread([(3.4, 0.872, 1.165), (3.52, 0.852, 1.168), (3.63, 0.79, 1.165), (3.72, 0.68, 1.16), (3.735, 0.62, 1.145), (3.66, 0.76, 1.142), (3.52, 0.852, 1.14), (3.42, 0.872, 1.14)]), 0.015, 0.008, RED, grid=0.035)
-car.patch("Gloss", lower, back, back.spread([(3.49, 0.86, 1.112), (3.6, 0.82, 1.12), (3.68, 0.74, 1.118), (3.685, 0.735, 1.075), (3.6, 0.82, 1.075)]), 0.015, 0.008, (0.4, 0.4, 0.41), grid=0.03)
-for lift in (0.0,):  # the bright threads of light in them
-    car.ribbon("Gloss", lower, back, back.spread([(3.75, 0.45, 1.201), (3.71, 0.7, 1.217), (3.62, 0.8, 1.226), (3.4, 0.865, 1.236), (3.27, 0.885, 1.24)]), 0.007, 0.0175, (0.85, 0.09, 0.07), round_=3)
-car.patch("Chrome", lower, rear, [(-0.6, 1.118), (-0.5, 1.15), (-0.345, 1.182), (0, 1.188), (0.345, 1.182), (0.5, 1.15), (0.6, 1.118), (0.42, 1.124), (0, 1.128), (-0.42, 1.124)], 0.016, 0.03, both=False)
+UPPER = back.spread([(3.757, 0.334, 1.19), (3.75, 0.40, 1.212), (3.745, 0.55, 1.226), (3.71, 0.7, 1.245), (3.62, 0.8, 1.258), (3.4, 0.865, 1.27), (3.17, 0.893, 1.272), (3.14, 0.893, 1.262), (3.26, 0.885, 1.205), (3.4, 0.875, 1.135)] + TAIL_ARC + [(3.745, 0.5, 1.147)])
+CORNER = back.spread(TAIL_ARC + [(3.718, 0.66, 1.102), (3.705, 0.7, 1.062), (3.69, 0.73, 1.056), (3.6, 0.82, 1.06), (3.5, 0.86, 1.086)])
+car.patch("Gloss", lower, back, REAR, -0.036, 0.0, (0.05, 0.004, 0.006), grid=0.035)
+# Under the red glass: three stepped shelves with a bright thread along each; in the corner below a chrome bowl under clear glass.
+for z0, z1, dark in ((1.214, 1.25, 0.3), (1.176, 1.206, 0.22), (1.142, 1.168, 0.3)):
+    k = (1.26 - z0) / 0.2
+    car.patch("Gloss", lower, back, back.spread([(3.752, 0.42 + 0.02 * k, z0 - 0.006), (3.71, 0.7, z0 + 0.002), (3.62, 0.8, z0 + 0.006), (3.4, 0.868, z0 + 0.008), (3.24 + 0.22 * k, 0.887 - 0.02 * k, z0 + 0.01),
+                                                 (3.2 + 0.2 * k, 0.89 - 0.02 * k, z1), (3.4, 0.868, z1), (3.62, 0.8, z1 - 0.004), (3.71, 0.7, z1 - 0.01), (3.752, 0.42 + 0.02 * k, z1 - 0.022)]), -0.02, 0.014, (dark, 0.008, 0.01), grid=0.04)
+    car.ribbon("Gloss", lower, back, back.spread([(3.752, 0.45, z0 + 0.004), (3.71, 0.7, z0 + 0.014), (3.62, 0.8, z0 + 0.019), (3.4, 0.868, z0 + 0.021), (3.27 + 0.2 * k, 0.884 - 0.02 * k, z0 + 0.021)]), 0.007, -0.015, (1.0, 0.16, 0.12), round_=3)
+car.patch("Chrome", lower, back, back.spread([(3.53, 0.852, 1.098), (3.6, 0.82, 1.118), (3.665, 0.76, 1.122), (3.67, 0.755, 1.078), (3.6, 0.82, 1.074)]), -0.022, 0.012, (0.7, 0.7, 0.72), grid=0.02, bulge=(-0.008, 0.02))
+car.patch("Glass", lower, back, UPPER, 0.0035, 0.0, (0.42, 0.006, 0.01, 0.52), grid=0.035)
+car.patch("Glass", lower, back, CORNER, 0.0035, 0.0, (0.3, 0.3, 0.32, 0.22), grid=0.03)
+car.ribbon("Trim", lower, rear, [(0.727, 1.247), (0.722, 1.15), (0.72, 1.052)], 0.009, 0.006, BLACK, round_=0)
+car.strip("Chrome", lower, rear, [(-0.6, 1.113), (-0.42, 1.122), (0, 1.127), (0.42, 1.122), (0.6, 1.113)], [(-0.6, 1.12), (-0.48, 1.156), (-0.345, 1.183), (0, 1.189), (0.345, 1.183), (0.48, 1.156), (0.6, 1.12)], 0.006, 0.011, 0.03, parts=36, both=False)
 for k, letter in enumerate("FORTUNER"):
     y = (k - 3.5) * 0.082
     q, n = on(lower, rear, y, 1.158, 0.0195)
@@ -304,8 +435,12 @@ for k, letter in enumerate("FORTUNER"):
     car.text("Gloss", letter, q, 0.031, (0.05, 0.05, 0.055), n, (0, 1, 0), np.cross(n, (0, 1, 0)), deep=0.005, slant=0.15)
 p, n = on(lower, rear, 0.0, 1.262, 0.004)
 badge(p, (0.97, 0, 0.24), (0, 1, 0), 0.142)
-# The number plate in the tailgate's hollow, its lamp over it.
-p, _ = on(lower, rear, 0.0, 1.02, 0.003)
+p, n = on(lower, rear, 0.53, 0.985, 0.007)
+car.text("Chrome", "2.4 V", p, 0.032, WHITE, n, (0, 1, 0), np.cross(n, (0, 1, 0)), deep=0.005, slant=0.2, wide=1.1)
+# The number plate in the tailgate's hollow , its lamp over it.
+car.rim("Paint", lower, rear, HOLLOW, 0.04, deep=0.004, both=False)
+car.dish("Paint", lower, rear, HOLLOW, [(-0.385, 1.11), (0.385, 1.11), (0.285, 0.922), (-0.285, 0.922)], 0.034)
+p, _ = on(lower, rear, 0.0, 1.02, -0.03)
 plate(car, p, (1, 0, 0), (0, 1, 0), "HAU 1933")
 car.box("Gloss", (p[0] + 0.02, 0, 1.115), (0.03, 0.4, 0.014), (0.03, 0.03, 0.032), 0.004)
 car.patch("Gloss", lower, rear, [(0.6, 0.6), (0.79, 0.612), (0.795, 0.57), (0.67, 0.558)], 0.008, 0.02, (0.4, 0.01, 0.012), grid=0.04)
@@ -346,29 +481,58 @@ car.tube("Trim", [(BASE - 0.12, 0.0, WHEEL), (BASE, 0, WHEEL), (BASE + 0.12, 0, 
 car.tube("Trim", [(2.5, 0.42, 0.33), (3.2, 0.44, 0.35), (3.62, 0.45, 0.37)], 0.026, (0.1, 0.1, 0.1), 10)
 car.tube("Chrome", [(3.62, 0.45, 0.368), (3.68, 0.45, 0.372)], 0.029, WHITE, 12)
 
-ALLOY, POCKET = (0.56, 0.57, 0.59), (0.045, 0.046, 0.05)
+# The alloys: three pairs of broad spokes with a sunk panel between them, and three pairs of thin ones between those; their
+# faces cut bright, everything behind dark.
+ALLOY, POCKET = (0.62, 0.63, 0.65), (0.04, 0.041, 0.045)
+
+
+def spoke(hub, a, b, w0, w1):
+    """One spoke, both sides of the car: from a to b in the wheel's plane (as seen from outside), w0 to w1 wide."""
+    a, b = np.array(a, float), np.array(b, float)
+    along = (b - a) / np.linalg.norm(b - a)
+    aside = np.array([-along[1], along[0]])
+    faces, sides = [], []
+    for t in (0.0, 0.35, 0.7, 1.0):
+        m, w = a + (b - a) * t, (w0 + (w1 - w0) * t) / 2
+        out = -0.03 + 0.012 * math.sin(math.pi * (0.25 + 0.6 * t))
+        for ring, grow, o0, o1 in ((faces, 0.0, out - 0.006, out), (sides, 0.004, out - 0.05, out - 0.0035)):
+            ring.append(np.array([(hub[0] - q[0], hub[1] + o, hub[2] + q[1]) for q, o in ((m - aside * (w + grow), o0), (m + aside * (w + grow), o0), (m + aside * (w + grow - 0.002), o1), (m - aside * (w + grow - 0.002), o1))]))
+    car.loft("Gloss", sides, POCKET, both=True, crease=30.0)
+    car.loft("Gloss", faces, ALLOY, both=True, crease=30.0)
+
+
 for s in (0.0, BASE):
-    tyre(car, s, 0.905, WHEEL, WHEEL, 0.262, 0.234)
+    tyre(car, s, 0.905, WHEEL, WHEEL, 0.262, 0.234, [(118, "265/60 R18"), (292, "HOLY ANGEL")])
     hub = (s, 0.905, WHEEL)
-    car.lathe("Trim", [(0.225, -0.2), (0.218, -0.06), (0.222, -0.04)], hub, POCKET, 40, both=True)
-    car.lathe("Gloss", [(0.222, -0.04), (0.234, -0.026), (0.24, -0.02), (0.238, -0.036)], hub, ALLOY, 40, both=True)
-    car.lathe("Trim", [(0.001, -0.085), (0.16, -0.085), (0.162, -0.1), (0.224, -0.1)], hub, (0.05, 0.05, 0.053), 32, both=True)
-    car.lathe("Trim", [(0.234, -0.215), (0.12, -0.19), (0.001, -0.19)], hub, DARK, 24, both=True)  # (the wheel seen from under the car)
-    car.box("Trim", (s + 0.13, 0.81, WHEEL + 0.04), (0.07, 0.05, 0.15), (0.09, 0.09, 0.1), 0.01, both=True)
-    for k in range(6):  # six pairs of spokes: dark sides, a cut bright face
-        for lean in (-1, 1):
-            face_, back_ = [], []
-            for r, wide, out in ((0.045, 0.034, -0.03), (0.09, 0.034, -0.022), (0.16, 0.038, -0.024), (0.226, 0.05, -0.03)):
-                a = math.radians(k * 60 + 90) + lean * (math.radians(8.0) + math.radians(5.5) * (r / 0.226))
-                r_, t_ = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)])
-                middle = np.array(hub) + r_ * r
-                for ring, w, o0, o1 in ((face_, wide * 0.5, out - 0.008, out), (back_, wide * 0.5 + 0.005, out - 0.045, out - 0.004)):
-                    ring.append(np.array([middle - t_ * w + np.array([0, o0, 0]), middle + t_ * w + np.array([0, o0, 0]), middle + t_ * w * 0.92 + np.array([0, o1, 0]), middle - t_ * w * 0.92 + np.array([0, o1, 0])]))
-            car.loft("Trim", back_, POCKET, both=True, crease=30.0)
-            car.loft("Gloss", face_, ALLOY, both=True, crease=30.0)
-    car.lathe("Gloss", [(0.066, -0.04), (0.064, -0.022), (0.05, -0.014), (0.046, -0.004), (0.03, 0.002), (0.001, 0.004)][::-1], hub, (0.6, 0.61, 0.63), 24, both=True)
+    car.lathe("Gloss", [(0.225, -0.2), (0.217, -0.06), (0.219, -0.03)], hub, POCKET, 44, both=True)
+    car.lathe("Gloss", [(0.219, -0.03), (0.222, -0.022), (0.236, -0.018), (0.241, -0.02), (0.239, -0.036)], hub, ALLOY, 44, both=True)
+    # Behind the spokes: the brake disc with its bell and holes, the caliper; the wheel's back as seen from under the car.
+    car.lathe("Gloss", [(0.001, -0.085), (0.075, -0.085), (0.078, -0.098), (0.158, -0.098), (0.16, -0.112)], hub, (0.2, 0.2, 0.205), 32, both=True)
+    car.lathe("Trim", [(0.16, -0.112), (0.224, -0.112)], hub, DARK, 32, both=True)
+    car.lathe("Trim", [(0.234, -0.215), (0.12, -0.19), (0.001, -0.19)], hub, DARK, 24, both=True)
+    for k in range(18):
+        t = math.radians(k * 20)
+        car.lathe("Trim", [(0.005, -0.0975), (0.001, -0.0972)], (s + 0.118 * math.cos(t), 0.905, WHEEL + 0.118 * math.sin(t)), DARK, 6, both=True)
+    car.box("Gloss", (s + 0.135, 0.822, WHEEL + 0.045), (0.07, 0.05, 0.16), (0.14, 0.14, 0.15), 0.01, both=True)
+    turned = lambda t, along, aside=0.0: (along * math.cos(t) - aside * math.sin(t), along * math.sin(t) + aside * math.cos(t))
+    for k in range(3):
+        t = math.radians(113 + 120 * k)
+        for e in (-1, 1):
+            spoke(hub, turned(t, 0.055, e * 0.03), turned(t, 0.209, e * 0.082), 0.036, 0.047)
+        panel = [turned(t, 0.075, -0.02), turned(t, 0.215, -0.062), turned(t, 0.215, 0.062), turned(t, 0.075, 0.02)]
+        car.loft("Gloss", [np.array([(s - a, 0.905 + o, WHEEL + b) for a, b in panel]) for o in (-0.07, -0.05)], (0.085, 0.087, 0.092), both=True, crease=30.0)
+        t += math.radians(60)
+        for e in (-1, 1):
+            spoke(hub, turned(t, 0.052, e * 0.017), turned(t, 0.221, e * 0.025), 0.02, 0.026)
+    car.lathe("Gloss", [(0.001, 0.0045), (0.028, 0.002), (0.042, -0.005), (0.046, -0.016), (0.06, -0.02), (0.066, -0.05)], hub, (0.66, 0.67, 0.69), 28, both=True)
+    for flip in BOTH:
+        p = np.array([s, 0.9085, WHEEL]) * flip
+        oval_ring(car, "Chrome", p, (0, flip[1], 0), (-1, 0, 0), (0, 0, 1), 0.044, 0.03, 0.004, 0.003, parts=16)
+        oval_ring(car, "Chrome", p, (0, flip[1], 0), (-1, 0, 0), (0, 0, 1), 0.012, 0.026, 0.003, 0.003, parts=12)
     for k in range(6):
-        a = math.radians(k * 60 + 60)
-        car.lathe("Trim", [(0.01, -0.03), (0.01, -0.008), (0.001, -0.004)][::-1], (s + 0.082 * math.cos(a), 0.905, WHEEL + 0.082 * math.sin(a)), (0.3, 0.3, 0.31), 6, both=True)
+        t = math.radians(k * 60 + 53)
+        at = (s - 0.07 * math.cos(t), 0.905, WHEEL + 0.07 * math.sin(t))
+        car.lathe("Trim", [(0.001, -0.022), (0.0135, -0.022), (0.0135, -0.05)], at, DARK, 10, both=True)
+        car.lathe("Chrome", [(0.001, -0.004), (0.007, -0.006), (0.0095, -0.011), (0.0095, -0.022)], at, WHITE, 6, both=True)
 
 car.finish(os.path.join(ROOT, "src", "drafts", "aps-godot", "models", "car_fortuner.glb"), os.path.join(ROOT, "assets", "drafts", "3d", "car_fortuner.blend"))

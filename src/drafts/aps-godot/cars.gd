@@ -2,8 +2,9 @@ extends RefCounted
 ## The cars parked on campus: real models of the ones common in the Philippines, built in Blender by
 ## script (tools/blender/car_kit.py and one script per car) into models/car_<id>.glb. A model is one
 ## mesh with its nose to -z and its middle on the ground at the origin; its surfaces are named Paint,
-## Glass, Chrome, Gloss and Trim, and get the materials below. Gloss (lamps, alloys, black trim that
-## shines) and Trim (rubber, plastic, the letters) carry their colours at the corners.
+## Glass, Chrome, Gloss (lamps, alloys, black trim that shines) and Trim (rubber, plastic, seats, the
+## letters), and get the materials below. All carry colours at their corners: for Paint the dust low
+## down and the shade in the gaps, times the car's own colour; for Glass its tint, how solid in alpha.
 
 ## Each model's half width and half length on the ground (metres), for parking and walking round it.
 const MODELS := {
@@ -17,7 +18,7 @@ const SHINE := {
 	"Gloss": [0.25, 0.05, 0.3],
 	"Trim": [0.8, 0.0, 0.25],
 }
-const TINTS := {"Glass": Color("10161a"), "Chrome": Color("d8dce0")}
+const CHROME := Color("d8dce0")
 
 static var _made := {}
 
@@ -45,13 +46,19 @@ static func _mesh(model: String) -> Mesh:
 	return _made[model]
 
 static func _material(surface: String, colour: Color) -> StandardMaterial3D:
-	var tint: Color = colour if surface == "Paint" else TINTS.get(surface, Color.WHITE)
+	var tint := colour if surface == "Paint" else CHROME if surface == "Chrome" else Color.WHITE
 	var key := surface + tint.to_html()
 	if not _made.has(key):
 		var shine: Array = SHINE[surface]
 		var made := StandardMaterial3D.new()
 		made.albedo_color = tint
-		made.vertex_color_use_as_albedo = surface in ["Gloss", "Trim"]
+		made.vertex_color_use_as_albedo = true
+		if surface == "Glass":
+			made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		if surface == "Paint": # (the clear lacquer over it)
+			made.clearcoat_enabled = true
+			made.clearcoat = 0.6
+			made.clearcoat_roughness = 0.08
 		made.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 		made.roughness = shine[0]
 		made.metallic = shine[1]
