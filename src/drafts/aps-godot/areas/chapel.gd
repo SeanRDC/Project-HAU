@@ -302,6 +302,9 @@ var white: Material
 var trim: Material
 var under: Material
 var steel: Material
+var bright: Material
+var mirrored: StandardMaterial3D ## the glass front's reflection (_mirrored_hall)
+var marks := [] ## the rain's marks, laid all together at the end (campus_kit.gd stains)
 var leaves := 0
 
 func build(world: RefCounted) -> void:
@@ -311,6 +314,7 @@ func build(world: RefCounted) -> void:
 	trim = w.material("stucco", Color("fbf9f0"))
 	under = w.material("stucco", Color("dfe0de"))
 	steel = w.material("plain", Color("c3c8c9"))
+	bright = w.material("plain", Color("eef0ee"))
 	kit.grouped(GROUP, func() -> void:
 		kit.grouped(OUTSIDE, func() -> void:
 			_base()
@@ -322,7 +326,8 @@ func build(world: RefCounted) -> void:
 				_boxes(side)
 				_wing_wall(side)
 			_cross()
-			_lamps())
+			_lamps()
+			kit.stains(marks))
 		kit.grouped(SIDES, func() -> void:
 			for side: float in [-1.0, 1.0]:
 				_side(side))
@@ -339,19 +344,40 @@ func _base() -> void:
 	var tiles: Material = w.worn("travertine", Color("f3e2c6"))
 	var face: Material = w.material("concrete", Color("d8d5cb"))
 	kit.slab(floor_outline(), LAWN - 0.15, 0.0, tiles, face)
-	var tread: Material = w.worn("washed", Color("e2bd92"))
-	var nose: Material = w.material("washed", Color("cfa67a"))
-	var riser: Material = w.material("washed", Color("7c6249"))
+	var tread: Material = w.worn("washed", Color("d8bd9b"))
+	var nose: Material = w.material("washed", Color("d59a66"))
+	var riser: Material = w.material("washed", Color("6d543e"))
+	var gap: Material = w.material("plain", Color("6a4c33"))
+	# A course of darker slabs along the floor's edge, before the first step.
+	kit.surface(28, 1, func(u: float, v: float) -> Vector3:
+		return _at(step_edge(0, u * 2.0 - 1.0) + Vector2(0.44 * (1.0 - v), 0), 0.012), Vector3.UP, w.worn("washed", Color("c79f78")))
 	for k in 7:
 		var y := -RISE * k
 		var edge := func(u: float) -> Vector2: return step_edge(k, u * 2.0 - 1.0)
 		if k > 0:
 			kit.surface(28, 1, func(u: float, v: float) -> Vector3:
 				return _at(step_edge(k - 1, u * 2.0 - 1.0).lerp(edge.call(u), v) + Vector2(0.05 * (1.0 - v), 0), y), Vector3.UP, tread)
-		# The tread's edge stands out a little over the darker riser.
-		kit.surface(28, 1, func(u: float, v: float) -> Vector3: return _at(edge.call(u), y - 0.05 * v), Vector3.LEFT, nose)
-		kit.surface(28, 1, func(u: float, v: float) -> Vector3: return _at((edge.call(u) as Vector2) + Vector2(0.03 * v, 0), y - 0.05), Vector3.DOWN, riser)
-		kit.surface(28, 1, func(u: float, v: float) -> Vector3: return _at((edge.call(u) as Vector2) + Vector2(0.03, 0), lerpf(y - 0.05, y - RISE - 0.01, v)), Vector3.LEFT, riser)
+		# The tread's edge stands out a little over the darker riser (the floor's own lies on the floor's side).
+		var set_back := 0.04 if k else -0.006
+		kit.surface(28, 1, func(u: float, v: float) -> Vector3: return _at((edge.call(u) as Vector2) - Vector2(0.012, 0), y - 0.075 * v), Vector3.LEFT, nose)
+		kit.surface(28, 1, func(u: float, v: float) -> Vector3: return _at((edge.call(u) as Vector2) + Vector2(set_back * v, 0), y - 0.075), Vector3.DOWN, riser)
+		kit.surface(28, 1, func(u: float, v: float) -> Vector3: return _at((edge.call(u) as Vector2) + Vector2(set_back, 0), lerpf(y - 0.075, y - RISE - 0.01, v)), Vector3.LEFT, riser)
+		var front := PackedVector3Array()
+		var before := PackedVector3Array()
+		for q in 29:
+			front.append(_at(edge.call(q / 28.0), y))
+			before.append(_at(step_edge(maxi(k - 1, 0), q / 14.0 - 1.0) + Vector2(0.05 if k else 0.44, 0), y))
+		marks.append([front, before, 0.34, Kit.Stain.BLOTCHES])
+		marks.append([front, Vector3(0, -0.075, 0), 0.5, Kit.Stain.BLOTCHES])
+		# The joints between its slabs, broken from step to step.
+		var z := -9.4 - 0.47 * k + 0.55 * (k % 2)
+		while z < 9.4 + 0.47 * k:
+			var p := step_edge(k, z / (9.57 + 0.476 * k))
+			kit.block(p.x - 0.004, p.x + 0.3, y - 0.075, y + 0.003, z - 0.008, z + 0.008, gap)
+			z += 1.1
+	# A line once painted at their foot, worn off in places.
+	var paint: Material = w.material("paint", Color("d9d4c6"))
+	kit.surface(40, 1, func(u: float, v: float) -> Vector3: return _at(step_edge(6, u * 2.0 - 1.0) + Vector2(-0.34 - 0.1 * v, 0), PLAZA + 0.008), Vector3.UP, paint)
 	# The low walls at the steps' ends, clad in grey-green stone, a pale coping on them.
 	var clad: Material = w.material("ashlar", Color(1.55, 1.62, 1.4))
 	var coping: Material = w.material("concrete", Color("eceae0"))
@@ -363,6 +389,7 @@ func _base() -> void:
 			top.append(Vector3(p.x, 0.09, p.y * side))
 		kit.sweep(line, 0.35, 1.45, clad)
 		kit.sweep(top, 0.42, 0.07, coping)
+		marks.append([PackedVector3Array(Array(top).map(func(p: Vector3) -> Vector3: return p + Vector3(-0.2, 0.0, 0))), Vector3(0.4, 0, 0), 0.6, Kit.Stain.BLOTCHES])
 
 ## A pillar with mouldings, standing on y 0 in a frame: from x0 to x1 and z0 to z1 its shaft, up to `top`; a sunk
 ## panel up its two seen faces (z1, and x1 with `side_too`).
@@ -372,37 +399,96 @@ func _pillar(here: Kit, x0: float, x1: float, z0: float, z1: float, top: float, 
 		here.block(x0 - row[2], x1 + row[2], row[0], row[1], behind.call(row[2]), z1 + row[2], white if row[2] < 0.1 else trim)
 	here.block(x0, x1, 0.43, top - 0.2, z0, z1, white)
 
+## A half-round pilaster with its middle at (x, z), as the front's corners and the sides have them: a neck and a square
+## slab where the glass ends, over that a bracket that spreads to the cornice.
+func _order(here: Kit, x: float, z: float, thick := 0.135) -> void:
+	here.cylinder(thick, GLASS_TOP - 0.5, Vector3(x, (GLASS_TOP + 0.42) / 2.0, z), white, 14)
+	here.cylinder(thick + 0.035, 0.05, Vector3(x, 0.47, z), trim, 14)
+	here.cylinder(thick + 0.02, 0.035, Vector3(x, GLASS_TOP - 0.17, z), trim, 14)
+	here.cylinder(thick + 0.035, 0.05, Vector3(x, GLASS_TOP - 0.06, z), trim, 14)
+	# (fine dark lines under its mouldings and where it meets the wall: in the shade they are all that draws it)
+	var line: Material = w.material("plain", Color("a9afae"))
+	for y: float in [GLASS_TOP - 0.2, GLASS_TOP - 0.1]:
+		here.cylinder(thick + 0.006, 0.018, Vector3(x, y, z), line, 14)
+	for edge: float in [-thick - 0.012, thick + 0.012]:
+		here.block(x + edge - 0.01, x + edge + 0.01, 0.46, GLASS_TOP - 0.05, z - 0.012, z + 0.004, line)
+	var half := thick + 0.05
+	for row: Array in [[GLASS_TOP + 0.15, half - 0.03], [GLASS_TOP + 0.432, half - 0.03], [GLASS_TOP + 0.812, half + 0.03]]:
+		here.block(x - row[1], x + row[1], row[0], row[0] + 0.018, z - row[1], z + row[1], line)
+	here.block(x - half, x + half, GLASS_TOP - 0.03, GLASS_TOP + 0.15, z - half, z + half, trim)
+	here.block(x - half + 0.04, x + half - 0.04, GLASS_TOP + 0.15, GLASS_TOP + 0.45, z - half + 0.04, z + half - 0.04, white)
+	here.block(x - half + 0.01, x + half - 0.01, GLASS_TOP + 0.45, GLASS_TOP + 0.53, z - half + 0.01, z + half - 0.01, trim)
+	here.taper(Vector2(x, z), GLASS_TOP + 0.53, GLASS_TOP + 0.83, half - 0.05, half + 0.035, white)
+	here.block(x - half - 0.05, x + half + 0.05, GLASS_TOP + 0.83, GLASS_TOP + 0.89, z - half - 0.05, z + half + 0.05, trim)
+	here.block(x - half - 0.02, x + half + 0.02, GLASS_TOP + 0.89, BEAM_TOP - 0.03, z - half - 0.02, z + half + 0.02, white)
+	here.block(x - half - 0.07, x + half + 0.07, BEAM_TOP - 0.03, BEAM_TOP + 0.02, z - half - 0.07, z + half + 0.07, trim)
+
+## A foot of mouldings round x0..x1, z0..z1: a broad plinth, a hollow, a round, two fillets.
+func _foot(here: Kit, x0: float, x1: float, z0: float, z1: float) -> void:
+	for row: Array in [[0.0, 0.2, 0.14, trim], [0.2, 0.25, 0.09, white], [0.25, 0.33, 0.115, trim], [0.33, 0.39, 0.06, white], [0.39, 0.44, 0.03, trim]]:
+		here.block(x0 - row[2], x1 + row[2], row[0], row[1], z0 - row[2], z1 + row[2], row[3])
+
+## The pointed relief between two brackets.
+func _peak(here: Kit, x: float, z: float) -> void:
+	here.prism(PackedVector2Array([Vector2(x - 0.15, GLASS_TOP + 0.2), Vector2(x + 0.15, GLASS_TOP + 0.2), Vector2(x, GLASS_TOP + 0.76)]), 0.03, Vector3(0, 0, z), trim)
+
+## A beam's mouldings from a to b, its frieze's face at z: the lip over the glass, two fine lines, the cornice.
+func _beam(here: Kit, a: float, b: float, z: float, back: float) -> void:
+	here.block(a, b, GLASS_TOP, BEAM_TOP - 0.02, back, z, white)
+	for row: Array in [[GLASS_TOP - 0.02, GLASS_TOP + 0.13, 0.1], [GLASS_TOP + 0.13, GLASS_TOP + 0.17, 0.13], [GLASS_TOP + 0.17, GLASS_TOP + 0.22, 0.05], [GLASS_TOP + 0.77, GLASS_TOP + 0.81, 0.04],
+			[GLASS_TOP + 0.81, GLASS_TOP + 0.87, 0.1], [GLASS_TOP + 0.87, BEAM_TOP - 0.05, 0.07], [BEAM_TOP - 0.05, BEAM_TOP, 0.14]]:
+		here.block(a, b, row[0], row[1], back, z + row[2], trim)
+	var line: Material = w.material("plain", Color("b4b8b6"))
+	for y: float in [GLASS_TOP + 0.2, GLASS_TOP + 0.755]:
+		here.block(a, b, y, y + 0.018, back, z + 0.053, line)
+
 ## The corner pillars, the glass between white posts, the beam over it, and what carries on up behind the fins.
 func _front() -> void:
 	# (in a frame that faces west: x runs south, z out towards the parking)
 	var here := Kit.new(w, -PI / 2.0, kit.frame.origin)
+	var line: Material = w.material("stucco", Color("c9cbc8"))
+	var dark: Material = w.material("plain", Color("4a4f52"))
 	for side: float in [-1.0, 1.0]:
 		var a := minf(side * GLASS, side * FRONT)
 		var b := maxf(side * GLASS, side * FRONT)
-		_pillar(here, a + 0.08, b - 0.08, -1.17, 0.02, GLASS_TOP + 0.32)
-		# Twin sunk panels up the shaft, as on the photos: raised fillets round them.
-		for x: float in [a + 0.2, (a + b) / 2.0 - 0.02, b - 0.24]:
-			here.block(x, x + 0.04, 0.62, GLASS_TOP - 0.14, 0.02, 0.045, trim)
-		for y: float in [0.6, GLASS_TOP - 0.14]:
-			here.block(a + 0.2, b - 0.2, y, y + 0.04, 0.02, 0.045, trim)
-		here.block(a + 0.08, b - 0.08, GLASS_TOP + 0.32, BEAM_TOP - 0.28, -1.17, 0.02, white)
-		here.block(a - 0.05, b + 0.05, BEAM_TOP - 0.28, BEAM_TOP - 0.16, -1.29, 0.1, white)
-		here.block(a - 0.14, b + 0.14, BEAM_TOP - 0.16, BEAM_TOP, -1.38, 0.2, trim)
-		# The piers that carry on through the fins to the roof.
+		# A corner pillar: half-round pilasters up its edges, two on the front and one round the corner.
+		here.block(a + 0.1, b - 0.1, 0.4, BEAM_TOP - 0.02, -1.13, -0.06, white)
+		_foot(here, a + 0.07, b - 0.07, -1.17, 0.07)
+		for p: Vector2 in [Vector2(a + 0.22, -0.05), Vector2(b - 0.22, -0.05), Vector2(side * (FRONT - 0.12), -0.98)]:
+			_order(here, p.x, p.y)
+		for x: float in [a + 0.41, b - 0.45]: # the edges of its sunk middle
+			here.block(x, x + 0.04, 0.44, GLASS_TOP - 0.03, -0.06, -0.035, trim)
+		here.block(a + 0.1, b - 0.1, GLASS_TOP + 0.02, GLASS_TOP + 0.09, -1.13, -0.02, trim)
+		here.block(a + 0.1, b - 0.1, GLASS_TOP + 0.83, GLASS_TOP + 0.89, -1.16, 0.0, trim)
+		here.block(a + 0.02, b - 0.02, BEAM_TOP - 0.05, BEAM_TOP + 0.01, -1.2, 0.05, trim)
+		_peak(here, (a + b) / 2.0, -0.05)
+		# The piers that carry on through the fins to the roof, a joint down them, a small camera on the ledge.
 		here.block(a + 0.12, b - 0.12, BEAM_TOP, 9.6, -1.1, -0.02, white)
-	here.block(-GLASS, GLASS, GLASS_TOP, BEAM_TOP - 0.16, -0.7, -0.1, white)
-	for row: Array in [[GLASS_TOP - 0.02, GLASS_TOP + 0.14, 0.06], [GLASS_TOP + 0.14, GLASS_TOP + 0.24, 0.02], [BEAM_TOP - 0.3, BEAM_TOP - 0.16, 0.0], [BEAM_TOP - 0.16, BEAM_TOP, 0.1]]:
-		here.block(-GLASS, GLASS, row[0], row[1], -0.7, row[2] - 0.02, trim)
+		here.block(a + 0.13, a + 0.15, BEAM_TOP, 5.9, -0.02, -0.014, line)
+		here.block(side * 11.75 - 0.05, side * 11.75 + 0.05, BEAM_TOP + 0.01, BEAM_TOP + 0.12, 0.0, 0.2, dark)
+	_beam(here, -GLASS - 0.02, GLASS + 0.02, -0.12, -0.7)
 	here.block(-GLASS - 0.12, GLASS + 0.12, BEAM_TOP, 9.6, -0.6, -0.22, white)
+	# The joints between the wall's boards and the frieze's, a pipe along the top of the wall, a small loudspeaker.
+	for x: float in [-8.1, -5.4, -2.7, 0.0, 2.7, 5.4, 8.1]:
+		here.block(x - 0.01, x + 0.01, GLASS_TOP + 0.22, GLASS_TOP + 0.77, -0.12, -0.114, line)
+		here.block(x - 0.01, x + 0.01, BEAM_TOP, 7.0, -0.22, -0.214, line)
+	here.bar(Vector3(-GLASS, 5.42, -0.18), Vector3(GLASS, 5.42, -0.18), 0.022, w.material("plain", Color("d7d9d6")))
+	here.piece(Vector3(0.18, 0.14, 0.12), Vector3(0.02, BEAM_TOP + 0.09, -0.1), w.material("plain", Color("b5b9b8")))
 	# The brass plaque on the south pillar.
-	here.block(11.3, 11.62, 1.35, 1.8, 0.045, 0.07, w.material("plain", Color("a9803c")))
-	here.block(11.35, 11.57, 1.42, 1.73, 0.07, 0.076, w.material("plain", Color("5e4522")))
-	# Glass: white posts, joints between frameless panes, over the doors a pane of its own.
+	here.block(11.27, 11.63, 1.3, 1.8, -0.06, -0.03, w.material("plain", Color("3a2c19")))
+	here.picture(Vector3(11.45, 1.55, -0.026), Vector2(0.32, 0.46), _plaque())
+	# Glass: posts clad in pale green glass, joints between frameless panes, over the doors a pane of its own.
 	var joint: Material = w.material("plain", Color("dfe9e4"))
+	var clad: Material = w.material("plain", Color("d3e4dc"))
+	var seam: Material = w.material("plain", Color("93aaa2"))
 	for z: float in POSTS:
 		for side: float in [-1.0, 1.0]:
-			kit.block(0.2, 0.5, 0.0, GLASS_TOP, side * z - 0.15, side * z + 0.15, trim)
-			kit.block(0.16, 0.54, 0.0, 0.1, side * z - 0.19, side * z + 0.19, white)
+			kit.block(0.2, 0.5, 0.0, GLASS_TOP, side * z - 0.13, side * z + 0.13, clad)
+			for edge: float in [-0.135, 0.135]:
+				kit.block(0.185, 0.21, 0.0, GLASS_TOP, side * z + edge - 0.014, side * z + edge + 0.014, joint)
+			for y: float in [0.62, 1.86, 3.05]:
+				kit.block(0.194, 0.5, y, y + 0.018, side * z - 0.134, side * z + 0.134, seam)
+			kit.block(0.17, 0.53, 0.0, 0.05, side * z - 0.16, side * z + 0.16, steel)
 	var panes := []
 	var runs := [[-GLASS, -7.4, 3], [-4.95, -1.2, 3], [1.2, 4.95, 3], [7.4, GLASS, 3]]
 	for run: Array in runs:
@@ -412,16 +498,85 @@ func _front() -> void:
 			panes.append([Vector3(GLASS_X, 0.02, a), Vector3(GLASS_X, 0.02, a + step), Vector3(GLASS_X, GLASS_TOP, a + step), Vector3(GLASS_X, GLASS_TOP, a)])
 			if k > 0:
 				kit.block(GLASS_X - 0.02, GLASS_X + 0.02, 0.0, GLASS_TOP, a - 0.012, a + 0.012, joint)
+				# (a fin of glass stiffens each joint from behind)
+				panes.append([Vector3(GLASS_X + 0.02, 0.02, a), Vector3(GLASS_X + 0.3, 0.02, a), Vector3(GLASS_X + 0.3, GLASS_TOP, a), Vector3(GLASS_X + 0.02, GLASS_TOP, a)])
 	for door: Array in FRONT_DOORS:
 		panes.append([Vector3(GLASS_X, 2.94, door[0]), Vector3(GLASS_X, 2.94, door[1]), Vector3(GLASS_X, GLASS_TOP, door[1]), Vector3(GLASS_X, GLASS_TOP, door[0])])
-		kit.block(GLASS_X - 0.05, GLASS_X + 0.05, 2.86, 2.94, door[0], door[1], steel)
+		kit.block(GLASS_X - 0.03, GLASS_X + 0.03, 2.87, 2.92, door[0], door[1], steel)
+		for z: float in [door[0] + 0.1, door[1] - 0.1]: # the steel shoes the leaves hang in
+			kit.block(GLASS_X - 0.05, GLASS_X + 0.05, 2.8, 3.0, z - 0.1, z + 0.1, bright)
 	kit.panes(panes, kit.clear_glass(), kit.clear_glass(Color("f3f8f7"), 0.2), 11)
 	kit.block(GLASS_X - 0.03, GLASS_X + 0.03, -0.01, 0.03, -GLASS, GLASS, steel)
+	_mirrored_hall(here)
 
-## The three fins under the roof's front: thin blades, each lower one reaching further out, lit from below at night.
+## The plaque's face: a cross, some lines nobody reads from here.
+func _plaque() -> Image:
+	var image := Image.create(16, 23, false, Image.FORMAT_RGBA8)
+	image.fill(Color("a9803c"))
+	image.fill_rect(Rect2i(1, 1, 14, 21), Color("8a6630"))
+	image.fill_rect(Rect2i(7, 3, 2, 6), Color("e3c27a"))
+	image.fill_rect(Rect2i(5, 4, 6, 2), Color("e3c27a"))
+	for row in 5:
+		var wide: int = [10, 8, 11, 9, 6][row]
+		image.fill_rect(Rect2i(8 - wide / 2, 11 + row * 2, wide, 1), Color("d2ae66"))
+	return image
+
+## What the glass front gives back by day: the white building across the road (PGN, a storey's band under a row of dark
+## windows, again and again), bent a little from pane to pane. Drawn faintly before the glass; the doors carry theirs.
+func _mirrored_hall(here: Kit) -> void:
+	var texels: float = w.SPRITE_TEXELS
+	var wide := roundi(GLASS * 2.0 * texels)
+	var tall := roundi(GLASS_TOP * texels)
+	var image := Image.create(wide, tall, false, Image.FORMAT_RGBA8)
+	var random := RandomNumberGenerator.new()
+	random.seed = 90311
+	var band := Color(0.95, 0.95, 0.9, 0.3)
+	var shade := Color(0.05, 0.08, 0.1, 0.34)
+	var bent := 0.0
+	var lean := 0.0
+	for x in wide:
+		if x % roundi(1.18 * texels) == 0: # another pane: it stands a hair askew
+			bent = random.randf_range(-7.0, 7.0)
+			lean = random.randf_range(-0.05, 0.05)
+		var from_middle := float(x) / wide - 0.5
+		var shift := bent + lean * fmod(x, 1.18 * texels) + 2.0 * sin(x * 0.045) + 46.0 * from_middle * from_middle
+		image.fill_rect(Rect2i(x, 0, 1, tall), Color(0.62, 0.76, 0.86, 0.16))
+		for storey in 4:
+			var y := roundi(storey * 44.0 + shift - 8.0)
+			image.fill_rect(Rect2i(x, y, 1, 23), band)
+			image.fill_rect(Rect2i(x, y + 23, 1, 21), shade)
+			if (x + storey * 7) % 17 < 2: # the uprights between its windows
+				image.fill_rect(Rect2i(x, y + 23, 1, 21), Color(0.8, 0.84, 0.84, 0.2))
+			image.fill_rect(Rect2i(x, y + 34, 1, 1), Color(0.8, 0.84, 0.84, 0.2))
+		image.fill_rect(Rect2i(x, tall - roundi(18.0 + 5.0 * sin(x * 0.02) + 4.0 * sin(x * 0.11)), 1, 40), Color(0.1, 0.17, 0.1, 0.3)) # hedges
+	image.generate_mipmaps()
+	mirrored = w.material("plain").duplicate()
+	mirrored.albedo_texture = ImageTexture.create_from_image(image)
+	mirrored.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part: Array in [[-GLASS, -7.1, 0.03, GLASS_TOP], [-5.25, -0.9, 0.03, GLASS_TOP], [0.9, 5.25, 0.03, GLASS_TOP], [7.1, GLASS, 0.03, GLASS_TOP],
+			[-7.1, -5.25, 2.95, GLASS_TOP], [-0.9, 0.9, 2.95, GLASS_TOP], [5.25, 7.1, 2.95, GLASS_TOP]]:
+		_mirror(tool, Vector3(part[0], part[2], 0.02 - GLASS_X), Vector3(part[1], part[3], 0.02 - GLASS_X), Vector2(part[0], part[1]))
+	var picture := here.mesh(w.commit(tool), Vector3.ZERO, mirrored)
+	picture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.by_day.append(picture)
+
+## One upright piece of the mirrored picture from a corner to the other, showing it from `across.x` to `across.y` (z).
+func _mirror(tool: SurfaceTool, a: Vector3, b: Vector3, across: Vector2) -> void:
+	tool.set_normal(Vector3.BACK)
+	for corner: Vector2 in [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(0, 0)]:
+		tool.set_uv(Vector2((lerpf(across.x, across.y, corner.x) + GLASS) / (GLASS * 2.0), 1.0 - lerpf(a.y, b.y, corner.y) / GLASS_TOP))
+		tool.add_vertex(Vector3(lerpf(a.x, b.x, corner.x), lerpf(a.y, b.y, corner.y), lerpf(a.z, b.z, corner.x)))
+
+## The three fins under the roof's front: thin blades of sheet, each lower one reaching further out, lit from below at
+## night; seams across them, a lip along their edge, the black that rain leaves on them.
 func _fins() -> void:
 	var glowing: Material = _warm_under()
-	for fin: Array in FINS:
+	var seam: Material = w.material("plain", Color("c6cac9"))
+	var lip: Material = w.material("plain", Color("f4f4ee"))
+	for f in FINS.size():
+		var fin: Array = FINS[f]
 		var at := func(u: float, v: float, down: float) -> Vector3:
 			var t := sin((u * 2.0 - 1.0) * PI / 2.0)
 			var a := absf(t)
@@ -432,18 +587,70 @@ func _fins() -> void:
 		kit.surface(56, 4, func(u: float, v: float) -> Vector3: return at.call(u, v, 0.0), Vector3.UP, white)
 		kit.surface(56, 4, func(u: float, v: float) -> Vector3: return at.call(u, v, FIN_THICK), Vector3.DOWN, glowing)
 		kit.surface(56, 1, func(u: float, v: float) -> Vector3: return at.call(u, 0.0, FIN_THICK * v), Vector3.LEFT, trim)
-	# Under the lowest: steel struts from the wall, and a row of small lamps.
-	var dark: Material = w.material("plain", Color("4a4f52"))
-	for z: float in [-9.2, -6.2, -3.2, 3.2, 6.2, 9.2]:
-		var tip := Vector3(-4.0 + absf(z) * 0.12, 6.0, z)
-		kit.bar(Vector3(0.2, 5.15, z), tip, 0.03, steel)
-		kit.bar(Vector3(0.2, 6.35, z), tip, 0.024, steel)
-	var lens: Material = w.glow(Color("fff0cf"), 0.1, 3.0)
-	for k in 10:
-		var z := (k - 4.5) * 2.05
-		var x := -4.3 + 0.022 * z * z
-		kit.cylinder(0.07, 0.16, Vector3(x, 5.82, z), dark, 8)
-		kit.cylinder(0.055, 0.02, Vector3(x, 5.735, z), lens, 8)
+		var edge := PackedVector3Array()
+		var inner := PackedVector3Array()
+		var foot := PackedVector3Array()
+		var root := PackedVector3Array()
+		for k in range(1, 56):
+			var u := k / 56.0
+			edge.append(at.call(u, 0.0, 0.0))
+			foot.append(at.call(u, 0.0, FIN_THICK))
+			var depth: float = fin[2] - edge[-1].x
+			inner.append(at.call(u, minf(1.0, 0.75 / maxf(depth, 0.01)), 0.0))
+			root.append(at.call(u, minf(1.0, 3.4 / maxf(depth, 0.01)), 0.0))
+		kit.sweep(PackedVector3Array(Array(edge).map(func(p: Vector3) -> Vector3: return p + Vector3(0.035, 0.03, 0))), 0.07, 0.05, lip)
+		marks.append([edge, inner, 0.7, Kit.Stain.BLOTCHES])
+		marks.append([edge, root, 0.4, Kit.Stain.RUNS, 3.2])
+		marks.append([edge, foot, 0.45, Kit.Stain.RUNS, 0.2])
+		var z: float = -fin[4] + 1.6
+		while z < fin[4] - 1.0:
+			var u := asin(z / fin[4]) / PI + 0.5
+			var deep: float = fin[2] - (at.call(u, 0.0, 0.0) as Vector3).x
+			if deep > 0.5:
+				var across := PackedVector3Array([at.call(u, 0.02, -0.018), at.call(u, minf(0.98, 3.6 / deep), -0.018)])
+				kit.sweep(across, 0.03, 0.02, seam)
+			z += 1.72
+		# Short posts hold the next one up.
+		if f > 0:
+			for side: float in [-1.0, 1.0]:
+				for far: float in [3.4, 8.6]:
+					var p: Vector3 = at.call(asin(far / fin[4]) / PI + 0.5, 0.42, 0.0)
+					kit.block(p.x - 0.05, p.x + 0.05, p.y, p.y + 1.1, side * far - 0.05, side * far + 0.05, w.material("plain", Color("dfe2e0")))
+	_trusses()
+
+## Under the lowest fin: steel brackets slanting up from the wall to its edge, a rib from each to the fin over it every
+## half metre, two rails along them, and a pipe with a row of round spot lamps.
+func _trusses() -> void:
+	var fin: Array = FINS[2]
+	var frame: Material = w.material("plain", Color("aeb3b2"))
+	var edge_x := func(z: float) -> float: return fin[0] + (fin[2] - fin[0]) * pow(absf(z) / fin[4], 2.31)
+	var under_y := func(x: float, z: float) -> float:
+		return fin[1] + (fin[3] - fin[1]) * z * z / (fin[4] * fin[4]) + 0.17 * (x - float(edge_x.call(z))) - FIN_THICK
+	var rails := [PackedVector3Array(), PackedVector3Array()]
+	for k in 8:
+		var z := (k - 3.5) * 2.75
+		var x0: float = float(edge_x.call(z)) + 0.4
+		var tip := Vector3(x0, under_y.call(x0, z), z)
+		var wall := Vector3(0.2, 5.3, z)
+		kit.bar(wall, tip, 0.035, frame)
+		for q in range(0, 9):
+			var p := wall.lerp(tip, q / 9.0)
+			kit.bar(p, Vector3(p.x, under_y.call(p.x, z), z), 0.014, frame)
+		for r in 2:
+			var p := wall.lerp(tip, [0.45, 0.8][r])
+			rails[r].append(p)
+	for line: PackedVector3Array in rails:
+		for i in line.size() - 1:
+			kit.bar(line[i], line[i + 1], 0.02, frame)
+	var before := Vector3.INF
+	for k in 13:
+		var z := (k - 6.0) * 1.62
+		var x: float = float(edge_x.call(z)) + 0.95
+		var pipe := Vector3(x, float(under_y.call(x, z)) - 0.1, z)
+		if before != Vector3.INF:
+			kit.bar(before, pipe, 0.02, frame)
+		kit.spot_lamp(pipe - Vector3(0, 0.17, 0), Vector3(-0.35, -1.0, 0.0) if k % 2 else Vector3(0.5, -1.0, 0.0))
+		before = pipe
 
 ## A white soffit that takes on the lamps' warm light after dark.
 var _warm: StandardMaterial3D
@@ -457,7 +664,8 @@ func _warm_under() -> StandardMaterial3D:
 		w.glows.append([_warm, 0.0, 0.42])
 	return _warm
 
-## The roof: a white shell with rain's grey on it, its edge a thick white line, a slightly domed soffit.
+## The roof: a white shell of sheets with rain's grey on it, a lip along its edge, seams from its ridge down to the edge,
+## a slightly domed soffit.
 func _roof() -> void:
 	var edge := Kit.smooth(PackedVector2Array(ROOF), 2, Vector2(ROOF[1].x, -ROOF[1].y))
 	var n := edge.size() - 1
@@ -475,10 +683,56 @@ func _roof() -> void:
 		var i := roundi(u * n)
 		var c := v * 2.0 - 1.0
 		return Vector3(edge[i].x, minf(float(shell.call(i, c)) - 0.1, rims[i] - ROOF_THICK + 0.4 * (1.0 - c * c) * minf(1.0, edge[i].y / 8.0)), edge[i].y * c), Vector3.DOWN, _warm_under())
+	var seam: Material = w.material("plain", Color("c3c6c3"))
+	var lip: Material = w.material("plain", Color("f4f4ee"))
+	var ridge := PackedVector3Array()
+	for i in n + 1:
+		if edge[i].x > 24.6 and edge[i].x < 30.4:
+			continue # (the cross's frame stands there)
+		ridge.append(Vector3(edge[i].x, crowns[i] + 0.04, 0.0))
 	for side: float in [-1.0, 1.0]:
 		kit.surface(n, 1, func(u: float, v: float) -> Vector3:
 			var i := roundi(u * n)
 			return Vector3(edge[i].x, rims[i] - ROOF_THICK * v, edge[i].y * side), Vector3(-0.1, 0, side), trim)
+		# The lip round its edge, the black along it and running over it.
+		var line := PackedVector3Array()
+		var low := PackedVector3Array()
+		var inner := PackedVector3Array()
+		var far := PackedVector3Array()
+		for i in range(1, n + 1):
+			line.append(Vector3(edge[i].x, rims[i] + 0.035, edge[i].y * side))
+			low.append(Vector3(edge[i].x, rims[i] - ROOF_THICK, edge[i].y * side))
+			var from_edge := func(metres: float) -> Vector3:
+				var c := maxf(0.05, 1.0 - metres / maxf(edge[i].y, 1.0))
+				return Vector3(edge[i].x, float(shell.call(i, c)) + 0.004, edge[i].y * c * side)
+			inner.append(from_edge.call(1.5))
+			far.append(from_edge.call(5.2))
+		kit.sweep(line, 0.09, 0.05, lip)
+		marks.append([line, inner, 0.6, Kit.Stain.BLOTCHES])
+		marks.append([line, far, 0.36, Kit.Stain.RUNS, 5.0])
+		marks.append([line, low, 0.5, Kit.Stain.RUNS, 0.3])
+		# Its seams.
+		for i in range(2, n, 2):
+			if edge[i].x > 24.6 and edge[i].x < 30.4:
+				continue
+			var across := PackedVector3Array()
+			for q in 9:
+				var c := lerpf(0.02, 0.985, q / 8.0)
+				across.append(Vector3(edge[i].x, float(shell.call(i, c)) + 0.022, edge[i].y * c * side))
+			kit.sweep(across, 0.045, 0.03, seam)
+	# One long seam down each side, halfway, and the capping along the ridge.
+	for c: float in [-0.52, 0.52]:
+		var along := PackedVector3Array()
+		for i in range(3, n + 1):
+			along.append(Vector3(edge[i].x, float(shell.call(i, c)) + 0.02, edge[i].y * c))
+		kit.sweep(along, 0.04, 0.03, seam)
+	var before := PackedVector3Array()
+	for p in ridge:
+		if not before.is_empty() and p.x - before[-1].x > 3.0:
+			kit.sweep(before, 0.3, 0.05, lip)
+			before = PackedVector3Array()
+		before.append(p)
+	kit.sweep(before, 0.3, 0.05, lip)
 	# The straight end at the back, on the Formation Center's wall.
 	kit.surface(1, 24, func(u: float, v: float) -> Vector3:
 		var c := v * 2.0 - 1.0
@@ -723,8 +977,8 @@ func _cross() -> void:
 
 ## After dark: the hall's light on the terrace, lamps under the fins and along the sides.
 func _lamps() -> void:
-	for z: float in [-8.0, 0.0, 8.0]:
-		kit.omni(Vector3(-3.4, 4.6, z), 2.6, 10.0, Color("ffcf90"))
+	for z: float in [-7.6, 0.0, 7.6]:
+		kit.omni(Vector3(-3.0, 4.7, z), 5.6 if z == 0.0 else 4.6, 11.0, Color("ffd596"))
 	for side: float in [-1.0, 1.0]:
 		for along: float in [4.5, 13.5]:
 			var p := beside(along, 2.6, side)

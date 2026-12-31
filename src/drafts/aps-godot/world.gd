@@ -133,6 +133,8 @@ var root: Node3D
 var lamps: Array[Light3D] = []
 ## Emissive materials whose glow follows the time of day: [material, day energy, night energy].
 var glows: Array = []
+## What shows by day only: a glass front's reflection.
+var by_day: Array[Node3D] = []
 ## Every tree built: (x, y, z) of its foot and its height, for the leaves and light shafts.
 var trees: Array[Vector4] = []
 var box_count := 0
@@ -630,6 +632,8 @@ func set_night(night: bool) -> void:
 		(entry[0] as StandardMaterial3D).emission_energy_multiplier = entry[2] if night else entry[1]
 	for light in lamps:
 		light.visible = night
+	for part in by_day:
+		part.visible = not night
 
 func _texture(kind: String) -> Texture2D:
 	if _textures.has(kind):
