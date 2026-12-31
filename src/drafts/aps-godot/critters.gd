@@ -33,7 +33,7 @@ const SCARE_RUNNING := 4.5
 const CATS := [
 	{"name": "Mingming", "home": Vector2(-6.0, 6.2), "coat": "orange"},
 	{"name": "Kiko", "home": Vector2(46.6, 40.0), "coat": "tuxedo"}, # past the canteen's tip: the patio is Nonox's,
-	{"name": "Tisay", "home": Vector2(-31.0, 57.0), "coat": "grey"},
+	{"name": "Tisay", "home": Vector2(-32.5, 57.5), "coat": "grey"},
 	{"name": "Itim", "home": Vector2(-24.0, 118.5), "coat": "black"},
 	{"name": "Puti", "home": Vector2(-118.0, 83.0), "coat": "white"},
 ]

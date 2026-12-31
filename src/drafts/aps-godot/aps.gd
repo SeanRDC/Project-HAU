@@ -7,7 +7,7 @@ const World := preload("res://world.gd")
 const Student := preload("res://student.gd")
 const Sound := preload("res://audio.gd")
 const Chapel := preload("res://areas/chapel.gd")
-const ChapelSouth := preload("res://areas/chapel_south.gd")
+const ChapelGrounds := preload("res://areas/chapel_grounds.gd")
 const Roads := preload("res://roads.gd")
 const CampusPlan := preload("res://campus_plan.gd")
 const Plots := preload("res://areas/plots.gd")
@@ -50,7 +50,7 @@ const CANTEEN_FACE_X := 33.0
 ## Where the canteen framing brings the student: the patio, in front of the steps.
 const CANTEEN_SPOT := Vector2(31.0, 10.3)
 ## Where the chapel framing (key 6) brings the student: the plaza, by the HAU seal.
-const CHAPEL_SPOT := Vector2(-34.0, 55.0)
+const CHAPEL_SPOT := Vector2(-36.0, 59.4)
 ## Where the gym framings bring the student: the apron in front, the lane by the side entrance.
 const GYM_SPOT := Vector2(50.0, 95.8)
 const GYM_SIDE_SPOT := Vector2(79.0, 60.8)
@@ -96,6 +96,11 @@ const STUDENT_CENTER_SPOT := Vector2(-121.0, 83.4)
 ## Where --view=formation brings the student: the Formation Center's drop-off, by its steps.
 const FORMATION_SPOT := Vector2(28.0, 58.0)
 const MAX_WIDTH := 140.0
+## On the chapel's lawns it looks down at least this steeply; and from the APS road, zoomed out past APS_CUT_WIDTH
+## (closer in the lawn and the chapel are cut away), so steeply that the road shows over the chapel's roof.
+const LAWN_PITCH := 15.0
+const APS_CUT_WIDTH := 68.0
+const ROOF_PITCH := 23.6
 ## On the boulevard the camera looks down at least this steeply, so the hedge along the
 ## lane does not hide the red-paver walk (or the student's legs) behind it.
 const MIDDLE_PITCH := 16.0
@@ -159,6 +164,10 @@ var follow := Vector2.ZERO
 var leg := 0.0
 ## 0..1: how far the camera has turned to face the chapel's glass front across its plaza.
 var chapel := 0.0
+## 0..1: how far it has turned right round to look south at the chapel, from the lawn and the walk along the APS road.
+var chapel_north := 0.0
+## 1 while the APS road's view cuts away the lawn and the chapel behind the camera (_update_aps_cut).
+var aps_cut := 0.0
 ## 1 faces the gym's front (east) from the east road and the apron; gable adds a
 ## further quarter turn to face its north gable from the lane.
 var gym := 0.0
@@ -203,8 +212,10 @@ var mgn := 0.0
 ## 0..1: how far it has turned to look west at PGN's east face from the west road beside it
 ## (a quarter turn back from north, not three on: from APS's road it turns the short way).
 var pgn_east := 0.0
-## 0..1: how far the camera faces the Formation Center (west, from over the east road).
+## 0..1: how far the camera faces the Formation Center (west, from over the east road), and in how many quarter
+## turns it gets there: three on, or one back when it comes from or leaves for the chapel's south lawn.
 var formation := 0.0
+var _formation_turns := 3.0
 ## 0..1: how far the camera faces east down the Covered Court (on its floor).
 var court := 0.0
 ## 0..1: in the lane behind the canteen, how far the camera faces east at Sacred Heart's
@@ -247,6 +258,8 @@ var _control_south := 0.0
 var _control_lane_east := 0.0
 var _control_hall := 0.0
 var _control_hall_kept := false
+var _control_on_lawn := false
+var _control_kept := NAN
 ## 0..1: how far the student is inside SJH's covered walkway (the same cutaway as the hallway).
 var walkway := 0.0
 ## 0..1: how far the student is inside the APS hallway (the cutaway and glide).
@@ -533,10 +546,8 @@ func _set_zoom(value: float, immediate := false) -> void:
 static func leg_for(x: float, z: float) -> float:
 	var turn := clampf(smoothstep(16.0, 26.0, x) + smoothstep(4.0, 12.0, z) * smoothstep(12.0, 18.0, x), 0.0, 1.0)
 	turn *= (1.0 - Hallway.hall_for(x, z)) * (1.0 - BesideAps.lane_for(x, z))
-	return turn * (1.0 - smoothstep(30.0, 34.0, z)) * (1.0 - smoothstep(42.6, 43.8, x))
+	return turn * (1.0 - smoothstep(30.0, 34.0, z)) * (1.0 - smoothstep(42.6, 43.8, x)) * (1.0 - ChapelGrounds.over_kerb(x, z))
 
-## How far the camera should turn to face the chapel: on the lawn path past halfway,
-## on the plaza and parking, and on the west road beside them.
 ## How far the camera should turn to face the gym's front: on the east road past the
 ## canteen's tip (where it looked north) and on the apron in front of the gym.
 static func gym_for(x: float, z: float) -> float:
@@ -578,10 +589,19 @@ static func perch_for(x: float, z: float, level: float) -> float:
 	var p := Gym.gym_local(x, z)
 	return 1.0 if GymInterior.perched(p.x, p.y, level) else 0.0
 
+## How far the camera should turn to face the chapel's front: on its parking, the ring and the front terrace, inside
+## it, and on the west road beside them.
 static func chapel_for(x: float, z: float) -> float:
-	return smoothstep(24.0, 32.0, z) * (1.0 - smoothstep(-24.0, -18.0, x)) * (1.0 - Sjh.view_for(x, z)) * (1.0 - Mgn.reach(x, z)) \
+	return ChapelGrounds.front_for(x, z) * (1.0 - Sjh.view_for(x, z)) * (1.0 - Mgn.reach(x, z)) \
 		* (1.0 - MiddleRoad.view_for(x, z)) * (1.0 - Pgn.lane_for(x, z)) * (1.0 - Pgn.east_for(x, z)) * (1.0 - Sjh.rear_for(x, z)) \
 		* (1.0 - Djdn.view_for(x, z)) * (1.0 - SideGate.view_for(x, z)) * (1.0 - Epiphany.view_for(x, z)) * (1.0 - Rotonda.view_for(x, z))
+
+## Facing the chapel's north side, or its south side, from the lawn there: what the Formation Center's view leaves.
+static func chapel_north_for(x: float, z: float) -> float:
+	return ChapelGrounds.north_for(x, z) * (1.0 - Formation.view_for(x, z))
+
+static func chapel_south_for(x: float, z: float) -> float:
+	return ChapelGrounds.south_for(x, z) * (1.0 - Formation.view_for(x, z))
 
 ## Facing the Main Building's front from its drive (east), or east inside it: what the
 ## boulevard's and the side gate's views leave.
@@ -601,6 +621,8 @@ func _snap_follow() -> void:
 	follow = Vector2(student.position.x - 0.15, student.position.z)
 	leg = leg_for(student.position.x, student.position.z)
 	chapel = chapel_for(student.position.x, student.position.z)
+	chapel_north = chapel_north_for(student.position.x, student.position.z)
+	aps_cut = _aps_cut_for()
 	gym = gym_for(student.position.x, student.position.z)
 	gable = gable_for(student.position.x, student.position.z)
 	arena = arena_for(student.position.x, student.position.z)
@@ -611,11 +633,12 @@ func _snap_follow() -> void:
 	mgn = mgn_for(student.position.x, student.position.z)
 	pgn_east = Pgn.east_for(student.position.x, student.position.z)
 	formation = Formation.view_for(student.position.x, student.position.z)
+	_count_formation_turns(true)
 	court = CoveredCourt.view_for(student.position.x, student.position.z)
 	var in_lane := BesideAps.lane_for(student.position.x, student.position.z)
 	lane_east = in_lane * BesideAps.lane_east_for(student.position.x, student.position.z)
 	lane_west = in_lane - lane_east
-	south_walk = ChapelSouth.view_for(student.position.x, student.position.z)
+	south_walk = chapel_south_for(student.position.x, student.position.z)
 	var on_middle := MiddleRoad.view_for(student.position.x, student.position.z)
 	middle = on_middle * MiddleRoad.south_for(student.position.z)
 	middle_north = on_middle - middle
@@ -644,14 +667,28 @@ func _yaw() -> float:
 ## The camera's turn in quarter turns (SJH's and the boulevard's south half turns count
 ## two, MGN's three; the boulevard's north view adds none); the controls use it too.
 func _turns() -> float:
-	return leg + chapel + gym + gable + arena * face + 2.0 * sjh + 3.0 * mgn + 2.0 * middle - pgn_east + 3.0 * formation + court + lane_east - lane_west + djdn_front + SideGate.GATE_TURNS * gate_view - epi_west
+	return leg + chapel + 2.0 * chapel_north + gym + gable + arena * face + 2.0 * sjh + 3.0 * mgn + 2.0 * middle - pgn_east + _formation_turns * formation + court + lane_east - lane_west + djdn_front + SideGate.GATE_TURNS * gate_view - epi_west
+
+## The Formation Center's front is three quarter turns on from the APS front, or one back: the same picture, so the
+## count can change over while the view is all its own, to whichever way out is near. It then turns the short way.
+func _count_formation_turns(anew := false) -> void:
+	if anew or formation > 0.9995 or formation < 0.0005:
+		var z := student.position.z
+		_formation_turns = -1.0 if z > (56.0 if _formation_turns < 0.0 else 62.0) else 3.0
 
 ## The turn the controls use: the camera's, except that on the boulevard the side it faces
 ## stays the one it faced when the current direction was pressed, until it is let go or
 ## changed. Holding S from PGN's side then walks straight across to the Main Building's,
 ## although the camera turns round to face that side on the way. The gym does the same at its doors
-## and across the hall's middle line, where the camera swings half way round.
+## and across the hall's middle line, where the camera swings half way round, and so does stepping over the kerb
+## between the APS road and the chapel's lawn.
 func _control_turns(direction: Vector2) -> float:
+	var on_lawn := ChapelGrounds.north_for(student.position.x, student.position.z) > 0.5
+	if direction == Vector2.ZERO or direction != _control_direction:
+		_control_kept = NAN
+	elif on_lawn != _control_on_lawn and is_nan(_control_kept) and chapel + leg + formation < 0.5:
+		_control_kept = 0.0 if on_lawn else 2.0
+	_control_on_lawn = on_lawn
 	var in_hall := gable + arena * face
 	if direction == Vector2.ZERO or direction != _control_direction:
 		_control_hall_kept = false
@@ -667,6 +704,8 @@ func _control_turns(direction: Vector2) -> float:
 	if pressed or on_lane < 0.01:
 		_control_lane_east = lane_east / on_lane if on_lane > 0.01 else 0.0
 	_control_direction = direction
+	if not is_nan(_control_kept):
+		return _control_kept
 	return _turns() - in_hall + _control_hall - 2.0 * middle + 2.0 * on_middle * _control_south - lane_east + lane_west \
 		+ on_lane * (2.0 * _control_lane_east - 1.0)
 
@@ -688,6 +727,7 @@ func _update_camera(delta: float) -> void:
 	follow = follow.lerp(Vector2(student.position.x - 0.15, student.position.z), 1.0 - exp(-delta * 4.0))
 	leg = lerpf(leg, leg_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	chapel = lerpf(chapel, chapel_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
+	chapel_north = lerpf(chapel_north, chapel_north_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	gym = lerpf(gym, gym_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	gable = lerpf(gable, gable_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	arena = lerpf(arena, arena_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
@@ -697,6 +737,7 @@ func _update_camera(delta: float) -> void:
 	mgn = lerpf(mgn, mgn_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	pgn_east = lerpf(pgn_east, Pgn.east_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	formation = lerpf(formation, Formation.view_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
+	_count_formation_turns()
 	court = lerpf(court, CoveredCourt.view_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	djdn_front = lerpf(djdn_front, djdn_front_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	gate_view = lerpf(gate_view, gate_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
@@ -707,7 +748,7 @@ func _update_camera(delta: float) -> void:
 	var east_now := lane_now * BesideAps.lane_east_for(student.position.x, student.position.z)
 	lane_east = lerpf(lane_east, east_now, 1.0 - exp(-delta * 3.0))
 	lane_west = lerpf(lane_west, lane_now - east_now, 1.0 - exp(-delta * 3.0))
-	south_walk = lerpf(south_walk, ChapelSouth.view_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
+	south_walk = lerpf(south_walk, chapel_south_for(student.position.x, student.position.z), 1.0 - exp(-delta * 3.0))
 	var on_middle := MiddleRoad.view_for(student.position.x, student.position.z)
 	var south := on_middle * MiddleRoad.south_for(student.position.z)
 	middle = lerpf(middle, south, 1.0 - exp(-delta * 3.0))
@@ -732,6 +773,10 @@ func _update_camera(delta: float) -> void:
 	var distance := lerpf(lerpf(23.0, 60.0, wide), 90.0, campus)
 	var lift := lerpf(lerpf(3.15, width * 0.24, wide), 1.4, close)
 	lift = lerpf(lift, maxf(lift, distance * tan(deg_to_rad(MIDDLE_PITCH))), clampf(middle + middle_north, 0.0, 1.0))
+	# On the chapel's lawns too, over the parked cars and the kerbs; and zoomed far out from the APS road, over its roof.
+	lift = lerpf(lift, maxf(lift, distance * tan(deg_to_rad(LAWN_PITCH))), clampf(south_walk + chapel_north, 0.0, 1.0))
+	var over_roof := smoothstep(APS_CUT_WIDTH, APS_CUT_WIDTH + 10.0, width) * _on_aps_road(follow.x, follow.y)
+	lift = lerpf(lift, maxf(lift, distance * tan(deg_to_rad(ROOF_PITCH))), over_roof)
 	# Facing the gym it frames the front (sliding in z), or from the lane the north
 	# gable (sliding in x); close up it frames the student's own depth on the road.
 	var gym_face := minf(lerpf(Gym.FRONT_X, follow.x, close), follow.x + 18.0)
@@ -786,8 +831,10 @@ func _update_camera(delta: float) -> void:
 	# student out on the drive at their own depth.
 	var djdn_x := minf(lerpf(Djdn.FRONT, follow.x, close), follow.x + 14.0)
 	var djdn_focus := Vector3(roundf(djdn_x / pixel) * pixel, lerpf(target_y, target_y + 2.5, wide), roundf(follow.y / pixel) * pixel)
-	var focus := Vector3(front, target_y, depth) * (1.0 - leg - chapel - gym - sjh - mgn - middle - middle_north - pgn_east - formation - court - lane_east - lane_west - djdn_front - gate_view - epi_west)
-	focus += Vector3(CANTEEN_FACE_X, target_y, side) * leg + Vector3(reach, target_y, aisle) * chapel + gym_focus * gym
+	# Facing the chapel's north side it frames the lawn ahead of the student, as facing APS or its south side.
+	var lawn_focus := Vector3(roundf(follow.x / pixel) * pixel, target_y, roundf((follow.y + 5.3) / pixel) * pixel)
+	var focus := Vector3(front, target_y, depth) * (1.0 - leg - chapel - chapel_north - gym - sjh - mgn - middle - middle_north - pgn_east - formation - court - lane_east - lane_west - djdn_front - gate_view - epi_west)
+	focus += Vector3(CANTEEN_FACE_X, target_y, side) * leg + Vector3(reach, target_y, aisle) * chapel + lawn_focus * chapel_north + gym_focus * gym
 	focus += sjh_focus * sjh + mgn_focus * mgn + middle_focus * middle + north_focus * middle_north + pgn_focus * pgn_east + formation_focus * formation + court_focus * court
 	focus += sh_focus * lane_east + aps_back_focus * lane_west + djdn_focus * djdn_front
 	# Facing the side gate it frames the student at their own depth on the walk or the circle.
@@ -871,12 +918,24 @@ func _update_camera(delta: float) -> void:
 	# the road and SJH: everything past the road (SJH and its row of cars) is cut away, so
 	# the cars nosed in to the grass stay in front, as in the photos. It fades out as the
 	# chapel's or the gym's view takes over at either end.
-	var facing_north := clampf(1.0 - leg - chapel - gym - sjh - mgn - middle - middle_north - pgn_east - formation - court - lane_east - lane_west - djdn_front - gate_view - epi_west, 0.0, 1.0)
+	var facing_north := clampf(1.0 - leg - chapel - chapel_north - gym - sjh - mgn - middle - middle_north - pgn_east - formation - court - lane_east - lane_west - djdn_front - gate_view - epi_west, 0.0, 1.0)
 	if south_walk * facing_north > 0.0:
 		# (through the ground line, as the plane leans with the camera: then nothing of the
 		# front row's cars stands above it)
 		var road_edge := (Vector3(focus.x, 0.0, Sjh.FRONT_ROW.position.y - 0.5) - camera.position).dot(forward)
 		camera.near = maxf(camera.near, road_edge * smoothstep(0.0, 1.0, south_walk * facing_north))
+	# Facing the chapel's front it stands over PGN, MGN and the boulevard, facing its north side over APS: all beyond
+	# the road between is cut away. On the APS road, facing APS, it stands over the chapel's lawn: the lawn from
+	# APS_CUT on, the chapel with it, is cut away (not zoomed far out: then the student is seen over the roof).
+	if chapel > 0.0:
+		var west_kerb := (Vector3(ChapelGrounds.FRONT_CUT, 0.0, focus.z) - camera.position).dot(forward)
+		camera.near = maxf(camera.near, west_kerb * smoothstep(0.0, 1.0, chapel))
+	if chapel_north > 0.0:
+		var aps_kerb := (Vector3(focus.x, 0.0, ChapelGrounds.north_cut(follow.x)) - camera.position).dot(forward)
+		camera.near = maxf(camera.near, aps_kerb * smoothstep(0.0, 1.0, chapel_north))
+	if aps_cut * facing_north > 0.0:
+		var lawn_line := (Vector3(focus.x, 0.0, ChapelGrounds.APS_CUT) - camera.position).dot(forward)
+		camera.near = maxf(camera.near, lawn_line * aps_cut * smoothstep(0.0, 1.0, facing_north))
 	# Behind SJH, facing north at its back, it stands over the perimeter wall and the trees
 	# along it: everything past the lane's far kerb is cut away (through the ground line), but
 	# never the back itself: turned and pitched, the top corners of the part in frame can
@@ -1399,8 +1458,9 @@ static func travel_places() -> Array:
 		["Sacred Heart square", Vector2(83.5, 14.0), 40.0],
 		["Sacred Heart walkway", Vector2(62.0, 18.6), 28.0],
 		["Chapel plaza", CHAPEL_SPOT, 32.0],
-		["Chapel south walk", Vector2(-8.0, 91.8), 30.0],
-		["Picnic corner", Vector2(29.0, 91.0), 30.0],
+		["Chapel south walk", Vector2(-10.5, 89.6), 36.0],
+		["Chapel north lawn", Vector2(-8.0, 28.0), 36.0],
+		["Picnic corner", Vector2(29.0, 88.0), 30.0],
 		["IH Gym front", GYM_SPOT, 84.0],
 		["IH Gym side", GYM_SIDE_SPOT, 44.0],
 		["IH Gym inside", GYM_IN_SPOT, ARENA_WIDTH],
@@ -1716,6 +1776,7 @@ func _fly(delta: float) -> void:
 ## Walking into the gym from a wide framing glides the zoom in to the hall's; walking
 ## out again glides back, unless the zoom was changed inside.
 func _glide_zoom() -> void:
+	_update_aps_cut()
 	var inside := arena_for(student.position.x, student.position.z) > 0.5
 	if inside and not _was_inside:
 		_zoom_before = target_width if target_width > ARENA_WIDTH + 8.0 else -1.0
@@ -1744,6 +1805,31 @@ func _glide_zoom() -> void:
 var _indoors := false
 var _melt := 0.0
 
+## Lets the picture melt over from what it shows now to what it shows next.
+func _melt_over() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var last := viewport.get_texture().get_image()
+	if last != null and not last.is_empty():
+		(display.material as ShaderMaterial).set_shader_parameter("last_view", ImageTexture.create_from_image(last))
+		_melt = 1.0
+
+## 1 on the road before APS (its sidewalk and kerbs too) where the chapel stands behind the camera.
+static func _on_aps_road(x: float, z: float) -> float:
+	return 1.0 if z > 1.0 and z < 24.0 and x > ChapelGrounds.APS_CUT_X.x and x < ChapelGrounds.APS_CUT_X.y and ChapelGrounds.over_kerb(x, z) < 0.5 else 0.0
+
+func _aps_cut_for() -> float:
+	return _on_aps_road(student.position.x, student.position.z) if target_width < APS_CUT_WIDTH else 0.0
+
+## The APS road's cut comes and goes at once, under a melt: swept in and out it would slice through the chapel.
+func _update_aps_cut() -> void:
+	var now := _aps_cut_for()
+	if now == aps_cut:
+		return
+	if clampf(1.0 - leg - chapel - chapel_north - arena, 0.0, 1.0) > 0.05:
+		_melt_over()
+	aps_cut = now
+
 ## Puts the gym on its own camera layer too, and what is always there with the student.
 func _layer_gym(gym_node: Node3D) -> void:
 	var stack: Array[Node] = [gym_node]
@@ -1765,11 +1851,8 @@ func _update_indoors(immediate: bool) -> void:
 	if now == _indoors:
 		return
 	_indoors = now
-	if not immediate and DisplayServer.get_name() != "headless":
-		var last := viewport.get_texture().get_image()
-		if last != null and not last.is_empty():
-			(display.material as ShaderMaterial).set_shader_parameter("last_view", ImageTexture.create_from_image(last))
-			_melt = 1.0
+	if not immediate:
+		_melt_over()
 	camera.cull_mask = INSIDE_MASK if now else OUTSIDE_MASK
 	environment.background_mode = Environment.BG_COLOR if now else Environment.BG_SKY
 	environment.background_color = DARK_SKY
@@ -1801,7 +1884,7 @@ func _collect_cutaways() -> void:
 	_wing_open = scene.find_child(Djdn.WING_OPEN, true, false)
 	_cafe_room = scene.find_child(StudentCenter.CAFE_GROUP, true, false)
 	for group in [MiddleRoad.NORTH_GROUP, MiddleRoad.SOUTH_GROUP, StudentCenter.ROOF_GROUP, StudentCenter.FRONT_GROUP, CoveredCourt.ROOF_GROUP, SacredHeart.WALK_ROOF,
-			] + Djdn.FADES + Epiphany.FADES + SideGate.FADES + StudentCenter.FADES:
+			Pgn.GROUP] + Djdn.FADES + Epiphany.FADES + SideGate.FADES + StudentCenter.FADES:
 		var items := []
 		var stack: Array[Node] = [scene.find_child(group, group.begins_with("Djdn") or group in Epiphany.FADES or group in SideGate.FADES, false)]
 		while not stack.is_empty():
@@ -1810,6 +1893,36 @@ func _collect_cutaways() -> void:
 				items.append([node, (node as GeometryInstance3D).cast_shadow])
 			stack.append_array(node.get_children())
 		_cutaways.append({"name": group, "alpha": 1.0, "items": items})
+	# The trees, bamboo and picnic sheds on the chapel's lawns, each on its own.
+	var grounds := scene.get_node(ChapelGrounds.GROUP)
+	for prop in ChapelGrounds.props():
+		var items := []
+		for part in grounds.get_node(String(prop["name"])).get_children():
+			if part is GeometryInstance3D:
+				items.append([part, (part as GeometryInstance3D).cast_shadow])
+		_cutaways.append({"name": prop["name"], "alpha": 1.0, "items": items, "prop": prop, "covers": false})
+
+## Whether a cutaway's near plane would slice through such a thing (or leaves it out altogether).
+func _sliced(prop: Dictionary) -> bool:
+	var back := camera.global_basis.z
+	var depth := (camera.position - Vector3(prop["at"].x, 0.0, prop["at"].y)).dot(back)
+	var top: float = prop["top"]
+	var middle := (float(prop["foot"]) + top) / 2.0 # (where it is widest)
+	return minf(depth - middle * back.y - float(prop["half"]), depth - top * back.y) < camera.near
+
+## Whether a thing standing on the ground (ChapelGrounds.props) covers the student on the screen: nearer to the
+## camera, and its crown or roof over them. Once it does, they must be well clear of it before it stops.
+func _covers(prop: Dictionary, did: bool) -> bool:
+	var axes := camera.global_basis
+	var at: Vector2 = prop["at"]
+	var from := Vector3(at.x - student.position.x, 0.0, at.y - student.position.z)
+	var margin := 0.7 if did else 0.25
+	if from.dot(axes.z) < 0.3 or absf(from.dot(axes.x)) > prop["half"] + margin:
+		return false
+	var over := from.dot(axes.y)
+	var round_ := absf(axes.z.y) * float(prop["half"])
+	return over + float(prop["top"]) * axes.y.y + round_ > (student.position.y + 0.1) * axes.y.y - margin \
+		and over + float(prop["foot"]) * axes.y.y - round_ < (student.position.y + 1.75) * axes.y.y + margin
 
 ## Fades the groups standing between the camera and the student out (they keep casting
 ## shadows) and back in, and lights the hall while the student is in it.
@@ -1827,10 +1940,15 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 	var under_arcade := StudentCenter.covered_for(student.position.x, student.position.z) > 0.5
 	for cut in _cutaways:
 		var hidden: bool
-		if cut["name"] == MiddleRoad.NORTH_GROUP or cut["name"] == MiddleRoad.SOUTH_GROUP:
+		if cut.has("prop"):
+			cut["covers"] = _covers(cut["prop"], cut["covers"])
+			hidden = cut["covers"] or _sliced(cut["prop"]) or ChapelGrounds.cleared(cut["prop"]["kind"], student.position.x, student.position.z)
+		elif cut["name"] == MiddleRoad.NORTH_GROUP or cut["name"] == MiddleRoad.SOUTH_GROUP:
 			hidden = on_middle and facing_south == (cut["name"] == MiddleRoad.NORTH_GROUP)
 		elif cut["name"] == StudentCenter.ROOF_GROUP or cut["name"] == StudentCenter.FRONT_GROUP:
 			hidden = under_arcade
+		elif cut["name"] == Pgn.GROUP:
+			hidden = chapel > 0.4
 		elif cut["name"] == CoveredCourt.ROOF_GROUP:
 			hidden = CoveredCourt.under_roof(student.position.x, student.position.z)
 		elif cut["name"] == SacredHeart.WALK_ROOF:
@@ -1948,6 +2066,65 @@ func _walk(direction: Vector2, steps: int) -> void:
 	for i in steps:
 		student.move(direction, false, 0.05)
 		_update_camera(0.05)
+
+## The views round the chapel: its two sides from its lawns, the trees that step aside, the APS road before it.
+func _chapel_view_checks(checks: Dictionary) -> void:
+	var stand := func(x: float, z: float, zoom: float) -> Vector3:
+		student.place(x, z)
+		_set_zoom(zoom, true)
+		_snap_follow()
+		_update_camera(1.0)
+		_update_cutaways(0.0, true)
+		return -camera.global_basis.z
+	var depth := func(at: Vector3) -> float: return (at - camera.position).dot(-camera.global_basis.z)
+	var alpha := func(group: String) -> float:
+		for cut in _cutaways:
+			if cut["name"] == group:
+				return cut["alpha"]
+		return -1.0
+	# From the north lawn it faces south at the chapel, all of APS behind the camera cut away.
+	var ahead: Vector3 = stand.call(-8.0, 28.0, 40.0)
+	checks.chapel_north_view = ahead.dot(Vector3.BACK) > 0.9 and camera.near > depth.call(Vector3(-8.0, 0.0, 5.0)) \
+		and camera.near < depth.call(Vector3(-8.0, 1.0, 24.0)) and _all_visible([-8.0], [0.0, 1.7], [28.0])
+	# From its parking PGN is gone (it would stand before the camera), its shadow stays.
+	stand.call(CHAPEL_SPOT.x, CHAPEL_SPOT.y, 56.0)
+	var pgn_gone: bool = alpha.call(Pgn.GROUP) == 0.0
+	stand.call(-58.0, 34.0, 40.0)
+	checks.pgn_steps_aside = pgn_gone and alpha.call(Pgn.GROUP) == 1.0
+	# On the APS road the chapel behind the camera is cut away; zoomed far out it is there, seen from high enough
+	# that the road shows over its roof.
+	ahead = stand.call(0.0, 7.5, 40.0)
+	var cut_away: bool = aps_cut == 1.0 and camera.near > depth.call(Vector3(0.0, Chapel.FLOOR, 45.0)) and camera.near < depth.call(Vector3(0.0, 0.0, 12.0))
+	ahead = stand.call(0.0, 7.5, 84.0)
+	checks.aps_road_clear = cut_away and aps_cut == 0.0 and camera.near < 1.0 and rad_to_deg(asin(-ahead.y)) > ROOF_PITCH - 0.5
+	# A tree of the south lawn fades while the student is behind it, and only then.
+	var tree := ChapelGrounds.props().filter(func(prop: Dictionary) -> bool: return prop["kind"] == "south tree")[3] as Dictionary
+	stand.call(tree["at"].x, tree["at"].y - 1.6, 40.0)
+	var gone: float = alpha.call(tree["name"])
+	stand.call(tree["at"].x + 6.0, 89.6, 40.0)
+	checks.trees_step_aside = gone == 0.0 and alpha.call(tree["name"]) == 1.0
+	# Holding S walks from the APS road over the kerb and on across the lawn, although the camera turns right round;
+	# pressed anew it leads back the other way, now towards the camera.
+	var x := -24.0
+	while range(32, 90).any(func(k: int) -> bool: return World.blocked(x, k / 4.0)):
+		x += 0.25
+	stand.call(x, 8.0, 40.0)
+	_control_turns(Vector2.ZERO)
+	_hold(Vector2(0, 1), 200)
+	var over := student.position.z > 15.0 and absf(student.position.x - x) < 0.6 and chapel_north > 0.9
+	_control_turns(Vector2.ZERO)
+	_hold(Vector2(0, 1), 200)
+	_control_turns(Vector2.ZERO)
+	checks.lawn_keys_hold = over and student.position.z < 9.0 and chapel_north < 0.1
+	# From the end of the south walk to the Formation Center's front it turns the short way, by the west.
+	var last: Vector2 = ChapelGrounds.SOUTH_WALK[-1]
+	stand.call(last.x, last.y + 2.5, 40.0)
+	var short_way := true
+	for i in 200:
+		student.move(Vector2(-0.4 if student.position.x > 30.4 else 0.0, -1), false, 1.0 / 30.0, 0.0)
+		_update_camera(1.0 / 30.0)
+		short_way = short_way and _turns() < 0.05 and _turns() > -1.05
+	checks.formation_short_way = short_way and formation > 0.95 and (-camera.global_basis.z).dot(Vector3.LEFT) > 0.9
 
 ## The gym inside: built, entered by its doorways and side entrance, its storeys,
 ## stairs, bleacher rows, stage and backstage reachable, the cutaway and the hall view.
@@ -2164,7 +2341,7 @@ func _verify_and_capture() -> void:
 		checks.canteen_floor = is_equal_approx(World.floor_height(canteen_hall.x, canteen_hall.y), 0.45)
 		# Road in the bend, lawn inside it, patio outside it.
 		checks.bend_is_road = is_equal_approx(World.floor_height(17.7, 11.3), -0.19) and not World.blocked(17.7, 11.3)
-		checks.lawn_blocks = World.blocked(12.5, 18.0) and World.blocked(5.0, 14.0)
+		checks.bend_lawn_walkable = not World.blocked(12.5, 18.0) and is_equal_approx(World.floor_height(12.5, 18.0), ChapelGrounds.GRASS_Y)
 		checks.patio_walkable = not World.blocked(25.0, 2.0) and not World.blocked(30.6, 24.0)
 		# Beside APS: the paved lane north of the canteen's tip and the parking lane by the
 		# Covered Court are walkable at their heights; the patio's street lights are solid.
@@ -2221,11 +2398,26 @@ func _verify_and_capture() -> void:
 				Vector2(-176.0, 64.6), Vector2(-58.5, 40.0), Vector2(-60.0, 90.0), MGN_SPOT, CHAPEL_SPOT, SJH_SPOT, GYM_SPOT]:
 			walked_on = walked_on or Plots.occupied(spot.x, spot.y)
 		checks.plots_clear = not overlap and not walked_on
-		# The chapel is solid; its plaza, parking and the lawn path are walkable.
-		checks.chapel_blocks = World.blocked(-8.7, 58.1) and World.blocked(-25.0, 59.5)
+		# The chapel's glass, pillars, boxes, wings and the kerbs round its steps are solid; its doors, terraces and
+		# stairs, the parking, the ring and its ramps, the lawns and the walks are not.
+		var by_chapel := func(x: float, z: float) -> Vector2: return Chapel.to_world(Vector2(x, z))
+		var all_shut := true
+		var all_open := true
+		for side: float in [-1.0, 1.0]:
+			for p: Vector2 in [Vector2(Chapel.GLASS_X, 3.0), Vector2(0.6, 11.5), Chapel.CHEEK[1], Vector2(28.0, 17.0), Chapel.beside(1.2, 0.0), Chapel.beside(5.2, 5.0)]:
+				var there: Vector2 = by_chapel.call(p.x, p.y * side)
+				all_shut = all_shut and World.blocked(there.x, there.y)
+			for p: Vector2 in [Vector2(Chapel.GLASS_X, 6.2), Vector2(-3.0, 4.0), Chapel.beside(9.0, 0.0), Chapel.beside(9.0, 1.8), Chapel.beside(8.4, 4.6)]:
+				var there: Vector2 = by_chapel.call(p.x, p.y * side)
+				all_open = all_open and not World.blocked(there.x, there.y)
+		checks.chapel_blocks = all_shut and all_open
 		var plaza_floor := World.floor_height(CHAPEL_SPOT.x, CHAPEL_SPOT.y)
-		checks.chapel_plaza_walkable = not World.blocked(CHAPEL_SPOT.x, CHAPEL_SPOT.y) and is_equal_approx(plaza_floor, -0.04) 			and not World.blocked(-54.0, 70.0) and not World.blocked(-54.0, 46.0) and World.blocked(-45.0, 60.0)
-		checks.lawn_path_walkable = not World.blocked(-36.0, 24.0) and World.blocked(-30.0, 24.0)
+		checks.chapel_plaza_walkable = not World.blocked(CHAPEL_SPOT.x, CHAPEL_SPOT.y) and is_equal_approx(plaza_floor, -0.04) \
+			and not World.blocked(-54.0, 70.0) and not World.blocked(-54.0, 46.0) and not World.blocked(-45.0, 60.0)
+		var lawn_tree := ChapelGrounds.ROW[3]
+		checks.chapel_lawns_walkable = not World.blocked(-20.0, 11.9) and not World.blocked(-23.4, 19.0) and not World.blocked(-14.4, 89.6) \
+			and not World.blocked(9.4, 87.0) and World.blocked(lawn_tree.x, lawn_tree.y) and World.blocked(ChapelGrounds.SOUTH_TREES[2].x, ChapelGrounds.SOUTH_TREES[2].y) \
+			and World.blocked(ChapelGrounds.SHEDS[1].x, ChapelGrounds.SHEDS[1].y) and World.blocked(ChapelGrounds.SHEDS[6].x, ChapelGrounds.SHEDS[6].y)
 		# (the chapel lawn is mown, with only a few clumps; the wilder lawns elsewhere add more)
 		checks.grass_built = (scene.find_child("Grass", false, false) as MultiMeshInstance3D).multimesh.instance_count > 400
 		var saved := student.position
@@ -2276,43 +2468,40 @@ func _verify_and_capture() -> void:
 			student.move(Vector2(cos(turn), -sin(turn)), true, 1.0 / 30.0, 1.0)
 			_update_camera(1.0 / 30.0)
 		checks.walk_round_corner = leg > 0.9 and student.position.z > 8.0
-		# From the APS road down the lawn path to the chapel plaza: the camera turns to face it.
-		student.place(-36.0, 6.0)
+		# Down the west road and into the chapel's parking: the camera turns to face it.
+		student.place(-56.6, 26.0)
 		_snap_follow()
-		for i in 300:
-			student.move(Vector2(0, 1), true, 1.0 / 30.0, 0.0)
+		for i in 330:
+			student.move(Vector2(0, 1) if student.position.z < 57.6 else Vector2(1, 0), true, 1.0 / 30.0, 0.0)
 			_update_camera(1.0 / 30.0)
-		checks.walk_to_chapel = student.position.z > 40.0 and chapel > 0.9 and (-camera.global_basis.z).dot(Vector3.RIGHT) > 0.9
-		# Along the path by the chapel's south side: facing north at the chapel, with the
-		# road and SJH behind the camera cut away; trunks, the steps and the sheds are solid.
-		student.place(-20.0, 91.8)
+		checks.walk_to_chapel = student.position.x > -46.0 and chapel > 0.9 and (-camera.global_basis.z).dot(Vector3.RIGHT) > 0.9
+		# Along the walk by the chapel's south side: facing north at the chapel, with the
+		# road and SJH behind the camera cut away.
+		student.place(-16.9, 89.6)
 		_set_zoom(56.0, true)
 		_snap_follow()
 		for i in 240:
 			student.move(Vector2(1, 0), false, 1.0 / 30.0, 0.0)
 			_update_camera(1.0 / 30.0)
 		var south_forward := -camera.global_basis.z
-		checks.walk_chapel_south = student.position.x > -5.0 and ChapelSouth.on_path(student.position.x, student.position.z) \
+		checks.walk_chapel_south = student.position.x > -2.0 and ChapelGrounds.on_south_walk(student.position.x, student.position.z) \
 			and south_forward.dot(Vector3.FORWARD) > 0.9 and camera.near > 20.0
-		var trunk := ChapelSouth.TREES[0]
-		var bay: Array = Chapel.south_bays()[1]
-		var step: Vector2 = (bay[0] + bay[1]) / 2.0 + Chapel.outward(bay[0], bay[1]) * 1.5
-		checks.chapel_south_blocks = World.blocked(trunk.x, trunk.y) and World.blocked(step.x, step.y) \
-			and World.blocked(ChapelSouth.SHEDS[1].x, ChapelSouth.SHEDS[1].y) and not World.blocked(0.0, 91.8) \
-			and not World.blocked(0.0, 86.5) and not World.blocked(0.0, 95.0)
-		# From an empty bay in the chapel-side parking, out along its slant and north over
-		# the grass onto the path.
+		# From the empty bay in the chapel-side parking, out along its slant onto the end of the south walk, and up it.
 		var bay_x := Sjh.PARKING.position.x + 1.4
-		var bay_z := Sjh.PARKING.position.y + 4.6
+		var bay_z := Sjh.PARKING.position.y + 3.6
 		while World.blocked(bay_x, bay_z) and bay_x < 20.0:
 			bay_x += Sjh.SLANT_BAY
 		student.place(bay_x, bay_z)
 		_snap_follow()
 		for i in 150:
-			var out := Vector2(-sin(Sjh.SLANT), -cos(Sjh.SLANT)) if i < 60 else Vector2(0, -1)
+			var out := Vector2(-sin(Sjh.SLANT), -cos(Sjh.SLANT))
+			if i >= 45: # (towards the walk's next bend)
+				var next := ChapelGrounds.SOUTH_WALK[1 if student.position.z > 95.4 else (2 if student.position.z > 93.0 else 3)]
+				out = (next - Vector2(student.position.x, student.position.z)).normalized()
 			student.move(out, false, 1.0 / 30.0, 0.0)
 			_update_camera(1.0 / 30.0)
-		checks.parking_to_chapel_walk = student.position.z < ChapelSouth.PATH[4].y
+		checks.parking_to_chapel_walk = student.position.z < ChapelGrounds.SOUTH_WALK[1].y and ChapelGrounds.on_south_walk(student.position.x, student.position.z) \
+			and is_equal_approx(student.position.y, ChapelGrounds.WALK_Y + 0.015)
 		student.position = saved
 		# The wide framings follow the student: from the middle of the L (where the 112 m
 		# frame used to stay) the whole APS and the canteen fit.
@@ -2336,7 +2525,8 @@ func _verify_and_capture() -> void:
 		_snap_follow()
 		_update_camera(1.0)
 		var facing_front := (-camera.global_basis.z).dot(Vector3.RIGHT) > 0.95
-		checks.chapel_view_faces_front = chapel > 0.99 and facing_front and _all_visible([Chapel.NOSE.x], [0.9, 9.0], [Chapel.NOSE.y])
+		checks.chapel_view_faces_front = chapel > 0.99 and facing_front and _all_visible([Chapel.ORIGIN.x], [1.2, 10.0], [Chapel.ORIGIN.y - 11.0, Chapel.ORIGIN.y + 11.0])
+		_chapel_view_checks(checks)
 		# The IH Gym: built on its plot at its surveyed size, facing the east road, solid,
 		# with its walk, steps, apron and lane, and framings that face the right way.
 		var gym_node := scene.find_child("IHGym", false, false) as Node3D
@@ -2497,7 +2687,7 @@ func _verify_and_capture() -> void:
 			student.move(Vector2(0, 1), true, 1.0 / 30.0, 0.0)
 			_update_camera(1.0 / 30.0)
 		var forward := -camera.global_basis.z
-		var lawn_cut := (Vector3(Chapel.NOSE.x, 1.0, Chapel.NOSE.y) - camera.position).dot(forward) < camera.near
+		var lawn_cut := (Vector3(Chapel.ORIGIN.x - 5.0, 1.0, Chapel.ORIGIN.y) - camera.position).dot(forward) < camera.near
 		checks.walk_past_mgn = student.position.z > 85.0 and mgn > 0.95 and forward.dot(Vector3.LEFT) > 0.9 \
 			and camera.position.x > Mgn.CUT_X and camera.near > (Vector3(Mgn.CUT_X, 0, student.position.z) - camera.position).dot(forward) - 1.0
 		# from the middle of its front, on the road (the frame follows the student)
@@ -2538,8 +2728,8 @@ func _verify_and_capture() -> void:
 		# sidewalk round the bend; the building, its columns, the island and the kiosks solid;
 		# the colonnade, the drop-off, its ways in and out and the sidewalk walkable.
 		var sign := scene.find_child("SISTER JOSEFINA G* NEPOMUCENO FORMATION CENTER", true, false) # (a node name drops the ".")
-		checks.formation_built = sign != null and scene.find_child("CMO RESERVED", true, false) != null and not Plots.shapes().has("formation") and World.blocked(15.0, 56.0) 			and World.blocked(Formation.FRONT_X - 0.25, Formation.COLUMNS[2]) and World.blocked(Formation.ISLAND.x, Formation.ISLAND.y) 			and World.blocked(Formation.KIOSK.x, Formation.KIOSK.y) and World.blocked(ChapelSouth.SHEDS[0].x, ChapelSouth.SHEDS[0].y)
-		checks.formation_walkable = not World.blocked(24.0, 52.7) and is_equal_approx(World.floor_height(24.0, 52.7), Formation.TERRACE_Y) 			and not World.blocked(28.0, 58.0) and not World.blocked(33.0, 52.0) and not World.blocked(32.0, 71.0) 			and not World.blocked(27.4, 74.5) and not World.blocked(35.6, 80.0)
+		checks.formation_built = sign != null and scene.find_child("CMO RESERVED", true, false) != null and not Plots.shapes().has("formation") and World.blocked(15.0, 56.0) 			and World.blocked(Formation.FRONT_X - 0.25, Formation.COLUMNS[2]) and World.blocked(Formation.ISLAND.x, Formation.ISLAND.y) 			and World.blocked(Formation.KIOSK.x, Formation.KIOSK.y) and World.blocked(12.0, 77.0) and World.blocked(12.0, 42.0)
+		checks.formation_walkable = not World.blocked(24.0, 52.7) and is_equal_approx(World.floor_height(24.0, 52.7), Formation.TERRACE_Y) 			and not World.blocked(28.0, 58.0) and not World.blocked(33.0, 52.0) and not World.blocked(32.0, 71.0) 			and not World.blocked(32.2, 74.0) and not World.blocked(35.6, 80.0)
 		checks.formation_sidewalk = not World.blocked(30.0, 35.3) and is_equal_approx(World.floor_height(30.0, 35.3), Formation.SIDEWALK_Y) 			and not World.blocked(35.6, 41.0) and Formation.NORTH_WING.y - Formation.NORTH_WING.z > 38.0
 		# In front of it the camera turns to face it from over the east road; on the road it
 		# still faces the gym.
@@ -3082,7 +3272,9 @@ func _verify_and_capture() -> void:
 		for i in 120:
 			student.move(Vector2(0, 1), false, 1.0 / 30.0, 0.0)
 			_update_camera(1.0 / 30.0)
-		checks.walk_out_of_hallway = hall < 0.05 and camera.near < 0.2 and absf(shown_width - 36.0) < 0.2
+		# (out on the road the lawn behind the camera is cut away, and nothing nearer)
+		var lawn_plane := (Vector3(follow.x, 0.0, ChapelGrounds.APS_CUT) - camera.position).dot(-camera.global_basis.z)
+		checks.walk_out_of_hallway = hall < 0.05 and absf(camera.near - lawn_plane) < 0.5 and absf(shown_width - 36.0) < 0.2
 		student.place(CANTEEN_SPOT.x, CANTEEN_SPOT.y)
 		_snap_follow()
 		_set_zoom(MIN_WIDTH, true)

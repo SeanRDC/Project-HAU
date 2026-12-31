@@ -34,10 +34,10 @@ const IRON := Color("1f2022")
 ## The areas built before the standard, in their old look until they are redone. The game's checks hold
 ## every other file in areas/ to it (`off_standard`): take an area off this list when it is redone, never
 ## add one.
-const BEFORE_STANDARD: Array[String] = ["aero", "beside_aps", "chapel", "chapel_south", "court", "formation",
+const BEFORE_STANDARD: Array[String] = ["aero", "beside_aps", "court", "formation",
 	"hallway", "mgn", "pgn", "plots", "sh", "sjh"]
 ## world.gd's plants from before it, and what to use now.
-const OLD_PARTS := {"_tree": "_spreading_tree or royal_palms", "_shrub": "_bush, hedges or clipped_tree", "_cards": "tufts or ground_cover"}
+const OLD_PARTS := {"_tree": "_spreading_tree or royal_palms", "_shrub": "_bush, hedges or clipped_tree", "_palm": "royal_palms or young_palms", "_cards": "tufts or ground_cover"}
 
 const WATER_SHADER := preload("res://shaders/water.gdshader")
 const STREAM_SHADER := preload("res://shaders/stream.gdshader")

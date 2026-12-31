@@ -79,19 +79,15 @@ const PATIO_TABLES: Array[Vector2] = [Vector2(23.0, 3.0), Vector2(28.2, 3.2), Ve
 	Vector2(29.8, 15.8), Vector2(29.8, 21.0)]
 ## The patio's tall LED street lights, at its kerb side.
 const STREET_LIGHTS: Array[Vector2] = [Vector2(26.9, 5.6), Vector2(26.9, 18.4)]
-## More green picnic sheds on the lawn across the road from the APS entrance, each on
-## a patch of worn dirt. They stay west of x 0 so the canteen camera (which sits over
-## the lawn near x 3.5 looking east) never has one in front of the stalls.
 ## The corner where the road turns south past PGN ("APS LEFT SIDE"): a dirt garden
 ## outside the turn with bamboo, shade trees, red-tipped shrubs and a green-netted
 ## enclosure behind a yellow mesh fence.
 const GARDEN_TURN := Vector2(-44.5, 21.5)
 const GARDEN_EDGE := 17.6
-const LAWN_SHEDS: Array[Vector2] = [Vector2(-14.0, 15.4), Vector2(-7.8, 17.6), Vector2(-2.6, 15.0)]
 const LEAVES_SHADER := preload("res://shaders/leaves.gdshader")
 const Roads := preload("res://roads.gd")
 const Chapel := preload("res://areas/chapel.gd")
-const ChapelSouth := preload("res://areas/chapel_south.gd")
+const ChapelGrounds := preload("res://areas/chapel_grounds.gd")
 const Plots := preload("res://areas/plots.gd")
 const Gym := preload("res://areas/gym.gd")
 const Hallway := preload("res://areas/hallway.gd")
@@ -166,9 +162,8 @@ static func in_garden(x: float, z: float) -> bool:
 
 ## Where the student may walk outside the buildings: the north road and the APS
 ## front, the patio and canteen, the road past the canteen's tip, the lanes beside APS
-## and the Covered Court, the west road, the lawn path, the chapel's plaza and parking, the walk
-## along the chapel's south side, and the east road down past the gym with its apron
-## and lane. The south road waits for SJH (its view needs that building).
+## and the Covered Court, the west road, the chapel, its parking and the lawns and walks round it,
+## and the east road down past the gym with its apron and lane.
 static func walkable_ground(x: float, z: float) -> bool:
 	var across := across_road(x, z)
 	if across >= 2.2 and across <= 10.6:
@@ -181,7 +176,7 @@ static func walkable_ground(x: float, z: float) -> bool:
 			or StudentCenter.walkable(x, z) or Pgn.walkable(x, z) or Formation.walkable(x, z) or Aero.walkable(x, z) or CoveredCourt.walkable(x, z) \
 			or SacredHeart.walkable(x, z) or Djdn.walkable(x, z) or SideGate.walkable(x, z) or Epiphany.walkable(x, z) or Rotonda.walkable(x, z):
 		return true
-	return Chapel.walkable(x, z) or ChapelSouth.walkable(x, z)
+	return Chapel.walkable(x, z) or ChapelGrounds.walkable(x, z)
 
 static func in_canteen(x: float, z: float) -> bool:
 	var local := canteen_local(x, z)
@@ -203,7 +198,7 @@ static func blocked(x: float, z: float, level := NAN) -> bool:
 			return true # the low wall along the open back
 	elif not walkable_ground(x, z) or in_garden(x, z) or Plots.occupied(x, z):
 		return true
-	elif Chapel.blocked(x, z) or ChapelSouth.blocked(x, z) or Gym.blocked(x, z, level) or Hallway.blocked(x, z) or Sjh.blocked(x, z) or Mgn.blocked(x, z) or MiddleRoad.blocked(x, z) \
+	elif Chapel.blocked(x, z) or ChapelGrounds.blocked(x, z) or Gym.blocked(x, z, level) or Hallway.blocked(x, z) or Sjh.blocked(x, z) or Mgn.blocked(x, z) or MiddleRoad.blocked(x, z) \
 			or StudentCenter.blocked(x, z) or Pgn.blocked(x, z) or Formation.blocked(x, z) or Aero.blocked(x, z) or CoveredCourt.blocked(x, z) \
 			or BesideAps.blocked(x, z) or SacredHeart.blocked(x, z) or Djdn.blocked(x, z, level) or SideGate.blocked(x, z) or Epiphany.blocked(x, z) or Rotonda.blocked(x, z):
 		return true
@@ -267,7 +262,7 @@ static func floor_height(x: float, z: float, level := NAN) -> float:
 	var across := across_road(x, z)
 	if across > 4.135 and across < 10.865:
 		return -0.19 # carriageway
-	if (across >= 3.85 and across <= 4.135) or (across >= 10.865 and across <= 11.135):
+	if ((across >= 3.85 and across <= 4.135) or (across >= 10.865 and across <= 11.135)) and not Roads.opened(Vector2(x, z)):
 		return 0.0 # kerb
 	var formation := Formation.floor_height(x, z)
 	if not is_nan(formation):
@@ -284,9 +279,9 @@ static func floor_height(x: float, z: float, level := NAN) -> float:
 	var plaza := Chapel.floor_height(x, z)
 	if not is_nan(plaza):
 		return plaza
-	var walk := ChapelSouth.floor_height(x, z)
-	if not is_nan(walk):
-		return walk
+	var lawn := ChapelGrounds.floor_height(x, z)
+	if not is_nan(lawn):
+		return lawn
 	if absf(x) < 8.75 and z < 3.85:
 		return 0.03 # canopy tile
 	return -0.04 if across < 4.0 else -0.2
@@ -303,10 +298,9 @@ func build(parent: Node3D) -> void:
 	_street()
 	_details()
 	_patio()
-	_yard()
 	_left_garden()
 	Chapel.new().build(self)
-	ChapelSouth.new().build(self)
+	ChapelGrounds.new().build(self)
 	Hallway.new().build(self)
 	Sjh.new().build(self)
 	Mgn.new().build(self)
@@ -980,6 +974,12 @@ func _texture(kind: String) -> Texture2D:
 				var x := -random.randi_range(0, 9)
 				while x < 128:
 					var long := random.randi_range(8, 12)
+					var tone := greys[random.randi_range(0, 4)]
+					_rect(image, x, row * 8, long, 8, Color("37352f"))
+					_rect(image, x, row * 8, long - 1, 7, tone)
+					_rect(image, x + 1, row * 8, long - 3, 1, tone.lightened(0.18))
+					_rect(image, x, row * 8 + 6, long - 1, 1, tone.darkened(0.2))
+					x += long
 		"slates":
 			# The chapel's parking: big slates stamped in brown-grey concrete, 40 cm deep and 35 to 85 cm long, their
 			# joints broken from course to course, each a little different and mottled, worn pale on its upper edge.
@@ -1025,12 +1025,6 @@ func _texture(kind: String) -> Texture2D:
 							elif random.randf() < 0.09:
 								shade = tone.darkened(0.1)
 							image.set_pixel(posmod(x + dx, 128), row * 8 + dy, shade)
-					x += long
-					var tone := greys[random.randi_range(0, 4)]
-					_rect(image, x, row * 8, long, 8, Color("37352f"))
-					_rect(image, x, row * 8, long - 1, 7, tone)
-					_rect(image, x + 1, row * 8, long - 3, 1, tone.lightened(0.18))
-					_rect(image, x, row * 8 + 6, long - 1, 1, tone.darkened(0.2))
 					x += long
 		"dirt":
 			for i in 260:
@@ -1327,42 +1321,19 @@ func _grass_material(kind := Tuft.CLUMP) -> ShaderMaterial:
 	_grass[kind] = made
 	return made
 
-## Fallen leaves on the ground under every tree on the lawn inside the loop (`inner`): a
-## light scatter of small brown, tan, yellow and olive leaves, thicker towards the trunk,
-## as decals (they lie on the lawn, the worn patches and the path's edge alike).
+## Dry leaves under the trees on the loop's lawn, thickest by the trunks.
 func _fallen_leaves(inner: PackedVector2Array) -> void:
-	var colours: Array[Color] = [Color("8a5f37"), Color("a87a45"), Color("c9a65a"), Color("d8bd6a"), Color("7d7a45"), Color("6b4a2e")]
-	var textures: Array[Texture2D] = []
-	for k in 3:
-		var random := RandomNumberGenerator.new()
-		random.seed = 6100 + k
-		var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-		for i in 260:
-			# Leaves gather towards the middle (the trunk), each a 2-3 px blade with a
-			# darker vein pixel, so they still read at the walk's zoom.
-			var a := random.randf() * TAU
-			var r := pow(random.randf(), 1.4) * 30.0
-			var at := Vector2i(roundi(32 + cos(a) * r), roundi(32 + sin(a) * r))
-			var tone := colours[random.randi_range(0, colours.size() - 1)]
-			var long := random.randf() < 0.5
-			_rect(image, at.x, at.y, 3 if long else 2, 2 if long else 3, tone)
-			_rect(image, at.x + 1, at.y + 1, 1, 1, tone.darkened(0.3))
-		textures.append(ImageTexture.create_from_image(image))
-	var i := 0
+	var random := RandomNumberGenerator.new()
+	random.seed = 6100
+	var places: Array[Vector3] = []
 	for tree in trees:
 		if not Geometry2D.is_point_in_polygon(Vector2(tree.x, tree.z), inner):
 			continue
-		var decal := Decal.new()
-		decal.texture_albedo = textures[i % 3]
-		var reach := tree.w * 0.6
-		decal.size = Vector3(reach, 0.8, reach)
-		decal.position = Vector3(tree.x, tree.y - 0.05, tree.z)
-		decal.rotation.y = i * 1.7
-		decal.upper_fade = 0.2
-		decal.lower_fade = 0.2
-		decal.normal_fade = 0.6 # only the ground, not the trunk
-		root.add_child(decal)
-		i += 1
+		for k in roundi(tree.w * 3.2):
+			var at := Vector2(tree.x, tree.z) + Vector2.from_angle(random.randf() * TAU) * pow(random.randf(), 0.8) * tree.w * 0.44
+			if not blocked(at.x, at.y) and not Chapel.on_terrace(Chapel.to_chapel(at.x, at.y)):
+				places.append(Vector3(at.x, floor_height(at.x, at.y) + 0.006, at.y))
+	_litter(places, 6101)
 
 ## One grass blade from the card's bottom row up, curving by `lean` towards its tip and
 ## two pixels wide at its foot; returns where its tip ended.
@@ -1692,10 +1663,6 @@ func _street() -> void:
 		pot(x, 2.65)
 	_tree(Vector3(-13.5, 0, 2), 7.1, 610)
 	_tree(Vector3(12.7, 0, 3), 6.5, 611)
-	_tree(Vector3(-8.8, -0.2, 12.5), 8.6, 612)
-	_tree(Vector3(-4.0, -0.2, 18.0), 8.1, 613)
-	_tree(Vector3(14.5, -0.2, 34.0), 7.4, 614)
-	_tree(Vector3(7.0, -0.2, 31.0), 8.4, 615)
 	for x in [-11.5, 11.4]:
 		_lantern(x)
 	for x in [-10.2]:
@@ -1858,14 +1825,8 @@ func _street_light(x: float, z: float) -> void:
 
 # --- Past the canteen's end ------------------------------------------------------
 
-## The green picnic sheds on the lawn across the road from the APS entrance, each on
-## its patch of worn dirt (beside the canteen's tip is areas/beside_aps.gd).
-func _yard() -> void:
-	for shed in LAWN_SHEDS:
-		box(Vector3(4.2, 0.1, 3.5), Vector3(shed.x, -0.14, shed.y), material("dirt"))
-		_shed(shed.x, shed.y)
-
-## A green steel picnic shed: four posts, a corrugated roof, a table and two benches.
+## A green steel picnic shed: four posts, a corrugated roof, a table and two benches (areas/beside_aps.gd;
+## the ones on the chapel's lawns are the kit's).
 func _shed(x: float, z: float) -> void:
 	var green := material("plain", Color("2f7a55"))
 	var dark := material("plain", Color("245f43"))
@@ -1997,13 +1958,6 @@ func _bamboo(at: Vector3, radius: float, culms: int, seed_value: int) -> void:
 	clump.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	root.add_child(clump)
 
-## A rounded red-tipped shrub ("Philippine red tip"): six leaf clusters in a low dome.
-func _shrub(at: Vector3, size: float, seed_value: int, colors: Array[Color] = SHRUB_COLORS) -> void:
-	var random := RandomNumberGenerator.new()
-	random.seed = seed_value
-	var middle := at + Vector3(0, size * 0.5, 0)
-	var leaves := _leaf_material(seed_value, middle, colors)
-	var cluster := _cards(size, size, -size / 2.0, 3, true)
 ## Palm fronds: yellow-greens, lighter than the shade trees.
 const PALM_COLORS: Array[Color] = [Color("4f6b33"), Color("66843a"), Color("86a446"), Color("a9c05a"), Color("c8d676")]
 
@@ -2026,6 +1980,13 @@ func _palm(at: Vector3, height: float, seed_value: int) -> void:
 		frond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		root.add_child(frond)
 
+## A rounded red-tipped shrub ("Philippine red tip"): six leaf clusters in a low dome.
+func _shrub(at: Vector3, size: float, seed_value: int, colors: Array[Color] = SHRUB_COLORS) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var middle := at + Vector3(0, size * 0.5, 0)
+	var leaves := _leaf_material(seed_value, middle, colors)
+	var cluster := _cards(size, size, -size / 2.0, 3, true)
 	for i in 6:
 		var spot := Vector3(random.randf_range(-1, 1), random.randf_range(-0.6, 0.8), random.randf_range(-1, 1)).limit_length(1.0)
 		var leaf := _mesh(cluster, middle + spot * Vector3(size * 0.45, size * 0.3, size * 0.45), leaves, random.randf() * PI)
@@ -2370,20 +2331,9 @@ func _grasses() -> void:
 		if shape.size() > inner.size():
 			inner = shape
 	var lawn := func(x: float, z: float) -> bool:
-		for shed in LAWN_SHEDS:
-			if absf(x - shed.x) < 2.0 and absf(z - shed.y) < 1.65:
-				return false # worn dirt under the picnic sheds
-		if absf(z - 33.6) < 1.3 and x > -34.8 and x < 13.8:
-			return false # the jogging path
-		if ChapelSouth.walkable(x, z):
-			if ChapelSouth.from_path(x, z) < ChapelSouth.WIDTH / 2.0 + 0.25:
-				return false # the path along the chapel's south side
-			if not ChapelSouth.grassy(x, z) and random.randf() > 0.15:
-				return false # only thin grass on the dirt under the trees
-		var at := Vector2(x, z)
-		if not Geometry2D.is_point_in_polygon(at, inner) or Chapel.walkable(x, z) or Sjh.on_parking(x, z) or Formation.covers(x, z):
+		if not Geometry2D.is_point_in_polygon(Vector2(x, z), inner) or not ChapelGrounds.grassy(x, z):
 			return false
-		return not Geometry2D.is_point_in_polygon(at, Chapel.outline()) and not Plots.occupied(x, z)
+		return not Sjh.on_parking(x, z) and not Formation.covers(x, z) and not Plots.occupied(x, z)
 	var scatter := func(from: Vector2, to: Vector2, count: int, y: float, scale: float, test: Callable) -> void:
 		for i in count:
 			var x := random.randf_range(from.x, to.x)
@@ -2404,7 +2354,7 @@ func _grasses() -> void:
 		var at := road[i] + (road[i + 1] - road[i]) * random.randf() - lefts[i] * random.randf_range(3.9, 4.4)
 		if lawn.call(at.x, at.y):
 			spots.append(Vector4(at.x, -0.2, at.y, random.randf_range(0.4, 0.6)))
-	scatter.call(Vector2(-55, 11), Vector2(37, 107), 260, -0.2, 0.5, lawn)
+	scatter.call(Vector2(-55, 11), Vector2(37, 107), 520, -0.2, 0.5, lawn)
 	for tree in trees:
 		if Geometry2D.is_point_in_polygon(Vector2(tree.x, tree.z), inner):
 			scatter.call(Vector2(tree.x, tree.z) - Vector2(0.6, 0.6), Vector2(tree.x, tree.z) + Vector2(0.6, 0.6), 4, -0.2, 0.5, lawn)
