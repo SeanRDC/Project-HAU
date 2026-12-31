@@ -1024,8 +1024,8 @@ the world's sprites:
 - **Zones:** the camera has one view per place, blended by the student's
   position (each eases at rate 3):
   - **APS** (default): looks north at the APS front, sliding in X. Its focus
-    stays on the front (z 0) until the student walks away from it (the lawn
-    path, the strip by the Covered Court), then follows 5.3 m ahead.
+    stays on the front (z 0) until the student walks away from it (the
+    strip by the Covered Court), then follows 5.3 m ahead.
   - **Canteen** (`leg_for`): turned −90°, looking east at the canteen front
     (x = 33), sliding in Z. It hands back to APS past the canteen's tip (z > 30)
     and on the strip east of the wing (x > 43).
