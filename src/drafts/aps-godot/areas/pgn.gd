@@ -130,8 +130,17 @@ static func east_for(x: float, z: float) -> float:
 var w: RefCounted
 var white: Material
 
+## All of it in a group of its own: the camera that faces the chapel's front stands over PGN, so it fades out there
+## (aps.gd), its shadow staying on the road.
+const GROUP := "PGN"
+
 func build(world: RefCounted) -> void:
 	w = world
+	w._flush()
+	var saved: Node3D = w.root
+	w.root = Node3D.new()
+	w.root.name = GROUP
+	saved.add_child(w.root)
 	white = w.material("stucco", Color("f4f5f1"))
 	_ground_floor()
 	_floors()
@@ -140,6 +149,8 @@ func build(world: RefCounted) -> void:
 	_east_ground()
 	_roof()
 	_lane()
+	w._flush()
+	w.root = saved
 
 # --- Shapes ------------------------------------------------------------------------
 
