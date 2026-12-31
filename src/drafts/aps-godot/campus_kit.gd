@@ -1564,12 +1564,14 @@ func square_bollard(at: Vector3, height := 0.9, body := Color("70777a")) -> void
 			piece(Vector3(0.022, 0.21, 0.022), at + Vector3(x, height - 0.16, z), grey)
 	piece(Vector3(0.21, 0.06, 0.21), at + Vector3(0, height - 0.03, 0), grey)
 
-## A picnic shed with its middle on the ground at `at`: a hipped roof of green ribbed sheet with a deep fascia on four
-## posts, under it a table with a bench along each side.
+## A picnic shed with its middle on the ground at `at`: a hipped roof of green ribbed sheet with a deep ribbed fascia on
+## four posts, braces under it, below it a table with a bench along each side.
 func picnic_shed(at: Vector3, half := 1.55, eave := 2.25) -> void:
 	var green: Material = w.material("plain", Color("2f7a55"))
 	var dark: Material = w.material("plain", Color("23593f"))
 	var pale: Material = w.material("plain", Color("4b9a70"))
+	var rust: Material = w.material("plain", Color("7a5a3c"))
+	var foot: Material = w.material("concrete", Color("c9c4b6"))
 	var sheet := covering("ribbed", Color("4d9a72"))
 	var top := at + Vector3(0, eave + 0.78, 0)
 	for k in 4:
@@ -1578,15 +1580,40 @@ func picnic_shed(at: Vector3, half := 1.55, eave := 2.25) -> void:
 		roof_face([at + spin * Vector3(-half, eave + 0.06, half), at + spin * Vector3(half, eave + 0.06, half), top], sheet)
 		piece(Vector3(half * 2.0 + 0.04, 0.26, 0.05), at + spin * Vector3(0, eave - 0.04, half), green, a)
 		piece(Vector3(half * 2.0 + 0.1, 0.05, 0.08), at + spin * Vector3(0, eave + 0.1, half), pale, a)
+		piece(Vector3(half * 2.0 + 0.06, 0.025, 0.07), at + spin * Vector3(0, eave - 0.165, half), dark, a)
+		# Its sheets' ribs, up the roof and down the fascia, the overlaps between them darker.
+		var slope := Vector3(0, 0.72, -half).normalized()
+		for q in range(-7, 8):
+			var x := q * half / 7.6
+			var run := (1.0 - absf(x) / half) * Vector2(0.72, half).length() - 0.04
+			if run > 0.1:
+				var from := at + spin * Vector3(x, eave + 0.085, half)
+				bar(from, from + spin * slope * run, 0.016, pale if q % 3 else dark)
+			piece(Vector3(0.03, 0.21, 0.02), at + spin * Vector3(x, eave - 0.035, half + 0.03), pale if q % 3 else dark, a)
 		var way := top - (at + spin * Vector3(half, eave + 0.1, half))
 		piece(Vector3(0.12, 0.05, way.length()), at + spin * Vector3(half, eave + 0.1, half) + way * 0.5 + Vector3(0, 0.03, 0), dark, atan2(way.x, way.z), -asin(way.normalized().y))
-		piece(Vector3(0.085, eave, 0.085), at + spin * Vector3(half - 0.2, eave / 2.0, half - 0.2), green, a)
-		# A bench along this side, on two legs.
-		piece(Vector3(1.05, 0.05, 0.3), at + spin * Vector3(0, 0.45, 0.82), green, a)
+		var post := spin * Vector3(half - 0.2, 0, half - 0.2)
+		piece(Vector3(0.085, eave, 0.085), at + post + Vector3(0, eave / 2.0, 0), green, a)
+		piece(Vector3(0.092, 0.1, 0.092), at + post + Vector3(0, 0.12, 0), rust, a)
+		piece(Vector3(0.24, 0.1, 0.24), at + post + Vector3(0, 0.02, 0), foot, a)
+		# Braces from the post to the beam between two posts, and the beam.
+		var next := Basis(Vector3.UP, a + PI / 2.0) * Vector3(half - 0.2, 0, half - 0.2)
+		bar(at + post + Vector3(0, eave - 0.2, 0), at + next + Vector3(0, eave - 0.2, 0), 0.03, green)
+		for end: Array in [[post, next], [next, post]]:
+			var along: Vector3 = ((end[1] as Vector3) - end[0]).normalized()
+			bar(at + end[0] + Vector3(0, eave - 0.62, 0), at + end[0] + along * 0.42 + Vector3(0, eave - 0.2, 0), 0.02, green)
+		# A bench along this side of three planks, on two legs with a foot between them.
+		for z: float in [0.72, 0.82, 0.92]:
+			piece(Vector3(1.05, 0.045, 0.085), at + spin * Vector3(0, 0.45, z), green if z != 0.82 else pale, a)
 		for x: float in [-0.4, 0.4]:
-			piece(Vector3(0.06, 0.43, 0.24), at + spin * Vector3(x, 0.215, 0.82), dark, a)
+			piece(Vector3(0.05, 0.42, 0.05), at + spin * Vector3(x, 0.215, 0.82), dark, a)
+			piece(Vector3(0.05, 0.04, 0.3), at + spin * Vector3(x, 0.03, 0.82), dark, a)
+		piece(Vector3(0.8, 0.035, 0.035), at + spin * Vector3(0, 0.2, 0.82), dark, a)
+		bar(at + Vector3(0, 0.18, 0), at + spin * Vector3(0, 0.2, 0.82), 0.02, dark)
 	piece(Vector3(half * 2.0 - 0.1, 0.03, half * 2.0 - 0.1), at + Vector3(0, eave + 0.03, 0), dark)
-	piece(Vector3(1.0, 0.05, 1.0), at + Vector3(0, 0.76, 0), green)
+	cylinder(0.07, 0.12, top + Vector3(0, 0.04, 0), pale, 8, 0.02)
+	for q in 5:
+		piece(Vector3(1.0, 0.045, 0.185), at + Vector3(0, 0.76, (q - 2) * 0.2), green if q % 2 else pale)
 	piece(Vector3(0.12, 0.74, 0.12), at + Vector3(0, 0.37, 0), dark)
 	piece(Vector3(0.6, 0.04, 0.6), at + Vector3(0, 0.02, 0), dark)
 
