@@ -8,6 +8,7 @@ uniform sampler2D ground : source_color, filter_nearest_mipmap_anisotropic, repe
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float metres = 2.5; // the texture's tile
 uniform float strength = 1.0;
+uniform sampler2D clouds : filter_linear, repeat_enable; // 128 x 128 random values, one to a unit of noise()
 
 varying vec3 world;
 
@@ -15,15 +16,11 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
+// Smooth noise, one value to a unit. (One look at a picture of random values: worked out here, the seven of them cost
+// a millisecond a frame.)
 float noise(vec2 p) {
-	vec2 i = floor(p);
 	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+	return textureLod(clouds, (floor(p) + f * f * (3.0 - 2.0 * f) + 0.5) / 128.0, 0.0).r;
 }
 
 void fragment() {

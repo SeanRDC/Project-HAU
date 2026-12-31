@@ -604,6 +604,7 @@ func bare_ground(places: Array, y: float, kind := "dirt", tint := Color("ffffff"
 	made.set_shader_parameter("metres", w.TILE_METRES[kind])
 	made.set_shader_parameter("tint", tint)
 	made.set_shader_parameter("strength", strength)
+	made.set_shader_parameter("clouds", _random_values())
 	var sheet := PlaneMesh.new()
 	sheet.size = Vector2.ONE
 	var multi := MultiMesh.new()
@@ -619,6 +620,18 @@ func bare_ground(places: Array, y: float, kind := "dirt", tint := Color("ffffff"
 	patches.material_override = made
 	patches.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	w.root.add_child(patches)
+
+static var _values: ImageTexture
+
+static func _random_values() -> ImageTexture:
+	if _values == null:
+		var random := RandomNumberGenerator.new()
+		random.seed = 128
+		var bytes := PackedByteArray()
+		for i in 128 * 128:
+			bytes.append(random.randi_range(0, 255))
+		_values = ImageTexture.create_from_image(Image.create_from_data(128, 128, false, Image.FORMAT_R8, bytes))
+	return _values
 
 # --- Iron -------------------------------------------------------------------------------------
 
