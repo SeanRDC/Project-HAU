@@ -143,6 +143,8 @@ func build(world: RefCounted) -> void:
 	kit.grouped(GROUP, func() -> void:
 		_floor()
 		_pews()
+		w._flush()
+		var pews: int = w.root.get_child_count()
 		for side: float in [-1.0, 1.0]:
 			_side(side)
 		Altar.new().build(kit, CROWNS[2][1], SPRING - 0.05, STAR["far"])
@@ -157,7 +159,13 @@ func build(world: RefCounted) -> void:
 			_stars()
 			_medallion()
 			_lamps())
-		_lights())
+		_lights()
+		# (under a roof: the sun that comes in through the glass finds the pews, the rest needs no shadow)
+		w._flush()
+		for part: Node in w.root.get_children().slice(pews):
+			for thing in [part] + part.find_children("*", "GeometryInstance3D", true, false):
+				if thing is GeometryInstance3D:
+					(thing as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 ## A material that shines by itself, brighter by day or by night, its own colour under other light `tone`.
 func _shining(tone: Color, light: Color, day: float, night: float) -> StandardMaterial3D:
