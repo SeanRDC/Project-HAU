@@ -2230,6 +2230,109 @@ func _chapel_view_checks(checks: Dictionary) -> void:
 		short_way = short_way and _turns() < 0.05 and _turns() > -1.05
 	checks.formation_short_way = short_way and formation > 0.95 and (-camera.global_basis.z).dot(Vector3.LEFT) > 0.9
 
+## The same with all that a frame of the game does on the way through a door (checks).
+func _hold_through(direction: Vector2, frames: int) -> void:
+	for i in frames:
+		_hold(direction, 1)
+		_update_cutaways(1.0 / 30.0)
+		_swing_doors(1.0 / 30.0)
+
+## The chapel inside: built, entered by its glass doors, its own view, the altar and the side rooms reached.
+func _chapel_inside_checks(checks: Dictionary) -> void:
+	var stand := func(x: float, z: float, zoom: float) -> void:
+		var there := Chapel.to_world(Vector2(x, z))
+		student.place(there.x, there.y)
+		_set_zoom(zoom, true)
+		_control_turns(Vector2.ZERO)
+		_snap_follow()
+		_update_camera(1.0)
+		_update_cutaways(0.0, true)
+		_swing_doors(0.0, true)
+	var here := func() -> Vector2: return Chapel.to_chapel(student.position.x, student.position.z)
+	var hall_node := scene.get_node(ChapelInside.GROUP)
+	checks.chapel_inside_built = hall_node.get_node_or_null(ChapelInside.ONLY) != null and _chapel_lights.get_child_count() > 10 and _leaves.size() == 22
+	# In at the middle door with one key, up to the pews, the view already the hall's own: low, straight up the aisle, the
+	# altar whole in it. The door swings open before the student and shuts behind.
+	stand.call(-9.0, 0.0, 40.0)
+	var outside_mask := camera.cull_mask
+	var door: Array = _leaves.filter(func(leaf: Array) -> bool: return leaf[1].distance_to(Chapel.to_world(Vector2(Chapel.GLASS_X, 0.0))) < 0.3)[0]
+	var opened := false
+	for i in 60:
+		_hold_through(Vector2(0, -1), 4)
+		opened = opened or door[2] > 1.2
+	var forward := -camera.global_basis.z
+	checks.walk_into_chapel = _indoors == "chapel" and (here.call() as Vector2).x > 8.0 and absf((here.call() as Vector2).y) < 0.3 \
+		and absf(student.position.y - Chapel.FLOOR) < 0.05 and _chapel_lights.visible
+	checks.chapel_doors_swing = opened and door[2] == 0.0
+	checks.chapel_inside_view = is_equal_approx(target_width, ChapelInside.WIDTH) and forward.dot(Vector3.RIGHT) > 0.98 \
+		and absf(rad_to_deg(asin(-forward.y)) - ChapelInside.PITCH) < 0.5 \
+		and _all_visible([Chapel.ORIGIN.x + Altar.WALL], [Chapel.FLOOR, Chapel.FLOOR + 8.0], [Chapel.ORIGIN.y - 6.0, Chapel.ORIGIN.y + 6.0]) \
+		and _all_visible([student.position.x], [student.position.y, student.position.y + 1.83], [student.position.z])
+	# In there only the hall is drawn, against the dark, and nothing of the outside but the glass storey.
+	var alone := outside_mask == OUTSIDE_MASK and camera.cull_mask == CHAPEL_MASK and environment.background_mode == Environment.BG_COLOR
+	for shown: VisualInstance3D in [student.sprite, student.contact, camera.get_node("PixelEdges")]:
+		alone = alone and shown.layers & CHAPEL_MASK != 0
+	var chapel_node := scene.get_node(Chapel.GROUP)
+	for part in chapel_node.get_node(Chapel.OUTSIDE).find_children("*", "VisualInstance3D", true, false):
+		alone = alone and (part as VisualInstance3D).layers & CHAPEL_MASK == 0
+	for part in hall_node.get_node(ChapelInside.ONLY).find_children("*", "VisualInstance3D", true, false):
+		alone = alone and (part as VisualInstance3D).layers & OUTSIDE_MASK == 0
+	checks.chapel_alone_inside = alone and sun.layers & CHAPEL_MASK == 0
+	# The same key back out again, and the width from before.
+	_control_turns(Vector2.ZERO)
+	_hold_through(Vector2(0, 1), 200)
+	checks.walk_out_of_chapel = _indoors == "" and (here.call() as Vector2).x < -3.0 and is_equal_approx(target_width, 40.0) \
+		and camera.cull_mask == OUTSIDE_MASK and not _chapel_lights.visible
+	# Out by a side door and in again, one key held each way although the camera turns round to that side.
+	var by_door := Chapel.beside((Chapel.side_door(1).x + Chapel.side_door(1).y) / 2.0, -1.6)
+	stand.call(by_door.x, by_door.y, ChapelInside.WIDTH)
+	_hold_through(Vector2(1, 0), 45)
+	var out: Vector2 = here.call()
+	var went_out := _indoors == "" and Chapel.by_wall(out).y > 0.4 and absf(out.x - by_door.x) < 0.4
+	stand.call(out.x, out.y, 30.0)
+	_hold_through(Vector2(0, -1), 45)
+	checks.chapel_side_doors = went_out and _indoors == "chapel" and absf((here.call() as Vector2).x - out.x) < 0.4
+	# Everywhere in there can be walked to from the middle door: both side aisles, the platform behind the table, each
+	# side door, both rooms to their far ends; the pews, the altar and the furniture stand in the way.
+	var seen := {Vector2i(2, 0): true}
+	var next: Array[Vector2i] = [Vector2i(2, 0)]
+	while not next.is_empty():
+		var cell: Vector2i = next.pop_back()
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var to := cell + step
+			var p := Vector2(to) * 0.25
+			if seen.has(to) or not Chapel.in_hall(p):
+				continue
+			var there := Chapel.to_world(p)
+			if not World.blocked(there.x, there.y):
+				seen[to] = true
+				next.append(to)
+	var reached := func(p: Vector2) -> bool: return range(-1, 2).any(func(i: int) -> bool: return range(-1, 2).any(func(k: int) -> bool: return seen.has(Vector2i((p * 4.0).round()) + Vector2i(i, k))))
+	var free := true
+	var solid := true
+	for side: float in [-1.0, 1.0]:
+		for bay in Chapel.BAYS:
+			free = free and reached.call(Chapel.beside((Chapel.side_door(bay).x + Chapel.side_door(bay).y) / 2.0, -0.7, side))
+		for p: Vector2 in [Vector2(29.3, 1.0), Vector2(26.0, 5.5), Vector2(28.75, 9.0), Vector2(28.75, 16.4)]:
+			free = free and reached.call(Vector2(p.x, p.y * side))
+		for p: Vector2 in [Vector2(6.0, 4.0), Vector2(20.0, 3.0), Vector2(27.7, 0.8), Vector2(32.0, 1.5), Vector2(31.9, Altar.SIDE_ALTAR), Vector2(30.4, 11.8), Vector2(32.1, 12.0)]:
+			var there := Chapel.to_world(Vector2(p.x, p.y * side))
+			solid = solid and World.blocked(there.x, there.y)
+	checks.chapel_hall_walkable = free and solid
+	# Up the platform's steps from the aisle, and into the south room: the hall's side wall cut away, the student whole.
+	stand.call(22.0, 0.0, ChapelInside.WIDTH)
+	_hold_through(Vector2(0, -1), 40)
+	checks.chapel_platform = absf(student.position.y - Chapel.FLOOR - Altar.STAGE_TOP) < 0.05 and (here.call() as Vector2).x < Altar.TABLE.position.x
+	stand.call(24.9, 5.6, ChapelInside.WIDTH)
+	_hold_through(Vector2(1, 0), 80)
+	_hold_through(Vector2.ZERO, 60)
+	var in_room: Vector2 = here.call()
+	var toward := -camera.global_basis.z
+	checks.chapel_side_room = in_room.y > 8.5 and _indoors == "chapel" and nave_room > 0.9 \
+		and (student.position - camera.position).dot(toward) > camera.near and _all_visible([student.position.x], [student.position.y, student.position.y + 1.83], [student.position.z]) \
+		and (Vector3(Chapel.ORIGIN.x + 23.0, Chapel.FLOOR + 1.0, student.position.z) - camera.position).dot(toward) < camera.near
+	stand.call(-14.0, 0.0, 56.0)
+
 ## The gym inside: built, entered by its doorways and side entrance, its storeys,
 ## stairs, bleacher rows, stage and backstage reachable, the cutaway and the hall view.
 func _gym_inside_checks(checks: Dictionary, gym_node: Node3D) -> void:
@@ -2631,6 +2734,7 @@ func _verify_and_capture() -> void:
 		var facing_front := (-camera.global_basis.z).dot(Vector3.RIGHT) > 0.95
 		checks.chapel_view_faces_front = chapel > 0.99 and facing_front and _all_visible([Chapel.ORIGIN.x], [1.2, 10.0], [Chapel.ORIGIN.y - 11.0, Chapel.ORIGIN.y + 11.0])
 		_chapel_view_checks(checks)
+		_chapel_inside_checks(checks)
 		# The IH Gym: built on its plot at its surveyed size, facing the east road, solid,
 		# with its walk, steps, apron and lane, and framings that face the right way.
 		var gym_node := scene.find_child("IHGym", false, false) as Node3D
