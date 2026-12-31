@@ -990,28 +990,40 @@ func _texture(kind: String) -> Texture2D:
 					_rect(image, x, row * 8 + 6, long - 1, 1, tone.darkened(0.2))
 					x += long
 		"slates":
-			# The chapel's parking: big slates stamped in brown-grey concrete, 40 cm deep and 35 to 85 cm long, their
-			# joints broken from course to course, each a little different and mottled, worn pale on its upper edge.
-			var browns: Array[Color] = [Color("8a8074"), Color("7e756a"), Color("958b7e"), Color("847a6e"), Color("8f8374"), Color("787065")]
-			for row in 8:
-				var x := random.randi_range(0, 20) - 34
-				var stop := x + 128
-				while x < stop:
-					var long := random.randi_range(14, 34)
-					if stop - x - long < 12:
-						long = stop - x
-					var tone := browns[random.randi_range(0, 5)]
-					for dx in long:
-						for dy in 16:
+			# The chapel's parking: stones of many sizes stamped in brown concrete (20 to 80 cm, laid anyhow round each other),
+			# ochre, brown and grey-green, dark wet joints, their upper edges worn pale, lichen and rust in blots.
+			var browns: Array[Color] = [Color("8f7a58"), Color("80694a"), Color("9d8762"), Color("76634a"), Color("a8936c"), Color("877a5c"), Color("8b7357"), Color("6f604a")]
+			var taken := {}
+			for row in 16:
+				for column in 16:
+					if taken.has(Vector2i(column, row)):
+						continue
+					var size: Vector2i = [Vector2i(3, 2), Vector2i(4, 2), Vector2i(2, 2), Vector2i(3, 3), Vector2i(2, 1), Vector2i(4, 3), Vector2i(2, 3), Vector2i(3, 1)][random.randi_range(0, 7)]
+					while size.x > 1 and range(size.x).any(func(k: int) -> bool: return taken.has(Vector2i(posmod(column + k, 16), row))):
+						size.x -= 1
+					while size.y > 1 and range(size.x).any(func(k: int) -> bool: return taken.has(Vector2i(posmod(column + k, 16), posmod(row + size.y - 1, 16)))):
+						size.y -= 1
+					var tone := browns[random.randi_range(0, 7)]
+					for i in size.x:
+						for j in size.y:
+							taken[Vector2i(posmod(column + i, 16), posmod(row + j, 16))] = true
+					for dx in size.x * 8:
+						for dy in size.y * 8:
 							var shade := tone
 							if dx == 0 or dy == 0:
-								shade = Color("5d564c") if (dx + dy) % 5 else Color("6a6257")
+								shade = Color("4a3f31") if (dx + dy * 3) % 7 else Color("5d5440")
 							elif dx == 1 or dy == 1:
-								shade = tone.lightened(0.1)
-							elif random.randf() < 0.1:
-								shade = tone.darkened(0.09) if random.randf() < 0.6 else tone.lightened(0.07)
-							image.set_pixel(posmod(x + dx, 128), row * 16 + dy, shade)
-					x += long
+								shade = tone.lightened(0.13)
+							elif dx == size.x * 8 - 1 or dy == size.y * 8 - 1:
+								shade = tone.darkened(0.1)
+							elif random.randf() < 0.14:
+								shade = tone.darkened(0.1) if random.randf() < 0.55 else tone.lightened(0.1)
+							image.set_pixel(posmod(column * 8 + dx, 128), posmod(row * 8 + dy, 128), shade)
+			for i in 46: # lichen, rust, a little moss
+				var blot: Color = [Color(0.76, 0.72, 0.58, 0.34), Color(0.62, 0.4, 0.22, 0.3), Color(0.4, 0.42, 0.26, 0.32)][i % 3]
+				var at := Vector2i(random.randi_range(0, 120), random.randi_range(0, 120))
+				for k in 5:
+					_rect(image, at.x + random.randi_range(-3, 4), at.y + random.randi_range(-2, 3), random.randi_range(2, 5), random.randi_range(1, 3), blot)
 		"stamped":
 			# The ring round it: small ochre-brown cobbles stamped in broken courses, about 22 by 15 cm, moss in some joints.
 			var ochres: Array[Color] = [Color("8b7a5c"), Color("7d6e55"), Color("978662"), Color("857457"), Color("736850"), Color("8f7b56")]

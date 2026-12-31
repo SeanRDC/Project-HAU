@@ -90,6 +90,10 @@ const SIGN := Vector2(-1.2, 86.9)
 const BIN := Vector2(-16.3, 76.7)
 const BOARD := Vector2(-32.6, 60.8)
 const CONES: Array[Vector2] = [Vector2(-32.4, 57.6), Vector2(-32.7, 63.2)]
+const TRESTLES: Array[Vector2] = [Vector2(-53.1, 51.55), Vector2(-53.1, 67.25)] ## striped, between the banners
+const P_BOARDS: Array[Vector2] = [Vector2(-52.3, 44.6), Vector2(-52.3, 74.2)] ## yellow boards at the ring's mouths
+const POTS: Array[Vector2] = [Vector2(-22.5, 58.1), Vector2(-22.6, 57.45), Vector2(-22.5, 60.7), Vector2(-22.6, 61.35)] ## by the middle doors
+const RED_PANEL: Array[Vector2] = [Vector2(-22.0, 67.7), Vector2(-22.0, 69.5)] ## under its cloth, from and to
 
 # --- Its shape --------------------------------------------------------------------------------
 
@@ -297,6 +301,13 @@ static func _fill() -> void:
 		_solid(post, post, 0.2)
 	for thing: Array in [[BIN, 0.36], [BOARD, 0.42], [CONES[0], 0.26], [CONES[1], 0.26]]:
 		_solid(thing[0], thing[0], thing[1])
+	for at in TRESTLES:
+		_solid(at - Vector2(0, 0.8), at + Vector2(0, 0.8), 0.3)
+	for at in P_BOARDS:
+		_solid(at - Vector2(0, 0.35), at + Vector2(0, 0.35), 0.3)
+	for pot in POTS:
+		_solid(pot, pot, 0.33)
+	_solid(RED_PANEL[0] - Vector2(0.3, 0), RED_PANEL[1] - Vector2(0.3, 0), 0.4)
 	for cage: Rect2 in [GENERATOR, NORTH_CAGE]:
 		var corners := [cage.position, Vector2(cage.end.x, cage.position.y), cage.end, Vector2(cage.position.x, cage.end.y)]
 		for i in 4:
@@ -515,28 +526,50 @@ func _cloth(tone: Color) -> Image:
 	image.generate_mipmaps()
 	return image
 
-## The university's seal drawn in the paving, seen the right way up by whoever comes out of the chapel: two wings,
-## a head, a shield with a band across it, feathers under them. (From the drone photo, in its own pixels.)
+## The university's seal laid in pale stone in the paving, the right way up for whoever comes in from the road: an eagle
+## with spread wings, before it a dark shield with HAU on a band and two clouds, plumes under it. (Drawn off the drone
+## photo: a texel of it is 0.7 cm across and 1.7 cm deep.)
 func _seal() -> void:
-	var dark: Material = w.worn("washed", Color("a07f72"))
-	var light: Material = w.worn("washed", Color("d6c6b0"))
-	var at := func(a: float, b: float) -> Vector2: return Chapel.to_world(Vector2(SEAL.x + 1.9 - (b - 483.0) * 0.1165, SEAL.y + a * 0.0484))
+	var light: Material = w.worn("washed", Color("fbe3bd"))
+	var warm: Material = w.worn("washed", Color("eac295"))
+	var dark: Material = w.worn("washed", Color("6f5b4c"))
 	var lay := func(shape: Array, y: float, made: Material, side := 1.0) -> void:
 		var outline := PackedVector2Array()
 		for p: Vector2 in shape:
-			outline.append(at.call(p.x * side, p.y))
+			outline.append(Chapel.to_world(Vector2(SEAL.x + (200.0 - p.y) * 0.01696, SEAL.y + p.x * side * 0.00705)))
 		kit.flat(outline, PLAZA_Y + y, made)
+	var oval := func(at: Vector2, size: Vector2) -> Array:
+		return range(16).map(func(k: int) -> Vector2: return at + Vector2(cos(TAU * k / 16.0) * size.x, sin(TAU * k / 16.0) * size.y))
 	for side: float in [-1.0, 1.0]:
-		lay.call([Vector2(6, 486), Vector2(14, 483.4), Vector2(21, 484.6), Vector2(28, 489.5), Vector2(35, 494), Vector2(38, 498.5), Vector2(47, 501), Vector2(41, 503),
-			Vector2(38, 506), Vector2(23, 506.6), Vector2(11, 505.6), Vector2(13, 492)], 0.006, dark, side)
-		lay.call([Vector2(15, 506.8), Vector2(17.4, 506.8), Vector2(17.4, 516.5), Vector2(15, 516.5)], 0.006, dark, side)
-		lay.call([Vector2(10, 506.2), Vector2(12.6, 506.2), Vector2(11, 519.5), Vector2(8.4, 519.5)], 0.006, dark, side)
-	var head := PackedVector2Array()
-	for k in 18:
-		head.append(Chapel.to_world(SEAL + Vector2(1.64 + cos(TAU * k / 18.0) * 0.38, sin(TAU * k / 18.0) * 0.34)))
-	kit.flat(head, PLAZA_Y + 0.006, dark)
-	lay.call([Vector2(-13, 491), Vector2(13, 491), Vector2(15, 499), Vector2(11, 506), Vector2(0, 511.5), Vector2(-11, 506), Vector2(-16, 498)], 0.012, dark)
-	lay.call([Vector2(-14, 493), Vector2(-8, 493), Vector2(15, 499), Vector2(13, 503), Vector2(-15, 497)], 0.018, light)
+		# A wing: its shoulder, the notch of its upper feathers, its long tip.
+		lay.call([Vector2(38, 104), Vector2(62, 88), Vector2(92, 82), Vector2(140, 88), Vector2(190, 110), Vector2(225, 134), Vector2(246, 152), Vector2(232, 153),
+			Vector2(262, 188), Vector2(286, 200), Vector2(330, 208), Vector2(304, 222), Vector2(286, 224), Vector2(280, 238), Vector2(225, 243), Vector2(160, 246), Vector2(112, 236),
+			Vector2(112, 148), Vector2(96, 131), Vector2(70, 126), Vector2(82, 118), Vector2(74, 106)], 0.006, light, side)
+		# Its feathers, dark lines fanning out from the shoulder.
+		for feather: Array in [[Vector2(120, 128), Vector2(190, 150), Vector2(238, 182)], [Vector2(122, 142), Vector2(196, 172), Vector2(262, 206)], [Vector2(124, 158), Vector2(190, 192), Vector2(246, 224)],
+				[Vector2(124, 176), Vector2(176, 206), Vector2(214, 234)], [Vector2(122, 196), Vector2(156, 218), Vector2(176, 238)], [Vector2(118, 214), Vector2(134, 228), Vector2(140, 240)]]:
+			lay.call([feather[0], feather[1], feather[2], feather[1] + Vector2(-3, 4.5)], 0.011, dark, side)
+		lay.call([Vector2(86, 90), Vector2(136, 96), Vector2(186, 118), Vector2(134, 102)], 0.011, warm, side)
+		# The plumes under it.
+		lay.call([Vector2(68, 238), Vector2(85, 238), Vector2(78, 290), Vector2(74, 330), Vector2(58, 331), Vector2(66, 288)], 0.006, light, side)
+		lay.call([Vector2(98, 238), Vector2(114, 238), Vector2(115, 280), Vector2(110, 309), Vector2(96, 308), Vector2(102, 278)], 0.006, light, side)
+		lay.call([Vector2(34, 262), Vector2(68, 246), Vector2(62, 272)], 0.006, warm, side)
+	lay.call(oval.call(Vector2(0, 108), Vector2(41, 26)), 0.006, light)
+	lay.call([Vector2(-112, 131), Vector2(-30, 128), Vector2(30, 128), Vector2(112, 131), Vector2(112, 152), Vector2(-112, 152)], 0.006, light)
+	lay.call([Vector2(-116, 146), Vector2(116, 146), Vector2(118, 204), Vector2(82, 244), Vector2(0, 290), Vector2(-82, 244), Vector2(-118, 204)], 0.011, warm)
+	lay.call([Vector2(-110, 151), Vector2(110, 151), Vector2(112, 202), Vector2(78, 239), Vector2(0, 281), Vector2(-78, 239), Vector2(-112, 202)], 0.016, dark)
+	lay.call([Vector2(-112, 150), Vector2(-74, 150), Vector2(112, 203), Vector2(110, 206), Vector2(92, 226), Vector2(-112, 178)], 0.021, light)
+	lay.call(oval.call(Vector2(68, 163), Vector2(33, 7.5)), 0.021, light)
+	lay.call(oval.call(Vector2(52, 160), Vector2(14, 8.5)), 0.021, light)
+	lay.call(oval.call(Vector2(-38, 226), Vector2(42, 6.5)), 0.021, light)
+	lay.call(oval.call(Vector2(-52, 222), Vector2(16, 7.5)), 0.021, light)
+	# H A U down the band.
+	for letter: Array in [["H", Vector2(-70, 171)], ["A", Vector2(-8, 188)], ["U", Vector2(54, 205)]]:
+		for row in 5:
+			for column in 3:
+				if Kit.SMALL[letter[0]][row][column] == "1":
+					var p: Vector2 = letter[1] + Vector2((column - 1.5) * 8.0, (row - 2.5) * 4.6 + (column - 1.0) * 2.2)
+					lay.call([p, p + Vector2(8.2, 0), p + Vector2(8.2, 4.8), p + Vector2(0, 4.8)], 0.026, dark)
 
 ## The ring behind the parking and its climb to the chapel's front corners: small stamped setts gone mossy, a kerb and
 ## a dark three-railed railing on the lawn's side.
@@ -761,33 +794,144 @@ func _cages() -> void:
 	kit.block(c.position.x + 0.3, c.end.x - 0.4, y + 1.2, y + 1.34, c.position.y + 1.88, c.position.y + 2.02, red)
 	kit.block(c.end.x - 0.6, c.end.x - 0.25, y, y + 1.25, c.position.y + 0.4, c.position.y + 0.9, w.material("plain", Color("d8d6cc")))
 
-## The evacuation sign, the red bin, the folding board and cones at the front steps.
+## The evacuation sign, the red bin, the folding board and cones at the front steps, trestles and yellow boards at the
+## road, a panel under a red cloth and potted plants before the glass.
 func _things() -> void:
 	var yellow := Color("e8cb3a")
-	kit.rod(Vector3(SIGN.x, LAWN_Y, SIGN.y), Vector3(SIGN.x, 2.3, SIGN.y), 0.045, yellow)
-	kit.block(SIGN.x - 0.78, SIGN.x + 0.78, 1.93, 2.64, SIGN.y + 0.03, SIGN.y + 0.06, w.material("plain", yellow))
-	w.panel("EVACUATION SITE", Vector3(SIGN.x, 2.46, SIGN.y + 0.075), 1.5, 0.32, Color("1b1b1b"))
-	w.panel("3", Vector3(SIGN.x, 2.13, SIGN.y + 0.075), 1.5, 0.34, Color("1b1b1b"))
+	# EVACUATION SITE 3, a yellow board on a post, somebody's hand marks and rust on it.
+	kit.rod(Vector3(SIGN.x, LAWN_Y, SIGN.y), Vector3(SIGN.x, 2.72, SIGN.y), 0.045, yellow)
+	kit.block(SIGN.x - 0.2, SIGN.x + 0.2, LAWN_Y - 0.02, LAWN_Y + 0.07, SIGN.y - 0.2, SIGN.y + 0.2, w.material("concrete", Color("cfc79c")))
+	kit.block(SIGN.x - 0.8, SIGN.x + 0.8, 1.9, 2.66, SIGN.y + 0.03, SIGN.y + 0.06, w.material("plain", Color("b99f2a")))
+	var words := Image.create(62, 30, false, Image.FORMAT_RGBA8)
+	words.fill(yellow)
+	words.fill_rect(Rect2i(1, 1, words.get_width() - 2, 1), Color("f4e07a"))
+	Kit.write(words, "EVACUATION SITE", Vector2i(31, 8), Color("1b1b1b"))
+	Kit.write(words, "3", Vector2i(31, 20), Color("1b1b1b"), 2)
+	for rust: Rect2i in [Rect2i(2, 13, 2, 5), Rect2i(58, 14, 2, 7), Rect2i(0, 26, 5, 2), Rect2i(50, 27, 8, 1)]:
+		words.fill_rect(rust, Color("b98a2c"))
+	kit.picture(Vector3(SIGN.x, 2.28, SIGN.y + 0.064), Vector2(1.6, 0.76), words)
+	# The bin: a red drum with a swinging lid.
 	var red: Material = w.material("plain", Color("c42d2a"))
-	kit.taper(BIN, LAWN_Y, 0.62, 0.25, 0.29, red)
-	kit.cylinder(0.31, 0.06, Vector3(BIN.x, 0.65, BIN.y), w.material("plain", Color("a32422")), 14)
-	kit.cylinder(0.2, 0.014, Vector3(BIN.x, 0.687, BIN.y), w.material("plain", Color("2a1414")), 12)
+	var dark_red: Material = w.material("plain", Color("97211f"))
+	kit.taper(BIN, LAWN_Y, 0.56, 0.24, 0.29, red)
+	for y: float in [0.0, 0.3, 0.54]:
+		kit.taper(BIN, y, y + 0.03, 0.27 + y * 0.05, 0.27 + y * 0.05, dark_red)
+	kit.taper(BIN, 0.57, 0.84, 0.3, 0.2, red)
+	kit.taper(BIN, 0.84, 0.87, 0.2, 0.19, dark_red)
+	kit.piece(Vector3(0.3, 0.2, 0.014), Vector3(BIN.x, 0.71, BIN.y + 0.262), w.material("plain", Color("5e1514")), 0.0, -0.36)
+	kit.piece(Vector3(0.24, 0.12, 0.01), Vector3(BIN.x, 0.24, BIN.y + 0.268), w.material("plain", Color("e9e4d8")))
 	# A white folding board: NO PARKING, facing the road.
 	var board := Kit.new(w, -PI / 2.0, Vector3(BOARD.x, PLAZA_Y, BOARD.y))
 	var white: Material = w.material("plain", Color("f1efe7"))
+	var steel: Material = w.material("plain", Color("8d9294"))
 	for side: float in [-1.0, 1.0]:
-		board.piece(Vector3(0.62, 1.0, 0.03), Vector3(0, 0.5, side * 0.17), white, 0.0, -side * 0.3)
-	var ink: Material = w.material("plain", Color("b3261f"))
-	for row: Array in [["NO", 0.72], ["PARKING", 0.5]]:
-		var text: Label3D = w.panel(row[0], board.frame * Vector3(0, row[1], 0.2 + (0.5 - row[1]) * 0.3), 0.6, 0.2, Color("b3261f"))
-		text.rotation = Vector3(-0.3, -PI / 2.0, 0)
-	board.piece(Vector3(0.5, 0.03, 0.012), Vector3(0, 0.3, 0.255), ink, 0.0, -0.3)
+		board.piece(Vector3(0.94, 1.26, 0.025), Vector3(0, 0.62, side * 0.19), white, 0.0, -side * 0.3)
+		for x: float in [-0.46, 0.46]:
+			board.piece(Vector3(0.035, 1.3, 0.04), Vector3(x, 0.62, side * 0.19), steel, 0.0, -side * 0.3)
+	var sheet := Image.create(34, 48, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color("f4f1e8"))
+	Kit.write(sheet, "NO", Vector2i(17, 13), Color("1c1b1b"), 2)
+	Kit.write(sheet, "PARKING", Vector2i(17, 28), Color("1c1b1b"))
+	sheet.fill_rect(Rect2i(4, 34, 26, 2), Color("c03027"))
+	Kit.write(sheet, "HAU", Vector2i(17, 42), Color("7a2a35"))
+	board.picture(Vector3(0, 0.625, 0.207), Vector2(0.86, 1.21), sheet, 0.0, 0.3)
 	for cone in CONES:
-		var at := Vector3(cone.x, PLAZA_Y, cone.y)
-		var orange: Material = w.material("plain", Color("e2611f"))
-		kit.block(cone.x - 0.19, cone.x + 0.19, PLAZA_Y, PLAZA_Y + 0.04, cone.y - 0.19, cone.y + 0.19, orange)
-		kit.cylinder(0.14, 0.62, at + Vector3(0, 0.35, 0), orange, 12, 0.03)
-		kit.cylinder(0.105, 0.12, at + Vector3(0, 0.36, 0), white, 12, 0.082)
+		_cone(Vector3(cone.x, PLAZA_Y, cone.y))
+	for i in TRESTLES.size():
+		_trestle(TRESTLES[i])
+	for at in P_BOARDS:
+		_p_board(at)
+	_red_panel()
+	# Two pairs of potted plants by the middle doors, their yellow flowers, and more on the ramps' walls.
+	var greens := []
+	var random := RandomNumberGenerator.new()
+	random.seed = 5521
+	for pot in POTS:
+		var foot := Vector3(pot.x, Chapel.FLOOR, pot.y)
+		kit.bowl_pot(foot, 0.21, w.material("plain", Color("a9573a")))
+		w._bush(foot + Vector3(0, 0.2, 0), Vector3(0.62, 1.05, 0.62), 5530 + greens.size())
+		greens.append(foot)
+		for k in 16:
+			var a := random.randf() * TAU
+			var y := random.randf_range(0.1, 0.95)
+			var out := (0.33 - 0.2 * y) * random.randf_range(0.85, 1.1)
+			kit.piece(Vector3(0.05, 0.05, 0.05), foot + Vector3(cos(a) * out, 0.28 + y, sin(a) * out), w.material("plain", Color("f2c53a") if k % 3 else Color("f8e9a0")), a)
+
+## An orange cone with two white bands on its square foot.
+func _cone(at: Vector3) -> void:
+	var orange: Material = w.material("plain", Color("e2611f"))
+	var white: Material = w.material("plain", Color("f1efe7"))
+	kit.piece(Vector3(0.4, 0.035, 0.4), at + Vector3(0, 0.02, 0), w.material("plain", Color("b94a18")))
+	kit.cylinder(0.15, 0.7, at + Vector3(0, 0.38, 0), orange, 12, 0.028)
+	kit.cylinder(0.122, 0.12, at + Vector3(0, 0.29, 0), white, 12, 0.098)
+	kit.cylinder(0.083, 0.08, at + Vector3(0, 0.5, 0), white, 12, 0.067)
+
+## A steel trestle along the road, two boards striped yellow and black on it.
+func _trestle(at: Vector2) -> void:
+	var stripes := Image.create(80, 10, false, Image.FORMAT_RGBA8)
+	for x in 80:
+		for y in 10:
+			var way := x + y if x < 40 else x - y + 9
+			stripes.set_pixel(x, y, Color("e9b92b") if posmod(way, 12) < 6 else Color("26221c"))
+	var there := Kit.new(w, -PI / 2.0, Vector3(at.x, PLAZA_Y, at.y))
+	var steel: Material = w.material("plain", Color("c9a53a"))
+	for x: float in [-0.72, 0.72]:
+		for z: float in [-0.26, 0.26]:
+			there.bar(Vector3(x, 0.0, z), Vector3(x, 0.98, 0.0), 0.024, steel)
+		there.bar(Vector3(x, 0.32, -0.18), Vector3(x, 0.32, 0.18), 0.016, steel)
+	for y: float in [0.84, 0.5]:
+		var out := 0.03 + (0.98 - y) * 0.26
+		there.block(-0.86, 0.86, y - 0.11, y + 0.11, out - 0.012, out + 0.012, steel)
+		there.picture(Vector3(0, y, out + 0.016), Vector2(1.72, 0.215), stripes)
+		there.picture(Vector3(0, y, -out - 0.016), Vector2(1.72, 0.215), stripes, PI)
+
+## A yellow NO PARKING board on a stand at a mouth of the ring.
+func _p_board(at: Vector2) -> void:
+	var face := Image.create(34, 42, false, Image.FORMAT_RGBA8)
+	face.fill(Color("1f1c17"))
+	face.fill_rect(Rect2i(1, 1, 32, 40), Color("efc52f"))
+	for x in 34:
+		for y in 30:
+			var d := Vector2(x - 16.5, y - 13.5)
+			if absf(d.length() - 10.0) < 1.6 or (d.length() < 10.0 and absf(d.x - d.y) < 1.6):
+				face.set_pixel(x, y, Color("c62f28"))
+			elif d.length() < 9.0:
+				face.set_pixel(x, y, Color("f6f1e2"))
+	for p: Rect2i in [Rect2i(13, 8, 2, 11), Rect2i(15, 8, 4, 2), Rect2i(19, 9, 2, 4), Rect2i(15, 13, 4, 2)]:
+		face.fill_rect(p, Color("1f1c17"))
+	Kit.write(face, "NO", Vector2i(17, 29), Color("1f1c17"))
+	Kit.write(face, "PARKING", Vector2i(17, 36), Color("1f1c17"))
+	var there := Kit.new(w, -PI / 2.0, Vector3(at.x, PLAZA_Y, at.y))
+	var steel: Material = w.material("plain", Color("d8b23a"))
+	for x: float in [-0.4, 0.4]:
+		there.bar(Vector3(x, 0.0, 0.0), Vector3(x, 1.58, 0.0), 0.022, steel)
+		there.bar(Vector3(x, 0.02, -0.3), Vector3(x, 0.02, 0.3), 0.022, steel)
+		there.bar(Vector3(x, 0.02, 0.28), Vector3(x, 0.4, 0.0), 0.016, steel)
+	there.block(-0.43, 0.43, 0.5, 1.6, -0.012, 0.018, steel)
+	there.picture(Vector3(0, 1.06, 0.022), Vector2(0.86, 1.06), face)
+
+## A tall panel left leaning before the glass at the south end, a red cloth thrown over it that hangs in folds.
+func _red_panel() -> void:
+	var cloth: Material = w.material("plain", Color("b3182f"))
+	var deep: Material = w.material("plain", Color("86101f"))
+	var a := RED_PANEL[0]
+	var b := RED_PANEL[1]
+	var fold := func(u: float) -> float: return sin(u * 31.0) * 0.6 + sin(u * 17.0 + 1.0) * 0.4
+	var at := func(u: float, v: float) -> Vector3: # (v from its top edge to its hem)
+		var out: float = 0.12 + 0.42 * v + fold.call(u) * 0.055 * v
+		var top := 2.12 - 0.12 * u - 0.03 * sin(u * PI)
+		return Vector3(lerpf(a.x, b.x, u) - out, Chapel.FLOOR + lerpf(top, 0.05 + 0.05 * absf(fold.call(u * 0.7)), v), lerpf(a.y, b.y, u) + (u - 0.5) * 0.14 * v)
+	kit.surface(34, 5, at, Vector3.LEFT, cloth)
+	kit.surface(34, 1, func(u: float, v: float) -> Vector3: return (at.call(u, 0.0) as Vector3) + Vector3(0.2 * v, 0.01 - 0.05 * v, 0), Vector3.UP, cloth)
+	for end: float in [0.0, 1.0]:
+		kit.surface(5, 1, func(u: float, v: float) -> Vector3:
+			var p: Vector3 = at.call(end, u)
+			return Vector3(lerpf(p.x, a.x + 0.1, v), p.y, p.z), Vector3(0, 0, end * 2.0 - 1.0), deep)
+	for k in 6: # the deepest folds' shadows
+		var u := (k + 0.5) / 6.0 + 0.03 * sin(k * 2.3)
+		var p: Vector3 = at.call(u, 0.25)
+		var q: Vector3 = at.call(u + 0.012, 0.97)
+		kit.bar(p + Vector3(-0.004, 0, 0), q + Vector3(-0.004, 0, 0), 0.014, deep)
 
 ## After dark: a glow along the walks where the bollards and the sheds' bulbs stand.
 func _lamps() -> void:
