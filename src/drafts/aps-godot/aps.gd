@@ -819,8 +819,12 @@ func _update_camera(delta: float) -> void:
 	# Facing SJH it frames the front (sliding along it); wide, it centres on the building.
 	var along := Sjh.local(follow.x, follow.y).x
 	along = lerpf(lerpf(along, along * 0.4, wide), 0.0, campus)
-	var sjh_face := Sjh.world(along, 0.5)
-	var sjh_focus := Vector3(sjh_face.x, lerpf(target_y, target_y + 4.0, wide), sjh_face.y)
+	# Close up it stands far enough behind the student for the frame's lower edge (kept 0.5 over the ground
+	# at the camera, below) to pass under their feet, out on the road between the parked cars too.
+	var sjh_y := lerpf(target_y, target_y + 4.0, wide)
+	var sjh_ahead := maxf(0.0, distance - (0.5 + view_metres.y * 0.1) * distance / lift)
+	var sjh_face := Sjh.world(along, maxf(0.5, Sjh.local(follow.x, follow.y).y - sjh_ahead))
+	var sjh_focus := Vector3(sjh_face.x, sjh_y, sjh_face.y)
 	# Facing MGN it frames the long block's corridor front (sliding along it); wide, it
 	# centres on the building; close up it frames the student's own depth on the road.
 	var mgn_at := Mgn.local(follow.x, follow.y)
@@ -2012,6 +2016,17 @@ func _collect_cutaways() -> void:
 			if part is GeometryInstance3D:
 				items.append([part, (part as GeometryInstance3D).cast_shadow])
 		_cutaways.append({"name": prop["name"], "alpha": 1.0, "items": items, "prop": prop, "covers": false})
+	# The parked cars, each on its own too: the points of each that the cut may not pass, its ends low and its roof further in.
+	for car: MeshInstance3D in scene.find_children("Car *", "MeshInstance3D", true, false):
+		var box := car.get_aabb()
+		var points: Array[Vector3] = []
+		for corner in 8:
+			var at := box.get_endpoint(corner)
+			var up := at.y > box.get_center().y
+			points.append(car.global_transform * Vector3(at.x * (0.7 if up else 0.85), box.size.y if up else 0.3, at.z * (0.6 if up else 1.0)))
+			if up:
+				points.append(car.global_transform * Vector3(at.x * 0.85, box.size.y * 0.6, at.z))
+		_cutaways.append({"name": String(car.name), "alpha": 1.0, "items": [[car, car.cast_shadow]], "car": points})
 
 ## Whether a cutaway's near plane would slice through such a thing (or leaves it out altogether).
 func _sliced(prop: Dictionary) -> bool:
@@ -2020,6 +2035,12 @@ func _sliced(prop: Dictionary) -> bool:
 	var top: float = prop["top"]
 	var middle := (float(prop["foot"]) + top) / 2.0 # (where it is widest)
 	return minf(depth - middle * back.y - float(prop["half"]), depth - top * back.y) < camera.near
+
+## Whether a cutaway's near plane would slice a parked car (or leaves it out altogether).
+func _car_sliced(points: Array[Vector3]) -> bool:
+	var back := camera.global_basis.z
+	var line := camera.position.dot(back) - camera.near - 0.05
+	return points.any(func(point: Vector3) -> bool: return point.dot(back) > line)
 
 ## Whether PGN reaches into the frame of the view south over the chapel's lawn, whose near plane would slice it.
 func _pgn_in_frame() -> bool:
@@ -2059,6 +2080,8 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 		if cut.has("prop"):
 			cut["covers"] = _covers(cut["prop"], cut["covers"])
 			hidden = cut["covers"] or _sliced(cut["prop"]) or ChapelGrounds.cleared(cut["prop"]["kind"], student.position.x, student.position.z)
+		elif cut.has("car"):
+			hidden = _car_sliced(cut["car"])
 		elif cut["name"] == MiddleRoad.NORTH_GROUP or cut["name"] == MiddleRoad.SOUTH_GROUP:
 			hidden = on_middle and facing_south == (cut["name"] == MiddleRoad.NORTH_GROUP)
 		elif cut["name"] == StudentCenter.ROOF_GROUP or cut["name"] == StudentCenter.FRONT_GROUP:
@@ -2090,7 +2113,7 @@ func _update_cutaways(delta: float, immediate := false) -> void:
 		for item in cut["items"]:
 			var instance: GeometryInstance3D = item[0]
 			var cast: int = item[1]
-			instance.visible = alpha > 0.0 or cast != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			instance.visible = alpha > 0.0 or (cast != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and not cut.has("car")) # (a car takes its shadow with it)
 			instance.transparency = 0.0 if alpha <= 0.0 or alpha >= 1.0 else 1.0 - alpha
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if alpha <= 0.0 else cast
 	_interior_lights.visible = GymInterior.inside(p.x, p.y)
@@ -2875,6 +2898,25 @@ func _verify_and_capture() -> void:
 			parked_ok = parked_ok and box.size.x < size.x + 0.5 and absf(box.size.z - size.y) < 0.1 and absf(box.position.y) < 0.03 and box.size.y > 1.2 \
 				and range(car.mesh.get_surface_count()).all(func(i: int) -> bool: return car.get_surface_override_material(i) != null)
 		checks.parked_cars_modelled = parked_ok
+		# On the road between the rows, close up: the student whole in the frame, and no car sliced by the cut: it is gone or stands clear.
+		var stood := student.position
+		var on_road := true
+		var gone := 0
+		for spot in [[0.0, 104.4, 14.0], [6.7, 103.4, 11.0], [0.0, 104.4, 24.0], [-10.0, 107.0, 18.0], [3.5, 99.6, 11.0], [13.2, 113.6, 14.0]]:
+			student.place(spot[0], spot[1])
+			_snap_follow()
+			_set_zoom(spot[2], true)
+			_update_camera(1.0)
+			_update_cutaways(0.0, true)
+			on_road = on_road and _all_visible([student.position.x], [student.position.y + 0.05, student.position.y + 1.8], [student.position.z])
+			for cut in _cutaways:
+				if cut.has("car"):
+					var node: MeshInstance3D = cut["items"][0][0]
+					on_road = on_road and node.visible != _car_sliced(cut["car"])
+					gone += 0 if node.visible else 1
+		checks.road_between_parked_cars = on_road and gone > 0 and (scene.find_child("Car fortuner 132 1206", true, false) as MeshInstance3D).visible
+		student.place(stood.x, stood.z)
+		_snap_follow()
 		checks.sjh_walkway_and_parking = not World.blocked(walk.x, walk.y) \
 			and is_equal_approx(World.floor_height(walk.x, walk.y), Sjh.WALK_Y) and not World.blocked(-11.0, 109.0) \
 			and is_equal_approx(World.floor_height(-11.0, 109.0), -0.19) and Sjh.on_parking(-30.0, 99.0)
