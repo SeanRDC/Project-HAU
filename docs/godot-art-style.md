@@ -798,9 +798,9 @@ drops their colours), and what a mantle or a niche hides gets no triangles (that
 
 ## Cars from Blender
 
-The parked cars are being changed from plain boxes to models of real cars common in the Philippines, at the
-cars' true size. The Toyota Fortuner is the first (`tools/blender/fortuner.py` writes `models/car_fortuner.glb`
-and `assets/drafts/3d/car_fortuner.blend`; about 118,000 triangles). `preview_car.py` renders a car from all sides;
+Every parked car is a model of a real car common in the Philippines, at the car's true size: Toyota Fortuner, Innova,
+Vios, HiAce and Hilux, Honda City and Civic. Each has a script (`tools/blender/fortuner.py` writes
+`models/car_fortuner.glb` and `assets/drafts/3d/car_fortuner.blend`), about 113,000 to 119,000 triangles. `preview_car.py` renders a car from all sides;
 magenta there is a face turned inside out, which the game would not draw, and `--backs` lists such faces. `CAR_COUNT=1`
 before the build prints which lines of a car's script cost the most triangles.
 
@@ -808,13 +808,18 @@ before the build prints which lines of a car's script cost the most triangles.
   square from the side, front and back. The photos stay out of the repository.
 - **`tools/blender/car_kit.py` is shared by every car.** The body is a function that is negative inside; a net is laid
   over it, and glass, lamps, chrome and door gaps lie on that same surface as patches a few millimetres up. An opening's
-  crisp edge is a `rim()`; the net itself is too coarse for it.
+  crisp edge is a `rim()`; the net itself is too coarse for it. The build stops when the net leaves the body by more than
+  15 mm: raise its triangle limit then.
+- **A new car starts from `tools/blender/car_body.py`:** the body from its outlines, glass, wheels, cabin, mirrors and
+  gaps, for saloons, vans and pickups. The car's own script holds its measures, lamps, grille, bumpers and signs. (The
+  Fortuner, the first, has all of it in its own script.)
 - **Lamps sit in pockets:** the net is left open there, a dark floor lies a few centimetres in, reflectors, lenses and
   light strips stand on it, and a clear or red cover closes it. Lamps painted flat on the body look like stickers.
 - **The glass is see-through, so the cabin is there:** a tub, dashboard, steering wheel (left-hand drive), ribbed seats in all
   rows, a light lining. Windscreens are the clearest (0.42 solid), rear windows the darkest (0.74).
 - **Five surfaces, by name:** Paint (each car's own colour, under a clear lacquer), Glass, Chrome, Gloss and Trim. `cars.gd`
-  gives them their materials. All carry colours at their corners: on Paint the dust low down and the shade round the
+  gives them their materials. The lacquer is thin (clearcoat 0.06, specular 0.25, roughness 0.28): a strong one turns every
+  side seen at a slant white with sky, whatever the car's colour. All carry colours at their corners: on Paint the dust low down and the shade round the
   wheels and in the gaps (`car.tint`, `groove()`), on Glass how solid it is. Paint, glass and lamps shine, unlike the campus's other surfaces; glass keeps its reflection low (0.24), or side
   windows turn white at the game's flat camera angle.
 - **Door gaps are a `groove()`:** a dark line 9 mm wide with 12 mm of paint darkening into it on both sides. A plain thin
@@ -822,8 +827,12 @@ before the build prints which lines of a car's script cost the most triangles.
 - **Number plates are invented** ("HAU 1933"), never one from a photo. Parked cars have their lamps off.
 - **In the game:** `Cars.park()`, nose to -z. `Cars.MODELS` holds each model's half width and length, which parking and
   `blocked()` use. The `parked_cars_modelled` check covers it.
-- **Speed:** one is too little to measure; one at each of the 42 places before SJH and the chapel adds 5 to 6 ms a frame,
-  up to 34 ms on the slowest PC measured. That is the limit: the other cars must not be heavier than this one.
+- **Most bays stay empty** (Sean): 12 cars scattered over the 42 before SJH and the chapel (`PARKED` in `areas/sjh.gd`: model,
+  row, bay, colour, backed in or not, how crooked), 14 behind SJH (`REAR_CARS`). `parking_mostly_free` checks it.
+- **A car is never sliced:** when a view's near cut would run through one, it fades out whole, its shadow too
+  (`_car_sliced()`; the `road_between_parked_cars` check).
+- **Speed:** all 26 together add up to 4 ms a frame, 34 ms in all on the slowest PC measured (1600x900). 35 is the limit: no car may be
+  heavier than the Fortuner (118,486 triangles).
 
 ## Cutscene characters (3D)
 
