@@ -1,6 +1,6 @@
 # 2026-12-31: real parked cars, the Toyota Fortuner first
 
-**Who:** Sean, with Claude Code. On branch `parked-cars`, not pushed; waits for Sean's review.
+**Who:** Sean, with Claude Code. Built on branch `parked-cars`; approved by Sean and on `main` since 2026-12-31.
 
 ## What was asked
 
@@ -67,6 +67,5 @@
 
 ## Next session: start here
 
-- Wait for Sean's word on the six new cars; push only then.
 - Other common cars, if he wants more: Mitsubishi Xpander and Mirage G4, Toyota Avanza, Ford Ranger.
-- Then ask which area is next (PGN and MGN still have their old look).
+- Ask which area is next (PGN and MGN still have their old look).
