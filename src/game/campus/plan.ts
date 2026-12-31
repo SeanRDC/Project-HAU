@@ -537,10 +537,27 @@ function asPlot(id: BuildingId): GodotPlot {
  */
 const GATE_SHIFT = -5.4;
 
+/**
+ * The edge of the chapel's whole roof, measured off the photos of 2026-10-19 (Godot x, then metres
+ * either side of its middle line, z CHAPEL_MIDDLE): the round front, the wide middle, the waist
+ * before the altar and the two wings, which the trace on the aerial photo gave to the Formation
+ * Center behind. It ends on the Formation Center's wall (areas/chapel.gd).
+ */
+const CHAPEL_MIDDLE = 59.4;
+const CHAPEL_ROOF: [number, number][] = [
+  [-25.3, 3.3], [-24.4, 7], [-22.5, 11.6], [-20, 15.5], [-17.5, 17.2], [-16, 17.3], [-12, 15.6], [-8, 12.7],
+  [-4, 10.3], [-1, 9.6], [1, 10.1], [3, 12.6], [5, 16], [7, 17.9], [10.3, 19.8],
+];
+
 export const GODOT_PLOTS: Record<string, GodotPlot> = {
   // Built in Godot (areas/*.gd); their plots are not drawn.
   aps: asPlot('aps'),
-  chapel: asPlot('chapel'),
+  chapel: {
+    ...asPlot('chapel'),
+    outline: inGodot([-25.5, CHAPEL_MIDDLE], ...CHAPEL_ROOF.map(([x, half]): [number, number] => [x, CHAPEL_MIDDLE + half]),
+      ...[...CHAPEL_ROOF].reverse().map(([x, half]): [number, number] => [x, CHAPEL_MIDDLE - half])),
+    label: inGodot([-9, CHAPEL_MIDDLE])[0],
+  },
   gym: asPlot('gym'),
   sjh: asPlot('sjh'),
   mgn: asPlot('mgn'),
@@ -578,7 +595,13 @@ export const GODOT_PLOTS: Record<string, GodotPlot> = {
   // nudged 0.5 m west off GGN's west wing, which its trace overlapped
   smh: { ...asPlot('smh'), outline: shift(TRACED.smh, -0.5, 0) },
   ggn: asPlot('ggn'),
-  formation: asPlot('formation'),
+  // Behind the chapel, which reaches back to x 10.3 (CHAPEL_ROOF).
+  formation: {
+    ...asPlot('formation'),
+    outline: inGodot([10.3, 39.6], [10.3, 79.2], [15.9, 81.4], [28, 82], [32, 76.3], [35.6, 67.2], [36.1, 56.6], [35.5, 47.5],
+      [34.3, 38.6], [30.9, 34.7], [20.8, 35.1], [16.9, 38.6], [13.2, 39.6]),
+    label: inGodot([22.5, 59.4])[0],
+  },
   // The east side.
   sh: asPlot('sh'),
   // 4 m east of its OSM outline: the satellite picture has the pergola island and a
