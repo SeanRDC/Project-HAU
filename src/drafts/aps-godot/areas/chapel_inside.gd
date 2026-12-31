@@ -60,7 +60,7 @@ const CHAIR_WAY := 28.75
 const ANGEL := Vector2(31.3, 8.35)
 const SAINTS := [[6.01, -1.0], [18.03, -1.0], [6.01, 1.0], [18.03, 1.0]]
 ## The television on an arm at each side's last pillar: x, from and to (off the middle line), its foot and top.
-const TV := [23.2, 6.2, 7.05, 2.2, 2.72]
+const TV := [23.2, 6.14, 6.84, 2.24, 2.66]
 
 # --- Its shape --------------------------------------------------------------------------------
 
@@ -152,6 +152,7 @@ func build(world: RefCounted) -> void:
 		_saints()
 		kit.grouped(ONLY, func() -> void:
 			_threshold()
+			_sheen()
 			for side: float in [-1.0, 1.0]:
 				_daylight(side)
 				_side_vaults(side)
@@ -179,47 +180,121 @@ func _shining(tone: Color, light: Color, day: float, night: float) -> StandardMa
 
 # --- The hall ---------------------------------------------------------------------------------
 
-## Cream tiles up to the glass, the white aisle between its black edges.
+## Cream tiles up to the glass, the white aisle's large tiles between black edges with a cream line along them.
 func _floor() -> void:
 	var outline := PackedVector2Array([Chapel.beside(-0.3, -0.1, -1.0), Chapel.beside(-0.3, -0.1), Chapel.beside(24.0, -0.1), Vector2(24.1, 7.4), Vector2(32.5, 7.4),
 		Vector2(32.5, -7.4), Vector2(24.1, -7.4), Chapel.beside(24.0, -0.1, -1.0)])
 	kit.flat(outline, Chapel.FLOOR + 0.008, w.material("floor", Color(1.12, 1.13, 1.1)))
 	var marble: Material = w.material("plain", Color("f7f4ec"))
-	var joint: Material = w.material("plain", Color("dcd6c9"))
 	kit.block(0.7, 23.2, -0.02, 0.024, -AISLE.x, AISLE.x, marble)
-	for z: float in [-0.31, 0.31]:
-		kit.block(0.7, 23.2, 0.0, 0.03, z - 0.012, z + 0.012, joint)
 	for side: float in [-1.0, 1.0]:
-		kit.block(0.7, 23.2, -0.02, 0.022, side * AISLE.x, side * AISLE.y, w.material("plain", Color("24272b")))
+		kit.block(0.7, 23.2, -0.02, 0.022, side * AISLE.x, side * AISLE.y, w.material("plain", Color("1d1e21")))
+		kit.block(0.7, 23.2, -0.02, 0.03, side * AISLE.y, side * (AISLE.y + 0.035), w.material("plain", Color("d9c8a4")))
+	var tiles := Figures.new(kit)
+	var flat := func(x0: float, x1: float, z0: float, z1: float, y: float, tone: Color) -> void:
+		tiles.quad(Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1), Vector3.UP, tone)
+	var random := RandomNumberGenerator.new()
+	random.seed = 91
+	var x := 0.7
+	while x < 23.1:
+		var to := minf(x + 1.22, 23.2)
+		for lane in 3:
+			var z := (lane - 1.5) * AISLE.x * 2.0 / 3.0
+			flat.call(x + 0.02, to - 0.02, z + 0.012, z + AISLE.x * 2.0 / 3.0 - 0.012, 0.027, Color("f7f4ec").darkened(random.randf_range(0.0, 0.035)))
+		flat.call(to - 0.025, to + 0.025, -AISLE.x, AISLE.x, 0.0265, Color("cfc7b6"))
+		for side: float in [-1.0, 1.0]:
+			flat.call(to - 0.03, to + 0.03, side * AISLE.x, side * AISLE.y, 0.025, Color("4a4d52"))
+			flat.call(x + 0.1, x + 0.5, side * (AISLE.x + 0.06), side * (AISLE.x + 0.15), 0.0245, Color("3a3d42"))
+		x = to
+	for z: float in [-AISLE.x / 3.0, AISLE.x / 3.0]:
+		flat.call(0.7, 23.2, z - 0.01, z + 0.01, 0.0285, Color("d6cfbf"))
+	tiles.done()
 
-## A pew's end, seen from the side: (back, up), a pointed top over the back, sloping down to the seat's front.
-const PEW_END: Array[Vector2] = [Vector2(-0.1, 0), Vector2(-0.1, 0.78), Vector2(-0.05, 0.93), Vector2(0.03, 1.02), Vector2(0.11, 0.93), Vector2(0.16, 0.78),
-	Vector2(0.18, 0.62), Vector2(0.5, 0.56), Vector2(0.52, 0)]
+## The polished aisle's reflections, in one sheet: gold and red below the altar, fading towards the doors.
+func _sheen() -> void:
+	var image := Image.create(48, 64, true, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 48:
+			var u := absf(x - 23.5) / 24.0
+			var near := pow(1.0 - y / 63.0, 1.7) # (its top lies at the altar)
+			var tone := Color("e2ab4c") if u < 0.34 else (Color("b5542f") if u < 0.6 else Color("e9d6ac"))
+			var streak := 0.72 + 0.28 * sin(x * 1.9 + sin(y * 0.4))
+			image.set_pixel(x, y, Color(tone, near * streak * (0.4 if u < 0.62 else 0.22)))
+	image.generate_mipmaps()
+	var made := StandardMaterial3D.new()
+	made.albedo_texture = ImageTexture.create_from_image(image)
+	made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	made.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	made.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.UP)
+	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]:
+		tool.set_uv(corner)
+		tool.add_vertex(Vector3(lerpf(23.2, 5.0, corner.y), 0.034, lerpf(-AISLE.y, AISLE.y, corner.x)))
+	made.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var sheet := kit.mesh(w.commit(tool), Vector3.ZERO, made)
+	sheet.name = "ChapelSheen"
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## A pew's end, seen from the side: (back, up), a carved point over the back, sloping down to the seat's front.
+const PEW_END: Array[Vector2] = [Vector2(-0.1, 0), Vector2(-0.1, 0.84), Vector2(-0.06, 1.0), Vector2(0.03, 1.13), Vector2(0.12, 1.0), Vector2(0.17, 0.82),
+	Vector2(0.19, 0.64), Vector2(0.36, 0.6), Vector2(0.5, 0.57), Vector2(0.53, 0.5), Vector2(0.52, 0)]
 
 func _pews() -> void:
-	var wood: Material = w.material("plain", Color("3b2822"))
-	var rail: Material = w.material("plain", Color("634537"))
+	var wood: Material = w.material("plain", Color("33231e"))
+	var rail: Material = w.material("plain", Color("5b3e31"))
 	var seat: Material = w.material("plain", Color("4a332a"))
+	var small := Figures.new(kit)
+	var random := RandomNumberGenerator.new()
+	random.seed = 1807
+	var covers: Array[Color] = [Color("8a2f2a"), Color("d8ccb0"), Color("3b4a66"), Color("d8ccb0"), Color("7a2b2a"), Color("4c5a44")]
 	for row: int in PEW["rows"]:
 		var x: float = PEW["first"] + PEW["step"] * row
 		var inner: float = PEW["inner"]
 		var end := pew_end(x)
 		for side: float in [-1.0, 1.0]:
 			kit.block(x, x + 0.05, 0.12, 0.86, side * inner, side * end, wood)
-			kit.block(x - 0.025, x + 0.075, 0.84, 0.91, side * inner, side * end, rail)
+			kit.block(x - 0.03, x + 0.08, 0.85, 0.91, side * inner, side * end, rail)
 			kit.block(x + 0.05, x + 0.46, 0.4, 0.45, side * inner, side * end, seat)
 			kit.block(x + 0.3, x + 0.34, 0.0, 0.4, side * inner, side * end, wood)
-			for z: float in [inner + 0.035, end - 0.035]:
-				kit.prism(PackedVector2Array(PEW_END), 0.07, Vector3(x, 0, side * z), wood)
-			# The gold cross on the end by the aisle.
-			var face := side * (inner - 0.008)
-			kit.block(x + 0.012, x + 0.048, 0.62, 0.86, face - 0.008, face + 0.008, gold)
-			kit.block(x - 0.035, x + 0.095, 0.745, 0.78, face - 0.008, face + 0.008, gold)
+			for z: float in [inner + 0.045, end - 0.045]:
+				kit.prism(PackedVector2Array(PEW_END), 0.09, Vector3(x, 0, side * z), wood)
+				# (the point's worn edge, a gilt bead on it)
+				small.box(Vector3(x - 0.104, 0.44, side * z), Vector3(0.01, 0.8, 0.03), Color("5b4236"))
+				small.box(Vector3(x - 0.035, 1.075, side * z), Vector3(0.12, 0.022, 0.09), Color("6d4c3c"), Basis(Vector3.BACK, 0.96))
+			# Light along the rail's edge, a shelf under it with hymn books standing in it.
+			small.box(Vector3(x - 0.033, 0.902, side * (inner + end) / 2.0), Vector3(0.012, 0.018, end - inner - 0.2), Color("93705a"))
+			kit.block(x - 0.12, x, 0.66, 0.68, side * (inner + 0.1), side * (end - 0.1), wood)
+			small.box(Vector3(x - 0.122, 0.735, side * (inner + end) / 2.0), Vector3(0.012, 0.03, end - inner - 0.2), Color("5a4033"))
+			var z := inner + random.randf_range(0.2, 2.0)
+			while z < end - 0.35:
+				var tall := random.randf_range(0.15, 0.2)
+				small.box(Vector3(x - 0.065, 0.68 + tall / 2.0, side * z), Vector3(0.04, tall, random.randf_range(0.11, 0.16)), covers[random.randi_range(0, covers.size() - 1)], Basis(Vector3.RIGHT, random.randf_range(-0.12, 0.12)))
+				z += random.randf_range(0.18, 0.26) if random.randf() < 0.45 else random.randf_range(1.4, 3.4)
+			# The padded kneeler folded down behind it.
+			kit.block(x - 0.36, x - 0.18, 0.13, 0.2, side * (inner + 0.15), side * (end - 0.15), w.material("plain", Color("6b2a26")))
+			# The gilt emblem on the end by the aisle.
+			var face := side * (inner - 0.006)
+			kit.block(x + 0.012, x + 0.048, 0.66, 0.94, face - 0.008, face + 0.008, gold)
+			kit.block(x - 0.035, x + 0.095, 0.8, 0.84, face - 0.008, face + 0.008, gold)
+			if row == 0: # the last row's back, seen whole: panels between stiles, a skirting, the varnish's light
+				var count := roundi((end - inner) / 1.05)
+				for k in count:
+					var z0 := lerpf(inner + 0.1, end - 0.1, float(k) / count)
+					var z1 := lerpf(inner + 0.1, end - 0.1, (k + 1.0) / count)
+					for bar: Array in [[z0 + 0.06, z1 - 0.06, 0.58, 0.6, "21150f"], [z0 + 0.06, z1 - 0.06, 0.24, 0.26, "5a4033"], [z0 + 0.06, z0 + 0.08, 0.24, 0.6, "21150f"], [z1 - 0.08, z1 - 0.06, 0.24, 0.6, "5a4033"]]:
+						small.box(Vector3(x - 0.004, (float(bar[2]) + float(bar[3])) / 2.0, side * (float(bar[0]) + float(bar[1])) / 2.0), Vector3(0.012, float(bar[3]) - float(bar[2]), float(bar[1]) - float(bar[0])), Color(bar[4]))
+					small.box(Vector3(x - 0.003, 0.5, side * (z0 + z1) / 2.0), Vector3(0.008, 0.03, (z1 - z0) * 0.6), Color("493128"))
+					small.box(Vector3(x - 0.003, 0.45, side * (z0 * 0.6 + z1 * 0.4)), Vector3(0.008, 0.015, (z1 - z0) * 0.35), Color("402b23"))
+				small.box(Vector3(x - 0.004, 0.15, side * (inner + end) / 2.0), Vector3(0.014, 0.05, end - inner - 0.1), Color("4a332a"))
+	small.done()
 
-## A side wall's inner face: the pierced frieze between two mouldings on the beam, a white air conditioner under it in
-## every bay, on the pillars a small gilt angel and a black loudspeaker.
+## A side wall's inner face: the pierced frieze between mouldings on the beam, a white air conditioner under it in every
+## bay, on the pillars a small gilt angel and a black loudspeaker; the television at the end.
 func _side(side: float) -> void:
 	var here := _facing(kit, side)
+	var small := Figures.new(here)
 	var length := Chapel.BAY * Chapel.BAYS
 	var span := func(a: float, b: float, y0: float, y1: float, z0: float, z1: float, made: Material) -> void:
 		here.block(side * a, side * b, y0, y1, z0, z1, made)
@@ -228,34 +303,92 @@ func _side(side: float) -> void:
 	span.call(0.5, length + 0.1, 4.5, 4.58, -0.38, -0.3, trim)
 	span.call(0.5, length + 0.1, 4.58, 4.7, -0.46, -0.3, trim)
 	span.call(0.5, length + 0.1, 4.7, 4.82, -0.56, -0.3, trim)
-	var shade: Material = w.material("plain", Color("b9b8ae"))
-	var body: Material = w.material("plain", Color("eceeec"))
+	var body: Material = w.material("plain", Color("f1f3f1"))
+	var frieze := SurfaceTool.new()
+	frieze.begin(Mesh.PRIMITIVE_TRIANGLES)
+	frieze.set_normal(Vector3.FORWARD)
 	for k in Chapel.BAYS:
 		var a := k * Chapel.BAY + 0.62
 		var b := (k + 1) * Chapel.BAY - 0.62
-		span.call(a, b, 3.8, 4.46, -0.315, -0.3, shade)
-		var count := 11
-		for i in count:
-			var x0 := lerpf(a, b, float(i) / count)
-			var x1 := lerpf(a, b, (i + 1.0) / count)
-			here.bar(Vector3(side * x0, 3.8, -0.33), Vector3(side * x1, 4.46, -0.33), 0.022, trim)
-			here.bar(Vector3(side * x1, 3.8, -0.33), Vector3(side * x0, 4.46, -0.33), 0.022, trim)
+		var corners: Array[Vector2] = [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]
+		if side > 0.0: # (or it would be seen from behind)
+			corners.reverse()
+		for corner in corners:
+			frieze.set_uv(corner)
+			frieze.add_vertex(Vector3(side * lerpf(a, b, corner.x), lerpf(4.48, 3.78, corner.y), -0.318))
+		for x: float in [a, b]:
+			span.call(x - 0.04, x + 0.04, 3.76, 4.5, -0.36, -0.3, trim)
+		for x in int((b - a) / 0.16): # small teeth under the cornice
+			small.box(Vector3(side * (a + 0.08 + x * 0.16), 4.545, -0.4), Vector3(0.08, 0.05, 0.05), Color("fbf8f0"))
 		# (the unit hangs under the frieze in the half towards the altar, blowing out along the wall)
-		var unit := lerpf(a, b, 0.7)
-		span.call(unit - 0.8, unit + 0.8, 3.4, 3.62, -0.95, -0.42, body)
-		span.call(unit - 0.7, unit + 0.7, 3.38, 3.4, -0.9, -0.5, dark)
+		var unit := lerpf(a, b, 0.66)
+		span.call(unit - 1.0, unit + 1.0, 3.4, 3.62, -0.95, -0.42, body)
+		span.call(unit - 0.9, unit + 0.9, 3.38, 3.4, -0.9, -0.5, dark)
+		small.box(Vector3(side * unit, 3.43, -0.953), Vector3(1.8, 0.03, 0.008), Color("3b4145"))
+		small.box(Vector3(side * unit, 3.47, -0.953), Vector3(1.8, 0.012, 0.008), Color("b9c0c2"))
+		small.box(Vector3(side * unit, 3.605, -0.953), Vector3(2.0, 0.03, 0.008), Color("d5dada"))
+		small.box(Vector3(side * (unit + 0.8), 3.54, -0.955), Vector3(0.16, 0.04, 0.008), Color("6e8fa8"))
+		for way: float in [-0.8, 0.8]:
+			small.limb(Vector3(side * (unit + way), 3.62, -0.7), Vector3(side * (unit + way), 3.8, -0.4), 0.012, 0.012, Color("c9cccb"))
 		# (between two bays: the pillars' inner faces are at -0.3, their mouldings to -0.4)
 		var c := (k + 1) * Chapel.BAY + (-0.31 if k == Chapel.BAYS - 1 else 0.0)
-		span.call(c - 0.09, c + 0.09, 1.95, 2.24, -0.5, -0.36, dark)
-		var angel := here.frame * Vector3(side * c, 2.86, -0.4)
-		var carver := Figures.new(Kit.new(w, here.turn + PI, angel))
-		carver.gilt_angel(Vector3.ZERO, 0.52)
+		span.call(c - 0.1, c + 0.1, 1.93, 2.26, -0.52, -0.36, dark)
+		for y: float in [2.02, 2.15]: # its two cones
+			small.box(Vector3(side * c, y, -0.524), Vector3(0.11, 0.09, 0.008), Color("55514e"))
+			small.box(Vector3(side * c, y, -0.53), Vector3(0.045, 0.04, 0.008), Color("8d8883"))
+		var angel := here.frame * Vector3(side * c, 2.52, -0.42)
+		var carver := Figures.new(Kit.new(w, here.turn + PI + side * 0.95, angel)) # (half turned to the doors)
+		carver.box(Vector3(0, -0.03, 0), Vector3(0.2, 0.05, 0.12), Figures.OLD_GILT)
+		carver.gilt_angel(Vector3.ZERO, 0.58)
 		carver.done()
-	var screen := _shining(Color("1c2740"), Color("3f78d8"), 0.7, 0.8)
+	small.done()
+	var paper: StandardMaterial3D = w.material("plain").duplicate()
+	paper.albedo_texture = _frieze()
+	here.mesh(w.commit(frieze), Vector3.ZERO, paper).name = "ChapelFrieze"
+	# The television: the slide shown at mass.
 	kit.block(TV[0], TV[0] + 0.05, TV[3], TV[4], side * TV[1], side * TV[2], dark)
-	kit.block(TV[0] - 0.008, TV[0], TV[3] + 0.03, TV[4] - 0.03, side * (TV[1] + 0.03), side * (TV[2] - 0.03), screen)
-	kit.block(TV[0] - 0.012, TV[0] - 0.008, TV[3] + 0.03, TV[3] + 0.2, side * (TV[1] + 0.03), side * (TV[2] - 0.03), _shining(Color("3a5a86"), Color("bcd6f4"), 0.6, 0.7))
+	var screen := Image.create(40, 24, true, Image.FORMAT_RGBA8)
+	for y in 24:
+		for x in 40:
+			var wave := sin(x * 0.16 + y * 0.26) + sin(x * 0.06 - y * 0.36 + 1.0)
+			screen.set_pixel(x, y, Color("173a94").lerp(Color("6db0f4"), clampf(wave * 0.4 + 0.35, 0.0, 1.0)))
+	screen.fill_rect(Rect2i(19, 5, 2, 13), Color("fdf3d0"))
+	screen.fill_rect(Rect2i(15, 9, 10, 2), Color("fdf3d0"))
+	var shown := kit.picture(Vector3(TV[0] - 0.01, (TV[3] + TV[4]) / 2.0, side * (TV[1] + TV[2]) / 2.0), Vector2(TV[2] - TV[1] - 0.06, TV[4] - TV[3] - 0.06), screen, -PI / 2.0)
+	shown.name = "ChapelScreen"
+	var light := shown.material_override as StandardMaterial3D
+	light.emission_enabled = true
+	light.emission_texture = light.albedo_texture
+	light.emission_energy_multiplier = 0.55
 	kit.bar(Vector3(TV[0] + 0.05, (TV[3] + TV[4]) / 2.0, side * (TV[2] - 0.3)), Vector3(23.65, (TV[3] + TV[4]) / 2.0, side * 6.7), 0.03, dark)
+
+static var _pierced: ImageTexture
+
+## A bay of the frieze, 160 by 28 texels: white plaster, black slots along it, between them two vines that wind through
+## each other with a round eye in every loop.
+static func _frieze() -> ImageTexture:
+	if _pierced == null:
+		var image := Image.create(160, 28, true, Image.FORMAT_RGBA8)
+		var plaster := Color("f6f2e8")
+		var hole := Color("4d4943")
+		for y in 28:
+			for x in 160:
+				var tone := plaster
+				if (y == 2 or y == 25) and x > 4 and x < 155:
+					tone = hole
+				elif y > 4 and y < 23 and x > 5 and x < 154:
+					tone = hole
+					var a := 13.5 + sin(x * PI / 11.0) * 6.6
+					var b := 13.5 - sin(x * PI / 11.0) * 6.6
+					var eye := Vector2(fposmod(x, 11.0) - 5.5, y - 13.5).length()
+					if absf(y - a) < 1.6 or absf(y - b) < 1.6 or eye < 1.8 or (eye > 2.9 and eye < 3.8 and absf(y - 13.5) < 3.4):
+						tone = plaster
+					if absf(y - a + 2.0) < 0.5 or absf(y - b + 2.0) < 0.5:
+						tone = Color("cfc8ba")
+				image.set_pixel(x, y, tone)
+		image.generate_mipmaps()
+		_pierced = ImageTexture.create_from_image(image)
+	return _pierced
 
 ## Saints as tall as a child on wooden stands before the pillars, turned to the pews and the doors.
 func _saints() -> void:
@@ -307,40 +440,106 @@ func _room(side: float) -> void:
 		on.block(a, b, 0.0, 0.16, 0.0, 0.05, trim)
 		on.block(a, b, panel, panel + 0.1, 0.0, 0.09, trim)
 		on.block(a, b, panel - 0.07, panel, 0.0, 0.05, shade)
-		var count := maxi(1, roundi(absf(b - a) / 0.6))
-		var step := (b - a) / count
-		for k in count:
-			# (tall arches that cross each other at their heads)
-			var x := a + (k + 0.5) * step
-			for run: PackedVector2Array in [Altar._lancet(x, absf(step) / 2.0, 0.2, 4.45, 5), Altar._lancet(x, absf(step) * 0.3, 0.2, 3.9, 4)]:
-				for i in run.size() - 1:
-					on.bar(Vector3(run[i].x, run[i].y, 0.006), Vector3(run[i + 1].x, run[i + 1].y, 0.006), 0.014, shade)
+		_blind_arches(on, a, b)
 	# Its ceiling, climbing to the view like the hall's.
 	kit.surface(1, 1, func(u: float, v: float) -> Vector3:
 		return Vector3(lerpf(back, 24.0, u), lerpf(top, top + 2.6, u), side * lerpf(7.0, end + 0.1, v)), Vector3.DOWN, _shining(Color("eae5da"), Color("fff0d8"), 0.34, 0.2))
-	var amber := _shining(Color("f0c26a"), Color("ffcf7a"), 0.75, 1.5)
-	bowl_lamp(kit, Vector3(28.6, 6.4, side * 11.6), 10.1, amber, w.material("plain", Color("332a22")))
-	# The chairs.
-	var seat: Material = w.material("plain", Color("5a3a2b"))
-	var frame: Material = w.material("plain", Color("2c2825"))
+	var amber := _shining(Color("f0b862"), Color("ffc066"), 0.7, 1.4)
+	var small := Figures.new(kit)
+	bowl_lamp(kit, small, Vector3(28.6, 6.4, side * 11.6), 10.1, amber)
+	_vents(side)
+	# The chairs: varnished frames, cane seats, three slats in the back.
 	for row in int(CHAIR_ROWS.y):
 		var z := CHAIR_ROWS.x + row * CHAIR_ROWS.z
 		var x := 31.35
 		while x > _chairs_from(z):
 			if absf(x - CHAIR_WAY) > 0.6:
-				kit.block(x - 0.22, x + 0.22, 0.42, 0.47, side * z, side * (z + 0.42), seat)
-				kit.block(x - 0.22, x + 0.22, 0.6, 0.92, side * (z + 0.42), side * (z + 0.46), seat)
-				for leg: Array in [[-0.2, 0.02, 0.42], [0.2, 0.02, 0.42], [-0.2, 0.43, 0.9], [0.2, 0.43, 0.9]]:
-					kit.block(x + leg[0] - 0.015, x + leg[0] + 0.015, 0.0, leg[2], side * (z + leg[1] - 0.015), side * (z + leg[1] + 0.015), frame)
+				_chair(small, Vector3(x, 0.0, side * z), side)
 			x -= 0.58
+	small.done()
 	if side > 0.0:
 		var stand := Kit.new(w, -PI / 2.0, kit.frame * Vector3(ANGEL.x, 0.0, ANGEL.y))
 		stand.block(-0.42, 0.42, 0.0, 0.08, -0.3, 0.3, dark)
 		stand.block(-0.36, 0.36, 0.08, 0.72, -0.25, 0.25, w.material("plain", Color("6b4530")))
 		stand.block(-0.44, 0.44, 0.72, 0.8, -0.32, 0.32, w.material("plain", Color("85583c")))
 		var carver := Figures.new(stand)
-		carver.guardian(Vector3(0, 0.8, 0))
+		carver.guardian(Vector3(0, 0.8, 0), 1.5, true, Color("b7ab98"), Color("6f6455"))
+		for way: float in [-1.0, 1.0]: # flowers before the stand, a basket
+			carver.posy(Vector3(way * 0.55, 0.0, 0.2), Vector2(0.3, 0.5), [Color("f3cf3f"), Color("fbf6e6"), Color("c98fc0"), Color("f0b53c")], 90 + int(way), 60)
+		for y: float in [0.16, 0.62]:
+			carver.box(Vector3(0, y, 0.254), Vector3(0.62, 0.02, 0.01), Figures.GILT)
+		carver.box(Vector3(0, 0.39, 0.254), Vector3(0.02, 0.26, 0.01), Figures.GILT)
+		carver.box(Vector3(0, 0.44, 0.254), Vector3(0.14, 0.02, 0.01), Figures.GILT)
 		carver.done()
+
+## Blind tracery on a wall from a to b: slim shafts in pairs, tall pointed arches springing from every other one so that
+## they cross each other at their heads, a smaller arch within; raised white plaster, in shade underneath.
+func _blind_arches(on: Kit, a: float, b: float) -> void:
+	var count := maxi(1, roundi(absf(b - a) / 0.62))
+	var step := (b - a) / count
+	var made := Figures.new(on)
+	var draw := func(line: PackedVector2Array, wide: float) -> void:
+		for i in line.size() - 1:
+			var p := line[i]
+			var q := line[i + 1]
+			var across := (q - p).normalized().orthogonal() * wide / 2.0
+			for pass_of: Array in [[Vector2(0.02, -0.018), 0.004, Color("aaa292")], [Vector2.ZERO, 0.012, Color("f4efe5")], [Vector2(-0.008, 0.008), 0.016, Color("fffdf8")]]:
+				var off: Vector2 = pass_of[0]
+				var z: float = pass_of[1]
+				var thin := 0.4 if z > 0.015 else 1.0
+				made.quad(Vector3(p.x + off.x - across.x * thin, p.y + off.y - across.y * thin, z), Vector3(p.x + off.x + across.x * thin, p.y + off.y + across.y * thin, z), Vector3(q.x + off.x + across.x * thin, q.y + off.y + across.y * thin, z), Vector3(q.x + off.x - across.x * thin, q.y + off.y - across.y * thin, z), Vector3.BACK, pass_of[2])
+	for k in count + 1:
+		var x := a + k * step
+		draw.call(PackedVector2Array([Vector2(x, 0.2), Vector2(x, 3.62)]), 0.035)
+		made.box(Vector3(x, 3.62, 0.02), Vector3(0.11, 0.05, 0.05), Color("fffdf8"))
+		made.box(Vector3(x, 0.24, 0.02), Vector3(0.12, 0.09, 0.05), Color("f4efe5"))
+	for k in range(-1, count):
+		# (two steps wide: each crosses its neighbours; the last ones run into the corner)
+		var arc := Kit.gothic(absf(step), 0.92, 3.64, a + (k + 1) * step, 7)
+		var kept := PackedVector2Array()
+		for p in arc:
+			if p.x >= minf(a, b) - 0.01 and p.x <= maxf(a, b) + 0.01:
+				kept.append(p)
+		if kept.size() > 1:
+			draw.call(kept, 0.032)
+	for k in count:
+		draw.call(Altar._lancet(a + (k + 0.5) * step, absf(step) * 0.34, 0.24, 3.3, 5), 0.022)
+	# Small leaves along the moulding over them.
+	for k in count * 4:
+		made.box(Vector3(a + (k + 0.5) * step / 4.0, float(ROOM["panel"]) + 0.05, 0.094), Vector3(0.07, 0.045, 0.01), Color("fffdf8") if k % 2 else Color("d8d1c2"))
+	made.done()
+
+## What hangs on a side room's upper wall: the air's grilles and two loudspeakers.
+func _vents(side: float) -> void:
+	var back: float = ROOM["wall"]
+	var on := Figures.new(Kit.new(w, -PI / 2.0, kit.frame * Vector3(back, 0.0, 0.0)))
+	for z: float in [9.4, 14.4]:
+		on.box(Vector3(side * z, 7.7, 0.03), Vector3(1.1, 0.5, 0.05), Color("dcd8cf"))
+		for k in 6:
+			on.box(Vector3(side * z, 7.52 + k * 0.07, 0.06), Vector3(1.0, 0.025, 0.02), Color("a7a399"))
+			on.box(Vector3(side * z, 7.545 + k * 0.07, 0.065), Vector3(1.0, 0.018, 0.02), Color("fbf9f2"))
+	for z: float in [8.4, 16.2]:
+		on.box(Vector3(side * z, 6.0, 0.1), Vector3(0.24, 0.36, 0.2), Color("f3f1ea"))
+		on.box(Vector3(side * z, 5.95, 0.203), Vector3(0.18, 0.2, 0.01), Color("8f8c86"))
+		on.box(Vector3(side * z, 6.12, 0.203), Vector3(0.07, 0.07, 0.01), Color("8f8c86"))
+	on.done()
+
+func _chair(on: Figures, at: Vector3, side: float) -> void:
+	var frame := Color("4b2f22")
+	var light := Color("7d5540")
+	var box := func(x: float, y: float, z: float, size: Vector3, tone: Color) -> void:
+		on.box(at + Vector3(x, y, side * z), size, tone)
+	box.call(0.0, 0.43, 0.21, Vector3(0.44, 0.045, 0.42), Color("b48a55")) # cane
+	box.call(0.0, 0.43, 0.005, Vector3(0.46, 0.055, 0.03), light)
+	for x: float in [-0.215, 0.215]:
+		box.call(x, 0.43, 0.21, Vector3(0.035, 0.055, 0.44), light)
+		box.call(x, 0.21, 0.02, Vector3(0.035, 0.42, 0.035), frame)
+		box.call(x, 0.46, 0.44, Vector3(0.038, 0.94, 0.038), frame)
+		box.call(x, 0.16, 0.23, Vector3(0.022, 0.03, 0.42), frame)
+	box.call(0.0, 0.9, 0.44, Vector3(0.46, 0.09, 0.03), light)
+	box.call(0.0, 0.62, 0.44, Vector3(0.42, 0.04, 0.025), frame)
+	for x: float in [-0.12, 0.0, 0.12]:
+		box.call(x, 0.75, 0.44, Vector3(0.05, 0.24, 0.018), frame)
 
 ## The terrace's edge before the glass, where the hall is cut open towards the camera, and its two corner piers.
 func _threshold() -> void:
@@ -349,6 +548,14 @@ func _threshold() -> void:
 	for side: float in [-1.0, 1.0]:
 		kit.block(0.3, 1.0, 0.0, SPRING, side * 10.95, side * 11.95, trim)
 		kit.block(0.24, 1.06, 0.0, 0.34, side * 10.88, side * 12.0, trim)
+		kit.block(0.27, 1.03, 0.34, 0.42, side * 10.91, side * 11.98, trim)
+		for course: Array in [[SPRING - 0.62, 0.05, 0.05], [SPRING - 0.5, 0.07, 0.08], [SPRING - 0.36, 0.1, 0.13], [SPRING - 0.2, 0.2, 0.17]]:
+			kit.block(0.3 - float(course[2]), 1.0, course[0], float(course[0]) + float(course[1]), side * (10.95 - float(course[2])), side * (11.95 + float(course[2]) * 0.4), trim)
+		var lines := Figures.new(Kit.new(w, -PI / 2.0, kit.frame * Vector3(0.3, 0.0, 0.0)))
+		for run: Array in [[11.1, 11.8, 3.95, 3.985, "b5afa2"], [11.1, 11.8, 0.6, 0.635, "fffdf6"], [11.1, 11.135, 0.6, 3.985, "b5afa2"], [11.765, 11.8, 0.6, 3.985, "fffdf6"], [11.17, 11.73, 3.89, 3.91, "fffdf6"], [11.17, 11.73, 0.69, 0.71, "bfb9ac"]]:
+			lines.box(Vector3(side * (float(run[0]) + float(run[1])) / 2.0, (float(run[2]) + float(run[3])) / 2.0, 0.004), Vector3(float(run[1]) - float(run[0]), float(run[3]) - float(run[2]), 0.012), Color(run[4]))
+		lines._cross(Vector3(side * 11.45, 2.6, 0.03), 0.62)
+		lines.done()
 
 ## The daylight outside a side's glass: pale sky over the lawn's green.
 func _daylight(side: float) -> void:
@@ -364,7 +571,6 @@ func _side_vaults(side: float) -> void:
 	var cool: Material = w.material("plain", Color("eef1f0"))
 	var web := _shining(Color("f7e2ae"), Color("ffd98c"), 0.24, 0.08)
 	var pane := _shining(Color("d9b765"), Color("ffe08a"), 0.95, 0.12)
-	var rib: Material = w.material("plain", Color("b9853e"))
 	var lead: Material = w.material("plain", Color("b28c46"))
 	var on := func(x: float, v: float) -> Vector3:
 		var z := lerpf(wall(x), RIB_TIP, v)
@@ -384,7 +590,7 @@ func _side_vaults(side: float) -> void:
 			for i in 23:
 				var p: Vector3 = on.call(middle + way * RIB_FOOT * (1.0 - i / 22.0), i / 22.0)
 				line.append(p - Vector3(0, 0.02, 0))
-			kit.sweep(line, 0.26, 0.17, rib)
+			_rib(line, 0.23)
 		# The window in the wall: yellow glass, two mullions and a transom.
 		var glass := func(t: float, v: float, out: float) -> Vector3:
 			var x := middle + t * RIB_FOOT
@@ -430,11 +636,10 @@ func _crown() -> void:
 		var half := wall(0.6)
 		return Vector3(0.58, SPRING + (crown(0.6) - SPRING + 0.45 * v) * arch(t), (half + 0.45 * v) * t), Vector3.LEFT, trim)
 
-## The blue vault over the altar: four cells, each a pointed fall from the middle to one side, gold stars all over,
-## gold ribs between the cells and round the edges.
+## The blue vault over the altar: four cells, each a pointed fall from the middle to one side, small gold stars in rows all
+## over, gold ribs between the cells and round the edges.
 func _stars() -> void:
-	var blue := _shining(Color("31509f"), Color("3450ac"), 0.16, 0.1)
-	var gilt: Material = w.material("plain", Color("c89a45"))
+	var blue := _shining(Color("2b4a96"), Color("2b47a0"), 0.15, 0.09)
 	var middle := (float(STAR["from"]) + float(STAR["to"])) / 2.0
 	var half := (float(STAR["to"]) - float(STAR["from"])) / 2.0
 	var wide := func(x: float) -> float: return lerpf(STAR["near"], STAR["far"], (x - float(STAR["from"])) / (2.0 * half))
@@ -449,23 +654,25 @@ func _stars() -> void:
 	random.seed = 15
 	var stars := SurfaceTool.new()
 	stars.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var placed: Array[Vector3] = []
 	for q in 4:
 		kit.surface(14, 28, func(u: float, v: float) -> Vector3: return cell.call(q, u, v * 2.0 - 1.0), Vector3.DOWN, blue)
-		for i in 900:
-			var a := sqrt(random.randf_range(0.03, 0.97))
-			var b := random.randf_range(-0.96, 0.96)
-			var at: Vector3 = cell.call(q, a, b)
-			if Vector2(at.x - MEDAL.x, at.z).length() < MEDAL.y + 0.35 or placed.any(func(other: Vector3) -> bool: return other.distance_to(at) < 0.72):
-				continue
-			placed.append(at)
-			var along: Vector3 = (cell.call(q, a + 0.01, b) - at).normalized()
-			var across: Vector3 = (cell.call(q, a, b + 0.01) - at).normalized()
-			var normal := along.cross(across).normalized()
-			if normal.y > 0.0:
-				normal = -normal
-			# (turned towards the view, or the slant would flatten a star to a dash)
-			_star(stars, at + normal * 0.09, (normal + Vector3(-1.3, 0.1, 0.0)).normalized(), 0.14 if random.randf() < 0.7 else 0.11, random.randf() * 0.8)
+		var rows := 5 if q < 2 else 10
+		for i in rows:
+			var a := (i + 0.75) / (rows + 0.35)
+			var across_it := 2.0 * a * (6.6 if q < 2 else half)
+			var count := maxi(1, roundi(across_it / (0.86 if q < 2 else 0.62)))
+			for k in count:
+				var b := (k + (0.5 if i % 2 else 0.25) + random.randf_range(-0.08, 0.08)) / count * 1.88 - 0.94
+				var at: Vector3 = cell.call(q, a, b)
+				if Vector2(at.x - MEDAL.x, at.z).length() < MEDAL.y + 0.3:
+					continue
+				var along: Vector3 = (cell.call(q, a + 0.01, b) - at).normalized()
+				var over: Vector3 = (cell.call(q, a, b + 0.01) - at).normalized()
+				var normal := along.cross(over).normalized()
+				if normal.y > 0.0:
+					normal = -normal
+				# (turned towards the view, or the slant would flatten a star to a dash)
+				_star(stars, at + normal * 0.09, (normal + Vector3(-1.3, 0.1, 0.0)).normalized(), 0.12 if random.randf() < 0.7 else 0.09, random.randf() * 0.8)
 	kit.mesh(w.commit(stars), Vector3.ZERO, _shining(Color("e9c45f"), Color("ffd873"), 0.45, 0.5)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The ribs: from the four corners up to the tracery, round the four edges.
 	for way: float in [-1.0, 1.0]:
@@ -474,12 +681,20 @@ func _stars() -> void:
 			for i in 17:
 				var a := lerpf(1.0, 0.2, i / 16.0)
 				line.append(cell.call(0 if way < 0.0 else 1, a, side) - Vector3(0, 0.03, 0))
-			kit.sweep(line, 0.26, 0.16, gilt)
+			_rib(line, 0.25)
 	for q in 4:
 		var edge := PackedVector3Array()
 		for i in 41:
 			edge.append(cell.call(q, 1.0, i / 20.0 - 1.0) - Vector3(0, 0.02, 0))
-		kit.sweep(edge, 0.28 if q < 2 else 0.2, 0.16, gilt)
+		_rib(edge, 0.27 if q < 2 else 0.2)
+
+## A rib: a broad gold band with darker edges, a lighter one along its middle.
+func _rib(line: PackedVector3Array, wide: float) -> void:
+	kit.sweep(line, wide, 0.12, w.material("plain", Color("8f5f27")))
+	var inner := PackedVector3Array()
+	for p in line:
+		inner.append(p - Vector3(0, 0.035, 0))
+	kit.sweep(inner, wide * 0.62, 0.12, w.material("plain", Color("c8923f")))
 
 ## One star of eight points facing `out`: four long, four short.
 static func _star(tool: SurfaceTool, at: Vector3, out: Vector3, size: float, spin: float) -> void:
@@ -539,60 +754,92 @@ static var _rose: ImageTexture
 
 static func _tracery() -> ImageTexture:
 	if _rose == null:
-		var image := Image.create(128, 128, true, Image.FORMAT_RGBA8)
-		for y in 128:
-			for x in 128:
-				image.set_pixel(x, y, _tracery_tone(Vector2(x + 0.5, y + 0.5) / 64.0 - Vector2.ONE))
+		var image := Image.create(192, 192, true, Image.FORMAT_RGBA8)
+		for y in 192:
+			for x in 192:
+				image.set_pixel(x, y, _tracery_tone(Vector2(x + 0.5, y + 0.5) / 96.0 - Vector2.ONE))
+		for y in range(190, 1, -1): # every opening's upper edge in shade
+			for x in 192:
+				var tone := image.get_pixel(x, y)
+				if tone.a > 0.0 and tone.v < 0.8 and image.get_pixel(x, y - 2).v > 0.9:
+					image.set_pixel(x, y, tone.darkened(0.35))
 		image.generate_mipmaps()
 		_rose = ImageTexture.create_from_image(image)
 	return _rose
 
+## One spot of the round tracery, from the photo of it: six four-leaved openings, between them pairs of slots that bend
+## outwards and a small three-leaved one at the rim, a round eye with twelve petals; the lit vault behind it green and gold.
 static func _tracery_tone(p: Vector2) -> Color:
 	var r := p.length()
-	var cream := Color("f6e6c6")
+	var cream := Color("f7ecd2")
 	if r > 0.995:
 		return Color(0, 0, 0, 0)
-	if r > 0.94:
-		return Color("b98a45")
-	var eighth := TAU / 8.0
-	var turn := roundi(p.angle() / eighth)
-	var a := p.angle() - turn * eighth
-	var q := Vector2(cos(a), sin(a)) * r # (turned to the nearest foil)
-	if r < 0.24: # the jade eye in its ring
-		return Color("36b089") if r < 0.13 else cream if r < 0.18 else Color("5f9a74")
-	for lobe: Vector2 in [Vector2(0.6, 0), Vector2(0.76, 0), Vector2(0.69, 0.1), Vector2(0.69, -0.1)]:
-		if q.distance_to(lobe) < 0.088:
-			return Color("7f8a50") if turn % 2 == 0 else Color("4f9683")
-	# slim lights between the ribs that run out from the eye, a small dark one between two foils
-	if r > 0.28 and r < 0.52 and absf(absf(q.y) - 0.05) < 0.026:
-		return Color("9a7a45")
-	var b := fposmod(p.angle(), eighth) - eighth / 2.0
-	if (Vector2(cos(b), sin(b)) * r).distance_to(Vector2(0.83, 0)) < 0.05:
-		return Color("8a4a3a")
+	if r > 0.955:
+		return Color("c1924a")
+	if r > 0.93:
+		return Color("8a6430")
+	var sixth := TAU / 6.0
+	var a := fposmod(p.angle() + sixth / 2.0, sixth) - sixth / 2.0
+	var b := fposmod(p.angle(), sixth) - sixth / 2.0
+	var q := Vector2(cos(a), sin(a)) * r
+	var s := Vector2(cos(b), sin(b)) * r
+	var leaf := Color("a39a4a").lerp(Color("5fa37e"), clampf(1.25 - r * 1.3, 0.0, 1.0))
+	if r < 0.13:
+		return Color("3fae86")
+	if r < 0.175:
+		return cream
+	if r < 0.35:
+		return leaf if absf(a) < 0.2 * (1.0 - absf(r - 0.26) * 6.0) or absf(b) < 0.2 * (1.0 - absf(r - 0.26) * 6.0) else cream
+	for lobe: Array in [[Vector2(0.79, 0), 0.095], [Vector2(0.68, 0.115), 0.092], [Vector2(0.68, -0.115), 0.092], [Vector2(0.62, 0), 0.08], [Vector2(0.53, 0), 0.05], [Vector2(0.46, 0), 0.026]]:
+		if q.distance_to(lobe[0]) < float(lobe[1]):
+			return leaf
+	for lobe: Array in [[Vector2(0.87, 0), 0.036], [Vector2(0.82, 0.036), 0.034], [Vector2(0.82, -0.036), 0.034]]:
+		if s.distance_to(lobe[0]) < float(lobe[1]):
+			return leaf
+	var away := 0.036 + 0.105 * smoothstep(0.52, 0.86, s.x)
+	if s.x > 0.38 and s.x < 0.86 and absf(absf(s.y) - away) < 0.021 + 0.012 * sin((s.x - 0.38) * 6.5):
+		return leaf
 	return cream
 
-## The bowl lamps: eight panes of amber glass in a dark frame, four chains to a hook, one more up to the vault.
+## The bowl lamps, their iron and lead in one mesh.
 func _lamps() -> void:
-	var amber := _shining(Color("f0c26a"), Color("ffcf7a"), 0.75, 1.5)
-	var iron: Material = w.material("plain", Color("332a22"))
+	var amber := _shining(Color("f0b862"), Color("ffc066"), 0.7, 1.4)
+	var iron := Figures.new(kit)
 	for lamp: Array in LAMPS:
 		for side: float in [-1.0, 1.0]:
 			var at := Vector3(lamp[0], lamp[2], side * float(lamp[1]))
-			bowl_lamp(kit, at, vault(at.x, at.z), amber, iron)
+			bowl_lamp(kit, iron, at, vault(at.x, at.z), amber)
+	iron.done()
 
-static func bowl_lamp(on: Kit, at: Vector3, ceiling: float, amber: Material, iron: Material) -> void:
-	on.cylinder(0.1, 0.44, at - Vector3(0, 0.3, 0), amber, 8, 0.5)
-	on.cylinder(0.53, 0.09, at - Vector3(0, 0.045, 0), iron, 8, 0.56)
-	on.cylinder(0.05, 0.12, at - Vector3(0, 0.56, 0), iron, 8, 0.1)
+## A lamp as in the photos: an eight-sided bowl of amber glass in lead, a band of small crosses round its rim, an arc and a
+## stem in every pane, a drop under it, eight rods up to one hook.
+static func bowl_lamp(on: Kit, lead: Figures, at: Vector3, ceiling: float, amber: Material) -> void:
+	var iron := Color("3a2a1e")
+	var worn := Color("7a5a38")
+	on.cylinder(0.1, 0.34, at - Vector3(0, 0.3, 0), amber, 8, 0.47)
+	on.cylinder(0.47, 0.15, at - Vector3(0, 0.055, 0), amber, 8, 0.52)
+	var point := func(k: float, radius: float, y: float) -> Vector3: # (a cylinder's corners start on its z axis)
+		var i := floorf(k)
+		var p := Vector2(sin(TAU * i / 8.0), cos(TAU * i / 8.0)).lerp(Vector2(sin(TAU * (i + 1.0) / 8.0), cos(TAU * (i + 1.0) / 8.0)), k - i)
+		return at + Vector3(p.x * radius, y, p.y * radius)
+	var bowl := func(k: float, t: float) -> Vector3: return point.call(k, lerpf(0.108, 0.478, t), lerpf(-0.47, -0.13, t))
 	for k in 8:
-		# (a cylinder's corners start on its z axis)
-		var way := Vector3(sin(TAU * k / 8.0), 0, cos(TAU * k / 8.0))
-		on.bar(at + way * 0.105 - Vector3(0, 0.52, 0), at + way * 0.505 - Vector3(0, 0.08, 0), 0.014, iron)
-	var hook := at + Vector3(0, 1.05, 0)
-	for k in 4:
-		var way := Vector3(sin(TAU * k / 4.0 + 0.4), 0, cos(TAU * k / 4.0 + 0.4))
-		on.bar(at + way * 0.52, hook, 0.013, iron)
-	on.bar(hook, Vector3(at.x, ceiling, at.z), 0.016, iron)
+		for band: Array in [[0.53, 0.02, 0.016, iron], [0.485, -0.13, 0.014, iron]]:
+			lead.limb(point.call(k, band[0], band[1]), point.call(k + 0.999, band[0], band[1]), band[2], band[2], band[3], band[3], 4)
+		lead.limb(bowl.call(k, 0.0), bowl.call(k, 1.0), 0.014, 0.014, iron, iron, 4)
+		for q in 3: # the rim's crosses
+			for way: Array in [[0.0, 1.0], [1.0, 0.0]]:
+				lead.limb(point.call(k + (q + float(way[0])) / 3.001, 0.492, -0.125), point.call(k + (q + float(way[1])) / 3.001, 0.532, 0.015), 0.006, 0.006, iron, iron, 3)
+		for q in 6: # the arc in the pane, and its stem
+			var t0 := q / 6.0
+			var t1 := (q + 1) / 6.0
+			lead.limb(bowl.call(k + 0.14 + 0.72 * t0, 0.98 - 0.78 * sin(PI * t0)), bowl.call(k + 0.14 + 0.72 * t1, 0.98 - 0.78 * sin(PI * t1)), 0.007, 0.007, worn, worn, 3)
+		lead.limb(bowl.call(k + 0.5, 0.0), bowl.call(k + 0.5, 0.2), 0.007, 0.007, worn, worn, 3)
+		lead.limb(point.call(k, 0.53, 0.02), at + Vector3(0, 1.1, 0), 0.009, 0.007, iron, iron, 3)
+	lead.ball(at - Vector3(0, 0.5, 0), Vector3(0.1, 0.05, 0.1), Figures.one(iron), 8, 4)
+	lead.ball(at - Vector3(0, 0.58, 0), Vector3(0.03, 0.07, 0.03), Figures.one(worn), 6, 5)
+	lead.ball(at + Vector3(0, 1.12, 0), Vector3(0.045, 0.06, 0.045), Figures.one(iron), 6, 4)
+	lead.limb(at + Vector3(0, 1.1, 0), Vector3(at.x, ceiling, at.z), 0.013, 0.013, iron, iron, 5)
 
 ## The light in here: warm, from the lamps and the tracery's; by day the windows' too, from over the doors. Only while
 ## the student is inside (aps.gd). After dark the hall shines out through the glass as well.

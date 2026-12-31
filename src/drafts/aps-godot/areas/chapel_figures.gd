@@ -356,8 +356,8 @@ func wing(root: Transform3D, side: float, tall: float, light: Color, shade: Colo
 			var from := Vector2(side * 0.03 * tall, 0.1 * tall).lerp(wrist, minf(t * 1.25, 1.0))
 			var long := lerpf(0.34, 0.6, sin(t * PI * 0.62)) * float(row[2]) * tall
 			var past := maxf(0.0, t - 0.8) * 5.0
-			var way := Vector2(side * (lerpf(0.12, 0.42, t) + past * 0.33), -1.0 + past * 0.45).normalized()
-			var across := way.orthogonal() * 0.036 * tall
+			var way := Vector2(side * (lerpf(0.04, 0.27, t) + past * 0.3), -1.0 + past * 0.45).normalized()
+			var across := way.orthogonal() * 0.043 * tall
 			var tip := from + way * long
 			var tone := light.lerp(shade, 0.55 * float(row[1])) if k % 2 else light.lerp(shade, 0.35)
 			var place := root.translated_local(Vector3(0, 0, float(row[3]) + k * 0.0012))
@@ -370,7 +370,7 @@ func wing(root: Transform3D, side: float, tall: float, light: Color, shade: Colo
 
 ## The Guardian Angel in a red tunic of gold scales over an armour skirt, wings high, a hand over the child in blue, both on
 ## a grey cloud with cherubs' faces in it; yellow flowers before it.
-func guardian(foot: Vector3, tall := 1.36, flowers := true) -> void:
+func guardian(foot: Vector3, tall := 1.36, flowers := true, feathers := Color("e9e8e4"), quills := Color("8d949b")) -> void:
 	var s := tall / 1.36
 	var cloud := Color("7b7f84")
 	for lump: Array in [[-0.27, 0.08, 0.15], [-0.1, 0.12, 0.19], [0.12, 0.1, 0.19], [0.31, 0.07, 0.14], [0.02, 0.05, 0.22], [-0.2, 0.17, 0.12], [0.22, 0.16, 0.12]]:
@@ -383,7 +383,7 @@ func guardian(foot: Vector3, tall := 1.36, flowers := true) -> void:
 	var at := Transform3D(Basis.IDENTITY, foot + Vector3(-0.1, 0.22, 0.02) * s)
 	var t := 1.3 * s
 	for side: float in [-1.0, 1.0]:
-		wing(at.translated(Vector3(side * 0.02, 0.66 * t, -0.13 * s)), side, t, Color("e9e8e4"), Color("8d949b"))
+		wing(at.translated(Vector3(side * 0.02, 0.66 * t, -0.13 * s)), side, t, feathers, quills)
 		# Legs in gilt greaves and sandals.
 		limb(at * Vector3(side * 0.05 * t, 0.3 * t, 0), at * Vector3(side * 0.055 * t, 0.17 * t, 0.01 * t), 0.042 * t, 0.036 * t, SKIN)
 		limb(at * Vector3(side * 0.055 * t, 0.17 * t, 0.01 * t), at * Vector3(side * 0.055 * t, 0.03 * t, 0.0), 0.04 * t, 0.028 * t, GILT)
